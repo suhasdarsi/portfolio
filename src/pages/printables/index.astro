@@ -1,6 +1,8 @@
 ---
-// The printables index, in the same catalogue style as the notes list: sheets grouped by kind under an ink-ruled
-// label, one row per sheet with its drawing, what it is, how to open it, and the note it goes with.
+// The printables index, a catalogue like the notes list: one line per sheet under an ink-ruled label for its kind,
+// dated by the note it goes with. On a wide screen a preview of the sheet sits beside the list and stays in view;
+// pointing at or focusing a line shows that sheet there. On a narrow screen the preview is dropped and each line
+// shows its description and note instead.
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import { getNotes, noteHref } from '../../notes/notes';
 import { formatDate } from '../../site/format';
@@ -9,7 +11,14 @@ import { printables, printableHref, miniSheet } from '../../printables/catalog.m
 const notes = await getNotes();
 const rows = printables.map((item) => {
   const note = notes.find((n) => n.id === item.note);
-  return { ...item, href: printableHref(item.id), noteTitle: note?.data.title, noteHref: noteHref(item.note), noteDay: note && formatDate(note.data.pubDate), noteDatetime: note?.data.pubDate.toISOString() };
+  return {
+    ...item,
+    href: printableHref(item.id),
+    noteTitle: note?.data.title,
+    noteHref: noteHref(item.note),
+    day: note ? formatDate(note.data.pubDate) : '',
+    datetime: note?.data.pubDate.toISOString(),
+  };
 });
 const kinds = [...new Set(rows.map((row) => row.kind))].map((kind) => ({ kind, items: rows.filter((row) => row.kind === kind) }));
 const plural = (kind: string, n: number) => (n === 1 ? kind : `${kind}s`);
@@ -21,58 +30,78 @@ const plural = (kind: string, n: number) => (n === 1 ? kind : `${kind}s`);
     <p class="lede">One-page sheets that go with the notes. Fill them in on screen and they save in your browser, or print them for the meeting.</p>
   </section>
 
-  <div class="pr-list">
-    {kinds.map(({ kind, items }) => (
-      <section class="pr-kind">
-        <h2 class="eyebrow pr-kh">{plural(kind, items.length)}<span class="k" aria-hidden="true">{items.length}</span></h2>
-        <ul>
-          {items.map((item) => (
-            <li class="pr-row">
-              <a class="sheet-thumb" href={item.href} aria-hidden="true" tabindex="-1" set:html={miniSheet(item.rows)} />
-              <div class="pr-main">
-                <a class="pr-t" href={item.href}>{item.title}</a>
-                <p class="pr-d">{item.description}</p>
-                <span class="pr-actions"><a class="pr-btn" href={item.href}>Open and fill in</a></span>
-              </div>
-              {item.noteTitle && (
-                <div class="pr-note">
-                  <span class="pr-label">Goes with</span>
-                  <a class="pr-nt" href={item.noteHref}>{item.noteTitle}</a>
-                  <time class="faint" datetime={item.noteDatetime}>{item.noteDay}</time>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))}
+  <div class="cat pr-cat">
+    <div class="cat-list">
+      {kinds.map(({ kind, items }) => (
+        <section class="cat-month">
+          <h2 class="eyebrow cat-mh">{plural(kind, items.length)}<span class="k" aria-hidden="true">{items.length}</span></h2>
+          <ul>
+            {items.map((item) => (
+              <li>
+                <a class="cat-row" href={item.href} data-printable={item.id}>
+                  <time datetime={item.datetime}>{item.day}</time>
+                  <span class="cat-t">{item.title}</span>
+                  <span class="cat-d">{item.description}</span>
+                </a>
+                {item.noteTitle && <p class="pr-li-note pr-note">Goes with <a href={item.noteHref}>{item.noteTitle}</a></p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+
+    <div class="cat-side pr-peek">
+      {rows.map((item, i) => (
+        <article class="pr-card" data-for={item.id} hidden={i !== 0}>
+          <a class="sheet-thumb" href={item.href} aria-hidden="true" tabindex="-1" set:html={miniSheet(item.rows)} />
+          <a class="pr-t" href={item.href} tabindex="-1">{item.title}</a>
+          <p class="pr-d">{item.description}</p>
+          <span class="pr-actions">
+            <a class="pr-btn" href={item.href}>Open and fill in</a>
+            {item.noteTitle && <span class="pr-note">Goes with <a href={item.noteHref}>{item.noteTitle}</a></span>}
+          </span>
+        </article>
+      ))}
+    </div>
   </div>
 </SiteLayout>
 
+<script>
+  const cards = [...document.querySelectorAll<HTMLElement>('.pr-card')];
+  const show = (id?: string) => {
+    if (id) for (const card of cards) card.hidden = card.dataset.for !== id;
+  };
+  for (const row of document.querySelectorAll<HTMLAnchorElement>('[data-printable]')) {
+    row.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') show(row.dataset.printable); });
+    row.addEventListener('focus', () => show(row.dataset.printable));
+  }
+</script>
+
 <style is:global>
-  .pr-list { padding-bottom: 80px; }
-  .pr-kind + .pr-kind { margin-top: 32px; }
-  .pr-kh { display: flex; justify-content: space-between; margin: 0; font-weight: 500; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
-  .pr-kind ul { list-style: none; margin: 0; padding: 0; }
-  .pr-row { display: grid; grid-template-columns: 280px minmax(0, 1fr) 320px; gap: 40px; align-items: start; padding: 24px 0; border-bottom: 1px solid var(--line); }
-  .pr-row .sheet-thumb { margin: 0; height: 200px; }
-  .pr-row .mini { width: 66%; top: 20px; }
-  .pr-row:hover .sheet-thumb { border-color: var(--line-strong); }
-  .pr-row:hover .mini { transform: translateX(-50%) translateY(-6px) rotate(0deg); }
-  .pr-main { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+  .cat-row:hover .cat-t, .cat-row:focus-visible .cat-t { color: var(--accent-text); }
+
+  /* The preview: the sheet drawn large, then what it is and how to open it. */
+  .pr-card { display: grid; gap: 8px; justify-items: start; }
+  .pr-card[hidden] { display: none; }
+  .pr-card .sheet-thumb { width: 100%; height: 360px; margin: 0 0 8px; }
+  .pr-card .mini { width: 52%; height: 420px; top: 32px; }
+  .pr-card:hover .mini { transform: translateX(-50%) translateY(-6px) rotate(0deg); }
   .pr-t { font-size: 22px; line-height: 1.3; color: var(--ink); text-decoration: none; }
   .pr-t:hover { color: var(--accent-text); }
-  .pr-d { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); max-width: 52ch; }
-  .pr-actions { margin-top: 8px; }
+  .pr-d { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); max-width: 56ch; }
+  .pr-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 8px; font-size: 15px; }
   /* .sd .pr-btn: must beat .sd a { color:inherit }, or the text goes dark on the accent fill. */
   .sd .pr-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none; transition: transform .18s var(--ease-out, ease); }
   .pr-btn::after { content: "→"; transition: transform .18s var(--ease-out, ease); }
   .pr-btn:hover { transform: translateY(-1px); }
   .pr-btn:hover::after { transform: translateX(3px); }
-  .pr-note { display: grid; gap: 4px; padding-left: 24px; border-left: 1px solid var(--line); font-size: 15px; line-height: 1.5; }
-  .pr-label { font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
-  .pr-nt { color: var(--ink); text-decoration: none; }
-  .pr-nt:hover { color: var(--accent-text); }
-  @media (max-width: 1179px) { .pr-row { grid-template-columns: 240px minmax(0, 1fr); } .pr-note { grid-column: 2; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
-  @media (max-width: 760px) { .pr-row { grid-template-columns: minmax(0, 1fr); gap: 20px; } .pr-note { grid-column: auto; } }
+  .pr-note { color: var(--muted); }
+  .pr-note a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+  .pr-note a:hover { color: var(--accent-text); }
+
+  .pr-li-note { display: none; }
+  @media (max-width: 1179px) { .pr-card .sheet-thumb { height: 300px; } .pr-card .mini { width: 60%; } }
+  /* With no preview, each line also links its note. */
+  @media (max-width: 900px) { .pr-li-note { display: block; padding: 0 8px 12px; margin-top: -4px; border-bottom: 1px solid var(--line); font-size: 15px; } .pr-cat li:has(.pr-li-note) .cat-row { border-bottom: 0; } }
 </style>

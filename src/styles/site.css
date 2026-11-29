@@ -358,6 +358,26 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .sd .skip-link { position:absolute; left:8px; top:-64px; z-index:60; padding:8px 12px; border-radius:8px; background:var(--ink); color:var(--bg); font-size:15px; }
 .sd .skip-link:focus { top:8px; }
 
+/* Catalogue lists (/notes, /printables): one line per item under an ink-ruled label, with a column beside the list
+   on a wide screen (580px, or 420px below 1180px). Below 901px the column goes and each line shows its description. */
+.cat { display: grid; grid-template-columns: minmax(0, 1fr) 580px; gap: 48px; padding-bottom: 80px; align-items: start; }
+.cat-month + .cat-month { margin-top: 32px; }
+.cat-mh { display: flex; justify-content: space-between; font-weight: 500; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
+.cat-list ul { list-style: none; margin: 0; padding: 0; }
+.cat-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 8px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.5; }
+.cat-row time { color: var(--faint); font-variant-numeric: tabular-nums; }
+.cat-t { font-size: 18px; line-height: 1.6; }
+.cat-d { display: none; }
+.cat-row:hover, .cat-row:focus-visible, .cat-row.lit { background: var(--soft); }
+.cat-side { position: sticky; top: 24px; }
+@media (max-width: 1179px) { .cat { grid-template-columns: minmax(0, 1fr) 420px; } }
+@media (max-width: 900px) {
+  .cat { grid-template-columns: minmax(0, 1fr); }
+  .cat-side { display: none; }
+  .cat-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .cat-d { display: block; color: var(--muted); }
+}
+
 /* Printables: the mini sheet drawing (printables page and note cards), and the takeaway card in notes. */
 .sheet-thumb { display: block; margin-bottom: 16px; height: 220px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); overflow: hidden; position: relative; transition: border-color .18s; }
 .printable:hover .sheet-thumb, .takeaway:hover .sheet-thumb { border-color: var(--line-strong); }

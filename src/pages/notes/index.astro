@@ -55,7 +55,7 @@ const months = [...new Set(notes.map((note) => note.month))].map((month) => ({ m
         </section>
       ))}
     </div>
-    <div class="cat-graph"><NoteGraph notes={posts} links={links} /></div>
+    <div class="cat-side cat-graph"><NoteGraph notes={posts} links={links} /></div>
   </div>
 </SiteLayout>
 
@@ -65,23 +65,8 @@ const months = [...new Set(notes.map((note) => note.month))].map((month) => ({ m
   [data-series="2"] { --c: var(--series-2); }
   [data-series="3"] { --c: var(--series-3); }
   /* The graph column is as wide as the drawing shown at each width (580, then 420; see NoteGraph), so names stay 15px. */
-  .cat { display: grid; grid-template-columns: minmax(0, 1fr) 580px; gap: 48px; padding-bottom: 80px; align-items: start; }
-  .cat-month + .cat-month { margin-top: 32px; }
-  .cat-mh { display: flex; justify-content: space-between; font-weight: 500; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
-  .cat-list ul { list-style: none; margin: 0; padding: 0; }
-  .cat-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 8px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.5; }
-  .cat-row time { color: var(--faint); font-variant-numeric: tabular-nums; }
-  .cat-t { display: flex; gap: 12px; align-items: baseline; font-size: 18px; line-height: 1.6; }
+  .cat-t { display: flex; gap: 12px; align-items: baseline; }
   .cat-t .sdot { translate: 0 -2px; }
-  .cat-d { display: none; }
-  .cat-row:hover, .cat-row:focus-visible, .cat-row.lit { background: var(--soft); }
   .cat-row:hover .cat-t span, .cat-row:focus-visible .cat-t span, .cat-row.lit .cat-t span { color: var(--accent-text); }
-  .cat-graph { position: sticky; top: 24px; }
-  @media (max-width: 1179px) { .cat { grid-template-columns: minmax(0, 1fr) 420px; } }
-  @media (max-width: 900px) {
-    .cat { grid-template-columns: minmax(0, 1fr); }
-    .cat-graph { display: none; }
-    .cat-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
-    .cat-d { display: block; color: var(--muted); padding-left: 22px; }
-  }
+  @media (max-width: 900px) { .cat-d { padding-left: 22px; } }
 </style>
