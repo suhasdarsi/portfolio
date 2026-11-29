@@ -1,0 +1,20 @@
+---
+// Design exploration only: a strip on each /lab page to flip between the directions and the current page.
+interface Props { current: string }
+const { current } = Astro.props;
+const pages = [
+  { href: '/notes', label: 'Current' },
+  { href: '/lab/notes-catalogue', label: 'A · Catalogue' },
+  { href: '/lab/notes-threads', label: 'B · Threads' },
+  { href: '/lab/notes-front', label: 'C · Front page' },
+];
+---
+<nav class="lab-bar" aria-label="Design directions">
+  <span class="eyebrow">Direction</span>
+  {pages.map((page) => <a class:list={['chip', { on: page.href === current }]} href={page.href} aria-current={page.href === current ? 'page' : undefined}>{page.label}</a>)}
+</nav>
+<style>
+  .lab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; padding: 12px 16px; border: 1px dashed var(--line-strong); border-radius: 12px; }
+  .lab-bar .eyebrow { margin-right: 4px; }
+  .lab-bar .chip { text-decoration: none; }
+</style>
