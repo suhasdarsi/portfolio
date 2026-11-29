@@ -5,6 +5,11 @@
 // at interface size; CSS shows the one that fits.
 // Each note is a link to it. The hub (the most-linked note, or the note being read) is solid with rings round it.
 // Pointing at a note with a mouse, or tabbing to it, lights its links and fades the rest; a tap just opens the note.
+// Each note is coloured by its series (the `series` line in a note). There is no key: the colours group related notes, and a name says the rest.
+// The home graph zooms (pinch, ⌘ or Ctrl and scroll, or the buttons in its bottom-right corner, which the layout keeps
+// clear of notes) and pans by dragging once zoomed. The notes
+// spread apart while the dots and names stay the same size, and the names fade in: the most-linked notes first, then
+// every note. So the drawing can hold far more notes than it can name at once.
 import { noteGraph, type NoteGraph } from '../notes/graph';
 import { noteHref, type Note, type NoteLinks } from '../notes/notes';
 
@@ -19,17 +24,19 @@ const { notes, links, here } = Astro.props;
 const ids = notes.map((note) => note.id);
 const titles = new Map(notes.map((note) => [note.id, note.data.title]));
 const labels = new Map(notes.map((note) => [note.id, note.data.short || note.data.title.split(':')[0]]));
+// The zoom buttons (112 by 38, 8 in from the corner, see .zoom below) plus 6 of room round them.
+const reserve = { width: 126, height: 52 };
 const drawings: { name: string; graph: NoteGraph }[] = here
   ? [{ name: 'local', graph: noteGraph(ids, links, { width: 320, height: 320, here: here.id, labels }) }]
   : [
     // One drawing per layout, each shown at the size it was laid out for: the full-width two-column section (1180px and
     // up), the narrower two-column section (901 to 1179px, a column of 430px or more), and one column on phones.
-    { name: 'wide', graph: noteGraph(ids, links, { width: 580, height: 400, labels }) },
-    { name: 'medium', graph: noteGraph(ids, links, { width: 420, height: 340, labels }) },
+    { name: 'wide', graph: noteGraph(ids, links, { width: 580, height: 400, labels, reserve }) },
+    { name: 'medium', graph: noteGraph(ids, links, { width: 420, height: 340, labels, reserve }) },
     // 300 fits a phone 348px wide or wider at full size, so names and targets aren't shrunk.
-    { name: 'compact', graph: noteGraph(ids, links, { width: 300, height: 300, labels }) },
+    { name: 'compact', graph: noteGraph(ids, links, { width: 300, height: 300, labels, reserve }) },
     // And 272 fits the smallest phones, 320px wide with the page's 24px gutters; taller, so the names still fit.
-    { name: 'narrow', graph: noteGraph(ids, links, { width: 272, height: 340, labels }) },
+    { name: 'narrow', graph: noteGraph(ids, links, { width: 272, height: 340, labels, reserve }) },
   ];
 const { hidden } = drawings[0].graph;
 // A named note's link starts with the name shown on the drawing, so voice control ("click Small worlds") finds it,
@@ -40,20 +47,38 @@ const accessibleName = (node: NoteGraph['nodes'][number]) => {
   return !shown || shown === title ? title : `${shown}: ${title}`;
 };
 const label = here ? `${here.data.title} and its linked notes` : 'Every note and the links between them';
+// Series take colours by size, biggest first, so the main thread keeps the site's blue. Three colours are defined
+// (--series-1 to 3 in site.css); notes in a fourth series, or in none, are drawn plain.
+const seriesOf = new Map(notes.map((note) => [note.id, note.data.series]));
+const counts = new Map<string, number>();
+for (const name of seriesOf.values()) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+const series = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name).slice(0, 3);
+const slot = (id: string) => {
+  const index = series.indexOf(seriesOf.get(id) ?? '');
+  return index < 0 ? undefined : index + 1;
+};
+const zoomable = !here;
+// Names of the most-linked notes (four links or more) appear first as the graph is zoomed.
+const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
 ---
 
 {drawings[0].graph.nodes.length > (here ? 1 : 0) && (
   <nav class="graph" aria-label={here ? 'Graph of linked notes' : 'Graph of all notes'}>
     {here && <span class="eyebrow">Graph</span>}
+    <div class:list={['stage', { zoomable }]}>
     {drawings.map(({ name, graph }) => {
       const hub = graph.nodes.find((node) => node.hub)!;
       return (
-        <svg class={`art ${name}`} viewBox={`0 0 ${graph.width} ${graph.height}`} role="group" aria-label={label}>
+        <svg class:list={['art', name, { zoomable }]} viewBox={`0 0 ${graph.width} ${graph.height}`} role="group" aria-label={label} data-hub-series={slot(hub.id)}>
           <defs><pattern id={`graph-dots-${name}`} width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" class="dot" /></pattern></defs>
           <rect class="ground" width={graph.width} height={graph.height} fill={`url(#graph-dots-${name})`} />
-          <circle class="halo far" cx={hub.x} cy={hub.y} r={hub.r * 3.4} />
-          <circle class="halo" cx={hub.x} cy={hub.y} r={hub.r * 2.2} />
-          {graph.edges.map((edge) => <path class:list={['edge', { spoke: edge.spoke }]} d={edge.d} data-a={edge.a.id} data-b={edge.b.id} />)}
+          {/* Zooming scales this layer; every `.pin` is scaled back about its note, so dots and names keep their size. */}
+          <g class="world">
+          <g class="pin halos" data-x={hub.x} data-y={hub.y} data-series={slot(hub.id)}>
+            <circle class="halo far" cx={hub.x} cy={hub.y} r={hub.r * 3.4} />
+            <circle class="halo" cx={hub.x} cy={hub.y} r={hub.r * 2.2} />
+          </g>
+          {graph.edges.map((edge) => <path class:list={['edge', { spoke: edge.spoke }]} d={edge.d} data-a={edge.a.id} data-b={edge.b.id} vector-effect="non-scaling-stroke" />)}
           {graph.nodes.map((node) => {
             const name = node.hub && node.label && (
               <>
@@ -64,33 +89,37 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
               </>
             );
             return node.here
-              ? <g class="node-group hub" data-id={node.id}><circle class="node" cx={node.x} cy={node.y} r={node.r} />{name}</g>
+              ? <g class="node-group pin hub" data-id={node.id} data-x={node.x} data-y={node.y} data-series={slot(node.id)}><circle class="node" cx={node.x} cy={node.y} r={node.r} />{name}</g>
               : (
-                <a class:list={['node-group', { hub: node.hub }]} href={noteHref(node.id)} aria-label={accessibleName(node)} data-id={node.id}>
+                <a class:list={['node-group', 'pin', { hub: node.hub }]} href={noteHref(node.id)} aria-label={accessibleName(node)} data-id={node.id} data-x={node.x} data-y={node.y} data-series={slot(node.id)} draggable="false">
                   <circle class="hit" cx={node.x} cy={node.y} r={node.hit} />
                   <circle class="node" cx={node.x} cy={node.y} r={node.r} />
                   {name}
                 </a>
               );
           })}
-          {/* The other names sit above everything, hidden until their note is pointed at or tabbed to. */}
+          {/* The other names sit above everything, hidden until their note is pointed at or tabbed to, or the graph is zoomed. */}
           <g class="names" aria-hidden="true">
             {graph.nodes.filter((node) => !node.hub && node.label).map((node) => (
-              <text class="name" data-for={node.id} x={node.label!.x} y={node.label!.y} text-anchor={node.label!.anchor}>
+              <text class:list={['name', 'pin', { major: major(node) }]} data-for={node.id} data-x={node.x} data-y={node.y} data-series={slot(node.id)} x={node.label!.x} y={node.label!.y} text-anchor={node.label!.anchor}>
                 {node.label!.lines.map((line, i, lines) => <tspan x={node.label!.x} dy={i ? 22.5 : 0}>{i < lines.length - 1 ? `${line} ` : line}</tspan>)}
               </text>
             ))}
           </g>
+          </g>
         </svg>
       );
     })}
-    {hidden > 0 && <span class="graph-key">and {hidden} more, listed below</span>}
-    {!here && (
-      <span class="graph-key">
-        <span class="key"><i class="key-hub"></i>Most-linked note, the hub</span>
-        <span class="key"><i class="key-node"></i>Bigger means more links</span>
-      </span>
+    {/* Over the drawing, in the corner its layout keeps clear. */}
+    {zoomable && (
+      <div class="zoom" role="group" aria-label="Zoom the graph">
+        <button type="button" class="btn zbtn" data-zoom="out" aria-label="Zoom out" disabled><svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10" /></svg></button>
+        <button type="button" class="btn zbtn" data-zoom="in" aria-label="Zoom in"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg></button>
+        <button type="button" class="btn zbtn" data-zoom="reset" aria-label="Show the whole graph" disabled><svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" /></svg></button>
+      </div>
     )}
+    </div>
+    {hidden > 0 && <span class="graph-key">and {hidden} more, listed below</span>}
   </nav>
 )}
 
@@ -137,9 +166,240 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
       if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) return;
       keyboard = idOf(event.target);
       focus(keyboard);
+      if (keyboard) reveal(svg, keyboard);
     });
     svg.addEventListener('focusout', () => { keyboard = undefined; clear(); });
   }
+
+  // Zoom. A view is a scale `k` and an offset in drawing units; the `.world` layer takes it, and each `.pin` (a note, its
+  // name, the hub's rings) is scaled back about its own centre so only the distances between notes grow.
+  interface View { k: number; x: number; y: number }
+  const MAX = 4;
+  const MAJOR = 1.5; // the most-linked notes are named from here
+  const ALL = 2.2; // every note is named from here
+  const views = new WeakMap<SVGSVGElement, View>();
+  const zoomable = svgs.filter((svg) => svg.classList.contains('zoomable'));
+  const controls = document.querySelector<HTMLElement>('.graph .zoom');
+  const view = (svg: SVGSVGElement) => views.get(svg) ?? { k: 1, x: 0, y: 0 };
+  const shown = () => zoomable.find((svg) => svg.getBoundingClientRect().width > 0);
+  const syncButtons = () => {
+    if (!controls) return;
+    const svg = shown();
+    const { k } = svg ? view(svg) : { k: 1 };
+    for (const button of controls.querySelectorAll<HTMLButtonElement>('button')) {
+      button.disabled = button.dataset.zoom === 'in' ? k >= MAX - 0.001 : k <= 1.001;
+    }
+  };
+  const apply = (svg: SVGSVGElement, next: View) => {
+    const { width, height } = svg.viewBox.baseVal;
+    const k = Math.min(MAX, Math.max(1, next.k));
+    // The drawing always fills its frame: no panning past its edges.
+    const v = { k, x: Math.min(0, Math.max(width - k * width, next.x)), y: Math.min(0, Math.max(height - k * height, next.y)) };
+    views.set(svg, v);
+    const zoomed = k > 1.001;
+    const world = svg.querySelector('.world')!;
+    if (zoomed) world.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${k})`);
+    else world.removeAttribute('transform');
+    for (const pin of svg.querySelectorAll<SVGElement>('.pin')) {
+      const x = Number(pin.dataset.x), y = Number(pin.dataset.y);
+      if (zoomed) pin.setAttribute('transform', `translate(${x} ${y}) scale(${1 / k}) translate(${-x} ${-y})`);
+      else pin.removeAttribute('transform');
+    }
+    svg.classList.toggle('zoomed', zoomed);
+    svg.classList.toggle('names-major', k >= MAJOR);
+    svg.classList.toggle('names-all', k >= ALL);
+    placeNames(svg, v);
+    syncButtons();
+  };
+
+  // Names on a zoomed drawing are placed again, like labels on a map: each tries its own spot, then right, left, below
+  // and above its note, and takes the first that stays inside the frame and clear of the notes, the hub's name and the
+  // names already placed. The most-linked notes go first. A name with no free spot waits (it still shows when its note
+  // is pointed at) until zooming further makes room. At rest the names go back to the places worked out at build time.
+  interface Box { left: number; top: number; right: number; bottom: number }
+  interface Name { el: SVGTextElement; nx: number; ny: number; r: number; w: number; h: number; x: number; y: number; anchor: string; major: boolean }
+  const names = new WeakMap<SVGSVGElement, Name[]>();
+  const LINE = 22.5, ASCENT = 16, GAP = 6;
+  const nameList = (svg: SVGSVGElement) => {
+    let list = names.get(svg);
+    if (list) return list;
+    list = [...svg.querySelectorAll<SVGTextElement>('.name')].map((el) => {
+      const nx = Number(el.dataset.x), ny = Number(el.dataset.y);
+      const r = Number(svg.querySelector(`.node-group[data-id="${el.dataset.for}"] .node`)?.getAttribute('r') ?? 6);
+      const box = el.getBBox();
+      return { el, nx, ny, r, w: box.width, h: el.querySelectorAll('tspan').length * LINE, x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')), anchor: el.getAttribute('text-anchor') ?? 'start', major: el.classList.contains('major') };
+    });
+    // Most-linked first, then by name, so the same names win every time.
+    list.sort((a, b) => b.r - a.r || (a.el.dataset.for! < b.el.dataset.for! ? -1 : 1));
+    names.set(svg, list);
+    return list;
+  };
+  const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const setName = (name: Name, x: number, y: number, anchor: string) => {
+    name.el.setAttribute('x', String(x));
+    name.el.setAttribute('y', String(y));
+    name.el.setAttribute('text-anchor', anchor);
+    for (const tspan of name.el.querySelectorAll('tspan')) tspan.setAttribute('x', String(x));
+  };
+  function placeNames(svg: SVGSVGElement, v: View) {
+    const list = nameList(svg);
+    if (v.k <= 1.001) {
+      for (const name of list) { setName(name, name.x, name.y, name.anchor); name.el.classList.remove('crowded'); }
+      return;
+    }
+    const { width, height } = svg.viewBox.baseVal;
+    // Where a point pinned to a note at (nx, ny) lands on screen, in drawing units.
+    const screen = (nx: number, ny: number) => [nx * v.k + v.x, ny * v.k + v.y];
+    const taken: Box[] = [];
+    for (const node of svg.querySelectorAll<SVGElement>('.node-group')) {
+      const circle = node.querySelector('.node')!;
+      const [sx, sy] = screen(Number(node.dataset.x), Number(node.dataset.y));
+      const r = Number(circle.getAttribute('r')) + 2;
+      taken.push({ left: sx - r, top: sy - r, right: sx + r, bottom: sy + r });
+    }
+    const hub = svg.querySelector<SVGElement>('.node-group.hub');
+    const pill = hub?.querySelector('.pill');
+    if (hub && pill) {
+      const [sx, sy] = screen(Number(hub.dataset.x), Number(hub.dataset.y));
+      const left = Number(pill.getAttribute('x')) - Number(hub.dataset.x) + sx, top = Number(pill.getAttribute('y')) - Number(hub.dataset.y) + sy;
+      taken.push({ left, top, right: left + Number(pill.getAttribute('width')), bottom: top + Number(pill.getAttribute('height')) });
+    }
+    // The zoom buttons sit over the drawing: no name goes under them.
+    if (controls) {
+      const box = svg.getBoundingClientRect(), own = controls.getBoundingClientRect(), u = width / box.width;
+      taken.push({ left: (own.left - box.left) * u - GAP, top: (own.top - box.top) * u - GAP, right: (own.right - box.left) * u + GAP, bottom: (own.bottom - box.top) * u + GAP });
+    }
+    const showing = (name: Name) => v.k >= ALL || (name.major && v.k >= MAJOR);
+    for (const name of list) {
+      const [sx, sy] = screen(name.nx, name.ny);
+      const g = name.r + GAP;
+      // Each spot is a screen position for the first baseline and an anchor.
+      const spots: [number, number, string][] = [
+        [sx + name.x - name.nx, sy + name.y - name.ny, name.anchor],
+        [sx + g, sy - name.h / 2 + ASCENT, 'start'],
+        [sx - g, sy - name.h / 2 + ASCENT, 'end'],
+        [sx, sy + g + ASCENT, 'middle'],
+        [sx, sy - g - name.h + ASCENT, 'middle'],
+      ];
+      const boxOf = ([x, y, anchor]: [number, number, string]): Box => {
+        const left = anchor === 'start' ? x : anchor === 'end' ? x - name.w : x - name.w / 2;
+        return { left, top: y - ASCENT, right: left + name.w, bottom: y - ASCENT + name.h };
+      };
+      const inside = (b: Box) => b.left >= 2 && b.top >= 2 && b.right <= width - 2 && b.bottom <= height - 2;
+      const free = spots.find((spot) => { const b = boxOf(spot); return inside(b) && !taken.some((t) => overlaps(b, t)); });
+      // With no free spot, the name still gets the best place inside the frame, for when its note is pointed at.
+      const spot = free ?? spots.find((s) => inside(boxOf(s))) ?? spots[0];
+      // Back from screen to the name's own units, which are scaled about its note.
+      setName(name, spot[0] - sx + name.nx, spot[1] - sy + name.ny, spot[2]);
+      name.el.classList.toggle('crowded', !free);
+      if (free && showing(name)) taken.push(boxOf(free));
+    }
+  }
+  // A point on screen, in the drawing's own units.
+  const units = (svg: SVGSVGElement, clientX: number, clientY: number) => {
+    const box = svg.getBoundingClientRect();
+    const { width, height } = svg.viewBox.baseVal;
+    return [(clientX - box.left) * (width / box.width), (clientY - box.top) * (height / box.height)];
+  };
+  // Zoom to `k`, keeping the point under (px, py) where it is.
+  const zoomTo = (svg: SVGSVGElement, k: number, px: number, py: number) => {
+    const v = view(svg);
+    const next = Math.min(MAX, Math.max(1, k));
+    apply(svg, { k: next, x: px - ((px - v.x) / v.k) * next, y: py - ((py - v.y) / v.k) * next });
+  };
+  // Tabbing to a note that is off the zoomed drawing brings it to the middle.
+  function reveal(svg: SVGSVGElement, id: string) {
+    const v = view(svg);
+    if (v.k <= 1.001 || !svg.classList.contains('zoomable')) return;
+    const pin = svg.querySelector<SVGElement>(`.node-group[data-id="${id}"]`);
+    if (!pin) return;
+    const { width, height } = svg.viewBox.baseVal;
+    const x = Number(pin.dataset.x) * v.k + v.x, y = Number(pin.dataset.y) * v.k + v.y;
+    if (x > 24 && x < width - 24 && y > 24 && y < height - 24) return;
+    apply(svg, { k: v.k, x: width / 2 - Number(pin.dataset.x) * v.k, y: height / 2 - Number(pin.dataset.y) * v.k });
+  }
+  for (const svg of zoomable) {
+    // Pinching a trackpad arrives as a wheel event with Ctrl held, in Chrome and Firefox; ⌘ or Ctrl and scroll does the
+    // same. A plain scroll is left to the page.
+    svg.addEventListener('wheel', (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const [px, py] = units(svg, event.clientX, event.clientY);
+      zoomTo(svg, view(svg).k * Math.exp(-event.deltaY * 0.01), px, py);
+    }, { passive: false });
+    // Touch: two fingers pinch; one finger pans once zoomed (at rest it scrolls the page, see touch-action).
+    // A mouse drags to pan once zoomed. A drag never opens the note it started on.
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinch: { distance: number; k: number } | undefined;
+    let drag: { x: number; y: number; vx: number; vy: number; moved: boolean } | undefined;
+    let swallow = false;
+    // Safari pinches with its own gesture events, on a trackpad and on touch; touch pinches are handled below.
+    let gesture = 1;
+    svg.addEventListener('gesturestart', (event) => { event.preventDefault(); gesture = view(svg).k; });
+    svg.addEventListener('gesturechange', (event) => {
+      event.preventDefault();
+      if (pointers.size) return;
+      const e = event as Event & { scale: number; clientX: number; clientY: number };
+      const [px, py] = units(svg, e.clientX, e.clientY);
+      zoomTo(svg, gesture * e.scale, px, py);
+    });
+    svg.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!pointers.size) swallow = false;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const v = view(svg);
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: v.k };
+        drag = undefined;
+      } else if (pointers.size === 1) drag = { x: event.clientX, y: event.clientY, vx: v.x, vy: v.y, moved: false };
+    });
+    svg.addEventListener('pointermove', (event) => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch && pointers.size >= 2) {
+        const [a, b] = [...pointers.values()];
+        const [px, py] = units(svg, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        zoomTo(svg, pinch.k * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.distance), px, py);
+        swallow = true;
+        return;
+      }
+      const v = view(svg);
+      if (!drag || v.k <= 1.001) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        swallow = true;
+        svg.setPointerCapture(event.pointerId);
+        svg.classList.add('dragging');
+      }
+      const scale = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width;
+      apply(svg, { k: v.k, x: drag.vx + dx * scale, y: drag.vy + dy * scale });
+    });
+    const end = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (pointers.size < 2) pinch = undefined;
+      if (!pointers.size) { drag = undefined; svg.classList.remove('dragging'); }
+    };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+    svg.addEventListener('click', (event) => { if (swallow) { event.preventDefault(); event.stopPropagation(); swallow = false; } }, true);
+  }
+  controls?.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-zoom]') : null;
+    const svg = shown();
+    if (!button || !svg) return;
+    const { width, height } = svg.viewBox.baseVal;
+    const { k } = view(svg);
+    if (button.dataset.zoom === 'reset') apply(svg, { k: 1, x: 0, y: 0 });
+    else zoomTo(svg, button.dataset.zoom === 'in' ? k * 1.5 : k / 1.5, width / 2, height / 2);
+    // A button that just turned itself off hands focus to the one that still works, so the keyboard isn't dropped.
+    if (button.disabled) controls.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  });
+  // The layout (and so the drawing shown) changes with the window: each drawing keeps its own zoom.
+  addEventListener('resize', syncButtons);
+
   for (const card of cards) {
     const id = svgs[0]?.querySelector(`a[href="${card.getAttribute('href')}"]`)?.getAttribute('data-id') ?? undefined;
     if (!id) continue;
@@ -151,40 +411,57 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
 <style>
   .graph { display: grid; gap: 12px; font-size: 15px; color: var(--faint); }
   .art { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: visible; }
-  /* Each drawing is shown no larger than it was laid out, so the names stay at 15px. */
-  .wide { max-width: 580px; }
-  .medium { max-width: 420px; }
-  .compact { max-width: 300px; }
-  .narrow { max-width: 272px; }
+  /* At rest a finger scrolls the page past the graph and two fingers zoom it; once zoomed, one finger pans it. */
+  /* A click on the ground focuses the drawing in Chrome; it is not a Tab stop, so no ring. */
+  .art:focus { outline: none; }
+  .zoomable { touch-action: pan-y; }
+  .zoomable.zoomed { touch-action: none; overflow: hidden; cursor: grab; }
+  .zoomable.dragging { cursor: grabbing; }
+  .zoomable.dragging * { transition: none; }
+  /* Each drawing is shown no larger than it was laid out, so the names stay at 15px. The stage takes the shown
+     drawing's width, so the zoom buttons sit in its corner. */
+  .stage { position: relative; }
+  .stage.zoomable { max-width: 580px; }
   .local { max-width: 320px; }
   /* The breakpoints match the home section: two columns from 901px, the page frame at full width from 1180px. */
   .medium, .compact, .narrow { display: none; }
-  @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } }
-  @media (max-width: 900px) { .medium { display: none; } .compact { display: block; } }
-  @media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } }
+  @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } .stage.zoomable { max-width: 420px; } }
+  @media (max-width: 900px) { .medium { display: none; } .compact { display: block; } .stage.zoomable { max-width: 300px; } }
+  @media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } .stage.zoomable { max-width: 272px; } }
   /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
   .ground, .halo, .edge { pointer-events: none; }
+  /* A note's colour comes from its series; notes without one are drawn in ink. */
+  .art { --c: var(--ink); }
+  [data-series="1"] { --c: var(--series-1); }
+  [data-series="2"] { --c: var(--series-2); }
+  [data-series="3"] { --c: var(--series-3); }
+  [data-hub-series="1"] { --hub: var(--series-1); }
+  [data-hub-series="2"] { --hub: var(--series-2); }
+  [data-hub-series="3"] { --hub: var(--series-3); }
   .dot { fill: var(--line-strong); opacity: .55; }
-  .halo { fill: none; stroke: var(--accent-text); stroke-width: 1; opacity: .18; }
+  .halo { fill: none; stroke: var(--c); stroke-width: 1; opacity: .18; }
   .halo.far { stroke-dasharray: 2 4; opacity: .28; }
-  .edge { fill: none; stroke: var(--line-strong); stroke-width: 1.2; transition: stroke .2s, opacity .2s; }
-  .edge.spoke { stroke: color-mix(in srgb, var(--accent-text) 45%, var(--line-strong)); stroke-width: 1.6; }
-  .node { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; transition: scale .24s var(--ease-spring), fill .2s, stroke .2s; }
-  .hub .node { fill: var(--accent-text); stroke: var(--accent-text); }
+  /* The lines carry the meaning of the drawing, so they keep 3:1 against the ground (WCAG 1.4.11). */
+  .edge { fill: none; stroke: var(--graph-line); stroke-width: 1.2; transition: stroke .2s, opacity .2s; }
+  .edge.spoke { stroke: color-mix(in srgb, var(--hub, var(--accent-text)) 50%, var(--graph-line)); stroke-width: 1.6; }
+  .node { fill: color-mix(in srgb, var(--c) 16%, var(--surface)); stroke: var(--c); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; transition: scale .24s var(--ease-spring), fill .2s, stroke .2s; }
+  .hub .node { fill: var(--c); stroke: var(--c); }
   .hit { fill: transparent; }
   .node-group { transition: opacity .2s; }
   text { font-family: "Paper Mono", monospace; font-size: 15px; line-height: 1.5; font-weight: 500; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; transition: fill .2s; }
   .hub text { fill: var(--ink); font-weight: 600; stroke: none; }
-  .name { visibility: hidden; pointer-events: none; fill: var(--accent-text); }
-  .name.show { visibility: visible; }
+  .name { visibility: hidden; opacity: 0; pointer-events: none; fill: var(--c); transition: opacity .2s, visibility .2s, fill .2s; }
+  .names-major .name.major:not(.crowded), .names-all .name:not(.crowded), .name.show { visibility: visible; opacity: 1; }
+  /* Zoomed with every name out, pointing at one note brings its name forward. */
+  .focused .name:not(.show) { opacity: .2; }
   .pill { fill: var(--surface); stroke: color-mix(in srgb, var(--accent-text) 40%, var(--line)); stroke-width: 1; }
   /* Hover only for a real pointer: on touch, a hover state would flash on tap (and Safari can hold the tap for it). */
   @media (hover: hover) and (pointer: fine) {
-    a.node-group:hover .node { scale: 1.25; fill: var(--accent-text); stroke: var(--accent-text); }
-    a.node-group:hover text { fill: var(--accent-text); }
+    a.node-group:hover .node { scale: 1.25; fill: var(--c); stroke: var(--c); }
+    a.node-group:hover text { fill: var(--c); }
   }
-  a.node-group:focus-visible .node { scale: 1.25; fill: var(--accent-text); stroke: var(--accent-text); }
-  a.node-group:focus-visible text { fill: var(--accent-text); }
+  a.node-group:focus-visible .node { scale: 1.25; fill: var(--c); stroke: var(--c); }
+  a.node-group:focus-visible text { fill: var(--c); }
   a.node-group:focus-visible { outline: none; }
   a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
   .focused .edge:not(.lit) { opacity: .15; }
@@ -194,9 +471,14 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
   @keyframes flow { to { stroke-dashoffset: -12; } }
   @media (prefers-reduced-motion: reduce) { .edge.lit { animation: none; } }
   .graph-key { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-  .key { display: inline-flex; align-items: center; gap: 8px; }
-  .key i { width: 10px; height: 10px; border-radius: 999px; }
-  .key-hub { background: var(--accent-text); }
-  .key-node { border: 1.5px solid var(--ink); background: var(--surface); }
+  /* One bar of three buttons, 112 by 38, in the corner the layout keeps clear (`reserve` above). */
+  .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); overflow: hidden; }
+  .zbtn { width: 36px; min-height: 36px; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .zbtn + .zbtn { border-left: 1px solid var(--line); }
+  .zbtn:hover:not(:disabled) { background: var(--bg); }
+  .zbtn:hover .ic { translate: none; }
+  .zbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; }
+  .zbtn:disabled { cursor: default; }
+  .zbtn:disabled .ic { opacity: .35; }
   :global(.g-card.lit .g-title) { color: var(--accent-text); }
 </style>

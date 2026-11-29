@@ -52,6 +52,36 @@ describe('graph of notes', () => {
     });
   }
 
+  // The home graph's zoom buttons sit over its bottom-right corner, so the layout keeps that corner clear: no note
+  // (with a little room round it) and no name under the buttons.
+  const reserve = { width: 126, height: 52 };
+  function expectCornerClear(graph: Graph) {
+    const corner = { left: graph.width - reserve.width, top: graph.height - reserve.height };
+    for (const node of graph.nodes) {
+      expect(node.x + node.r + 2 > corner.left && node.y + node.r + 2 > corner.top, `${node.id} sits under the buttons`).toBe(false);
+      const b = box(node);
+      expect(b.right > corner.left && b.bottom > corner.top, `${node.id}'s name sits under the buttons`).toBe(false);
+    }
+  }
+  for (const [width, height] of [[580, 400], [420, 340], [300, 300], [272, 340]]) {
+    it(`keeps the zoom buttons' corner of a ${width}×${height} frame clear`, () => {
+      const graph = noteGraph(ids, links, { width, height, labels, reserve });
+      expectTidy(graph);
+      expectCornerClear(graph);
+    });
+  }
+  const many = Array.from({ length: 14 }, (_, i) => `note-${String(i).padStart(2, '0')}`);
+  const ring = many.map((id, i): [string, string] => [id, many[(i + 1) % many.length]]);
+  const spokes = many.slice(1).filter((_, i) => i % 2 === 0).map((id): [string, string] => [id, many[0]]);
+  for (const [width, height] of [[580, 400], [300, 300], [272, 340]]) {
+    // The layout search is slow with 14 notes; CI runners are a few times slower than a laptop.
+    it(`keeps the buttons' corner of a ${width}×${height} frame clear with many notes too`, () => {
+      const graph = noteGraph(many, linksFor(many, [...ring, ...spokes]), { width, height, reserve, labels: new Map(many.map((id, i) => [id, `Note ${i} on systems`])) });
+      expectTidy(graph);
+      expectCornerClear(graph);
+    }, 20_000);
+  }
+
   it("names a note's own neighbours in the rail, clear of the hub's name", () => {
     expectTidy(noteGraph(ids, links, { width: 320, height: 320, here: 'a', labels }));
   });

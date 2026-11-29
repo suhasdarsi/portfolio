@@ -5,6 +5,7 @@ pubDate: "2026-11-28"
 topics: ["AI Security"]
 stage: "budding"
 short: "Board questions on AI agents"
+series: "Agents at machine speed"
 ---
 
 The board asks, "Are we secure against AI attacks?" The CISO says, "Yes, we have it covered."

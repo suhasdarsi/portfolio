@@ -3,6 +3,7 @@ description: ''
 topics: ['AI Security']
 stage: seedling # seedling → budding → evergreen
 short: '' # a few words for the graph of notes; empty uses the title
+series: '' # the thread this note belongs to, coloured in the graph: Networks and hubs, Agents at machine speed, Building with AI
 draft: true
 ---
 
