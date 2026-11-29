@@ -22,21 +22,33 @@ const notes = posts.map((post) => ({
   stage: post.data.stage,
 }));
 // The newest notes get a card with a cover; the graph beside them reaches every note.
-const cards = notes.slice(0, 4);
+const cards = notes.slice(1, 5); // the newest is already in the hero
+// The hero's right column: the newest note, so the first screen shows the writing as well as the claim.
+const latest = notes[0];
 const external = { target: '_blank', rel: 'noopener noreferrer' };
 ---
 
 <SiteLayout jsonLd={[website(), person()]} title="Suhas Darsi — AI Security Notes and Micro-Apps" description="Notes on AI security, agent systems, and network risk, plus micro-apps and ways to connect with Suhas Darsi.">
   <section class="g-hero">
-    <h1 class="serif">{site.headline}</h1>
-    <p class="g-sub">I’m {site.name}, co-founder of <a class="g-link" href={site.company.url} {...external}>{site.company.name}</a>, where we help security teams see and control how AI is used in their organizations. I write about what happens when AI becomes the hub everything else connects through.</p>
-    <div class="elsewhere">
-      <a class="btn dark" href={site.booking} {...external}>Book a time to talk <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
-      <CopyEmail icon />
-      <a href={site.linkedin} {...external}>LinkedIn</a>
-      <a href={site.x} {...external}>X</a>
-      <a href="/rss.xml">RSS</a>
+    <div class="g-intro">
+      <h1 class="serif">{site.headline}</h1>
+      <p class="g-sub">I write long-form notes on AI security, agents, and how failures spread through connected systems.</p>
+      <div class="elsewhere">
+        <a class="btn dark" href={site.booking} {...external}>Book a time to talk <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+        <CopyEmail icon />
+        <a href={site.linkedin} {...external}>LinkedIn</a>
+        <a href={site.x} {...external}>X</a>
+        <a class="g-rss" href="/rss.xml">RSS</a>
+      </div>
     </div>
+    {latest && (
+      <a class="g-latest" href={latest.href}>
+        <span class="g-latest-k"><span>Latest note</span><span>{latest.date}</span></span>
+        <span class="g-title serif">{latest.title}</span>
+        <span class="g-desc">{latest.desc}</span>
+        <span class="g-latest-more">Read the note <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></span>
+      </a>
+    )}
   </section>
 
   <section id="writing" class="g-section">
@@ -68,10 +80,18 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
 
 <style is:global>
   /* Garden look: a large serif headline, then the Notes section: its title beside a graph of every note, and note cards with diagram covers below. */
-  .g-hero { display: grid; gap: 24px; padding-block: 64px 96px; }
-  .g-hero h1 { font-size: 80px; line-height: 1.1; font-weight: 400; letter-spacing: -.02em; max-width: 28ch; text-wrap: balance; }
-  /* The same serif as the lede on every other page, one size up; a light sans here went thin on the dark theme. */
-  .g-sub { font-family: "Geist Serif", serif; font-size: 28px; line-height: 1.45; font-weight: 400; color: var(--body); max-width: 30em; text-wrap: pretty; }
+  /* Hero: the headline, one line on what the notes cover and the contact row on the left; the newest note on the right. */
+  .g-hero { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-block: 64px 96px; }
+  .g-intro { display: grid; gap: 24px; justify-items: start; }
+  .g-intro .elsewhere { margin-top: 8px; flex-wrap: nowrap; white-space: nowrap; }
+  .g-hero h1 { font-size: 44px; line-height: 1.1; font-weight: 400; letter-spacing: -.035em; max-width: 22ch; text-wrap: balance; }
+  .g-sub { font-family: "Paper Mono", monospace; font-size: 22px; line-height: 1.45; font-weight: 400; color: var(--body); max-width: 34em; text-wrap: pretty; word-spacing: -.1em; }
+  .g-latest { display: grid; gap: 12px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .g-latest:hover { border-color: var(--line-strong); }
+  .g-latest:hover .g-title { color: var(--accent-text); }
+  .g-latest-k { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .g-latest .g-desc { margin-top: 0; color: var(--body); }
+  .g-latest-more { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-text); font-weight: 500; }
   /* a.: must beat the site's a { color: inherit }. The serif has no bold, so links in the intros are underlined to stand apart from the text. */
   .sd a.g-link { color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--accent-text) 45%, transparent); }
   .sd a.g-link:hover { text-decoration-color: var(--accent-text); }
@@ -79,14 +99,17 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
   /* The section opens with its title beside the graph of every note; the newest notes run in one row below. */
   .g-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; padding-bottom: 64px; }
   .g-head-text { display: grid; gap: 12px; }
-  .g-head h2 { font-size: 44px; line-height: 1.1; letter-spacing: -.02em; font-weight: 400; }
+  .g-head h2 { font-size: 44px; line-height: 1.1; letter-spacing: -.035em; font-weight: 400; }
   .g-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 24px; }
   @media (max-width: 1100px) { .g-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .g-head { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-bottom: 48px; } }
+  @media (max-width: 900px) { .g-hero { grid-template-columns: minmax(0, 1fr); gap: 40px; } .g-intro .elsewhere { flex-wrap: wrap; white-space: normal; } }
   @media (max-width: 760px) {
     .g-hero { padding-block: 40px 64px; }
-    .g-hero h1 { font-size: 44px; }
-    .g-sub { font-size: 22px; }
+    .g-hero h1 { font-size: 28px; }
+    .g-sub { font-size: 18px; }
+    /* RSS is in the footer too; dropping it here keeps the contact row to two lines. */
+    .sd .elsewhere a.g-rss { display: none; }
     .g-section { padding-bottom: 64px; }
   }
   @media (max-width: 560px) { .g-cards { grid-template-columns: minmax(0, 1fr); } }

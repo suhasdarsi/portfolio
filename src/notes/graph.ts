@@ -62,10 +62,10 @@ export interface GraphOptions {
 const MOST_NEIGHBOURS = 16; // more than this and the nodes touch at rail width
 const PADDING = 20;
 const MIN_HIT = 24; // 48px across when drawn at full size, still over 44px when a narrow phone shrinks it a little
-// Label metrics: Geist at 15px, line height 1.5 (the interface text role). Widths are estimated, not measured, since
+// Label metrics: Paper Mono at 15px (every glyph 0.606em, 9.1px; the space 0.454em), line height 1.5 (the interface text role). Widths are estimated, not measured, since
 // this runs at build time with no browser; the estimate leans wide so labels never collide in practice.
 const LINE = 22.5;
-const CHAR = { 500: 7.9, 600: 8.3 };
+const CHAR = { 500: 9.1, 600: 9.1 };
 const LINE_CHARS = 16;
 const GAP = 8;
 

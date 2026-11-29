@@ -12,7 +12,7 @@
 
 import { escapeHtml } from './obsidian.mjs';
 
-const CH = 7.6; // average width of a 15px Geist character
+const CH = 9.1; // width of a 15px Paper Mono character (monospace, so every glyph)
 const LINE = 18;
 const BOX_H = 30;
 const PAD = 12;

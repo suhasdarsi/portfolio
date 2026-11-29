@@ -49,8 +49,8 @@ test('note text stays comfortable with blocked storage', async ({ page }) => {
       leading: parseFloat(s.lineHeight) / parseFloat(s.fontSize),
     };
   });
-  // 22px serif on desktop, 18px on phones (the breakpoint is 760px).
-  expect(type.size).toBe((page.viewportSize()?.width ?? 0) < 760 ? 18 : 22);
+  // 18px Paper Mono on every screen.
+  expect(type.size).toBe(18);
   expect(type.leading).toBeGreaterThanOrEqual(1.6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

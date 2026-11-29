@@ -20,18 +20,19 @@ export interface Role {
   upper?: boolean;
 }
 
-const SANS = ['Geist'];
-const SERIF = ['Geist Serif', 'Geist Serif Text'];
+// Everything is Paper Mono; the two names keep the roles readable as interface text and display text.
+const SANS = ['Paper Mono'];
+const SERIF = ['Paper Mono'];
 
 export const roles: Role[] = [
   { name: 'Interface text', use: 'navigation, descriptions, dates, buttons, lists, table text', families: SANS, desktop: [15], phone: [15], weights: [400, 500, 600], leading: [1.5, 1.6], tracking: [0] },
   { name: 'Label', use: 'small capital labels', families: SANS, desktop: [15], phone: [15], weights: [400, 500, 600], leading: [1.5, 1.6], tracking: [0.06], upper: true },
-  { name: 'Reading text', use: 'note text and the About bio', families: SERIF, desktop: [22], phone: [18], weights: [400], leading: [1.6], tracking: [0] },
-  { name: 'Intro', use: 'the paragraph under a page title (28px on the home page)', families: SERIF, desktop: [22, 28], phone: [18, 22], weights: [400], leading: [1.45], tracking: [0] },
+  { name: 'Reading text', use: 'note text and the About bio', families: SERIF, desktop: [18], phone: [18], weights: [400], leading: [1.6], tracking: [0] },
+  { name: 'Intro', use: 'the paragraph under a page title and the home intro', families: SERIF, desktop: [22], phone: [18], weights: [400], leading: [1.45], tracking: [0] },
   { name: 'Heading', use: 'card titles and section headings', families: SERIF, desktop: [22], phone: [22], weights: [400], leading: [1.3], tracking: [0] },
   { name: 'Note section heading', use: 'h2 inside a note', families: SERIF, desktop: [28], phone: [22], weights: [400], leading: [1.25], tracking: [-0.01] },
-  { name: 'Page title', use: 'h1 on every page, the home headline and the home section title', families: SERIF, desktop: [44, 80], phone: [28, 44], weights: [400], leading: [1.1], tracking: [-0.02] },
-  { name: 'Bold in reading text', use: 'bold runs and h3 inside a note (the serif has no bold)', families: SANS, desktop: [22], phone: [18], weights: [600], leading: [1.3, 1.6], tracking: [-0.01] },
+  { name: 'Page title', use: 'h1 on every page, the home headline and the home section title', families: SERIF, desktop: [44], phone: [28, 44], weights: [400], leading: [1.1], tracking: [-0.035] },
+  { name: 'Bold in reading text', use: 'bold runs and h3 inside a note (the serif has no bold)', families: SANS, desktop: [18, 22], phone: [18], weights: [600], leading: [1.3, 1.6], tracking: [-0.01] },
 ];
 
 const near = (value: number, allowed: number[], slack: number) => allowed.some((a) => Math.abs(a - value) <= slack);

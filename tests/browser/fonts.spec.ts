@@ -29,13 +29,13 @@ test('every piece of text on every page is set as one of the type roles', async 
 });
 
 test('the checker flags text that is off the type system', () => {
-  const interfaceText = { family: 'Geist', size: 15, weight: 400, leading: 1.5, tracking: 0, upper: false, italic: false, code: false, where: 'p', text: 'x' };
+  const interfaceText = { family: 'Paper Mono', size: 15, weight: 400, leading: 1.5, tracking: 0, upper: false, italic: false, code: false, where: 'p', text: 'x' };
   expect(check(interfaceText, false)).toBeUndefined();
   expect(check({ ...interfaceText, size: 13 }, false)?.wrong.join()).toContain('size 13px');
-  expect(check({ ...interfaceText, size: 22, weight: 600, leading: 1.3 }, false)?.wrong.join()).toContain('letter spacing');
-  expect(check({ ...interfaceText, family: 'Geist Serif' }, false)?.wrong.length).toBeGreaterThan(0);
-  // Reading text is 22px on desktop and 18px on a phone, not the other way round.
-  const reading = { ...interfaceText, family: 'Geist Serif', size: 18, leading: 1.6 };
+  expect(check({ ...interfaceText, size: 22, weight: 600, leading: 1.3 }, false)?.wrong.length).toBe(1);
+  expect(check({ ...interfaceText, family: 'Geist' }, false)?.wrong.length).toBeGreaterThan(0);
+  // Reading text is 18px; 16px fits no role.
+  const reading = { ...interfaceText, size: 18, leading: 1.6 };
   expect(check(reading, true)).toBeUndefined();
-  expect(check(reading, false)?.wrong.join()).toContain('size 18px');
+  expect(check({ ...reading, size: 16 }, false)?.wrong.join()).toContain('size 16px');
 });

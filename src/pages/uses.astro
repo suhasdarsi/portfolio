@@ -68,7 +68,7 @@ const sections = [
 <style is:global>
   .ugrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
   .uitem { display: flex; justify-content: space-between; gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
-  .uitem .h { font-family: Geist, sans-serif; font-size: 15px; color: var(--faint); white-space: nowrap; }
+  .uitem .h { font-family: "Paper Mono", monospace; font-size: 15px; color: var(--faint); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .uitem:hover > span:first-child { color: var(--accent-text); }
   @media (max-width: 640px) { .ugrid { grid-template-columns: minmax(0, 1fr); } }
 </style>

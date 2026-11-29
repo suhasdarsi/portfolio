@@ -174,7 +174,7 @@ test.describe('theme', () => {
 });
 
 test.describe('fonts', () => {
-  test('Geist and Geist Serif load with no failed font request', async ({ page }) => {
+  test('Paper Mono loads with no failed font request', async ({ page }) => {
     const fonts: { url: string; status: number }[] = [];
     page.on('response', (r) => {
       if (/\.woff2?(\?|$)/.test(r.url())) fonts.push({ url: r.url(), status: r.status() });
@@ -184,13 +184,11 @@ test.describe('fonts', () => {
     expect(fonts.length).toBeGreaterThan(0);
     expect(fonts.filter((f) => f.status >= 400)).toEqual([]);
     const loaded = await page.evaluate(() => ({
-      body: document.fonts.check('16px Geist', 'Hello'),
-      serif: document.fonts.check('16px "Geist Serif"', 'Hello'),
+      body: document.fonts.check('16px "Paper Mono"', 'Hello'),
       family: getComputedStyle(document.body).fontFamily,
     }));
-    expect(loaded.family).toMatch(/^"?Geist"?,/);
+    expect(loaded.family).toMatch(/^"?Paper Mono"?,/);
     expect(loaded.body).toBe(true);
-    expect(loaded.serif).toBe(true);
   });
 });
 

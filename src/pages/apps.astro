@@ -90,13 +90,13 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
   .q.on { background: #16171a; }
   .spines { position: absolute; inset: 18px 18px 0; display: flex; align-items: flex-end; gap: 4px; }
   .spine { flex: 1; border-radius: 4px 4px 0 0; background: var(--soft); border: 1px solid var(--line); border-bottom: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; overflow: hidden; }
-  .spine span { writing-mode: vertical-rl; transform: rotate(180deg); font-family: Geist, sans-serif; font-size: 15px; line-height: 1; color: var(--muted); white-space: nowrap; }
+  .spine span { writing-mode: vertical-rl; transform: rotate(180deg); font-family: "Paper Mono", monospace; font-size: 15px; line-height: 1; color: var(--muted); white-space: nowrap; }
   .bars { position: absolute; inset: 20px 20px; display: grid; gap: 8px; align-content: center; }
   .bar { display: grid; grid-template-columns: 96px minmax(0, 1fr) 22px; gap: 8px; align-items: center; font-size: 15px; line-height: 1.2; color: var(--muted); }
   .bar > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar .tr { height: 4px; border-radius: 4px; background: var(--soft); overflow: hidden; }
   .bar .fl { height: 100%; background: var(--line-strong); border-radius: 4px; }
   .app:hover .bar .fl { background: var(--accent); }
-  .bar .c { font-family: Geist, sans-serif; text-align: right; }
+  .bar .c { font-family: "Paper Mono", monospace; text-align: right; }
   @media (max-width: 760px) { .apps { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
 </style>
