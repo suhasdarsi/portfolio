@@ -3,40 +3,17 @@ import AxeBuilder from '@axe-core/playwright';
 
 const note = '/notes/ai-as-the-ultimate-hub';
 
-test('thread chips filter notes, and a filtered view can be shared', async ({ page }) => {
+test('the notes list shows every note, newest first, with no filter to pick', async ({ page }) => {
   // Every published note is listed; the count grows as notes are added.
-  let total = 0;
   await expect(async () => {
     await page.goto('/notes');
-    total = await page.locator('[data-note-id]:visible').count();
-    expect(total).toBeGreaterThan(1);
+    expect(await page.locator('[data-note-id]:visible').count()).toBeGreaterThan(1);
   }).toPass();
-  // Search lives in the header on every page, not in the notes list.
+  // Search lives in the header on every page, and every note is on AI security, so the list has no search or filter.
   await expect(page.getByRole('searchbox')).toHaveCount(0);
-
-  const all = page.getByRole('button', { name: 'All', exact: true });
-  const thread = page.getByRole('button', { name: 'Networks and hubs', exact: true });
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
-
-  await thread.click();
-  await expect(thread).toHaveAttribute('aria-pressed', 'true');
-  await expect(all).toHaveAttribute('aria-pressed', 'false');
-  await expect(page).toHaveURL(/\?thread=Networks\+and\+hubs$/);
-  const filtered = await page.locator('[data-note-id]:visible').count();
-  expect(filtered).toBeGreaterThan(0);
-  expect(filtered).toBeLessThan(total);
-  await expect(page.locator('#notes-count')).toHaveText(`${filtered} of ${total} notes`);
-  // A month with no note in the thread goes too, heading and all.
-  for (const month of await page.locator('[data-month]:visible').all()) await expect(month.locator('[data-note-id]:visible').first()).toBeVisible();
-
-  // The shared URL opens with the same filter.
-  await page.goto('/notes?thread=Networks+and+hubs');
-  await expect(page.locator('[data-note-id]:visible')).toHaveCount(filtered);
-  await expect(thread).toHaveAttribute('aria-pressed', 'true');
-
-  await all.click();
-  await expect(page).toHaveURL(/\/notes$/);
-  await expect(page.locator('[data-note-id]:visible')).toHaveCount(total);
+  await expect(page.locator('main .chips, main [data-thread]')).toHaveCount(0);
+  const dates = await page.locator('[data-note-id] time').evaluateAll((els) => els.map((el) => el.getAttribute('datetime') ?? ''));
+  expect(dates).toEqual([...dates].sort().reverse());
 });
 
 test('on a wide screen the notes list has the graph beside it, and a line and its note light each other', async ({ page }) => {
