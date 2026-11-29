@@ -26,10 +26,10 @@ test('homepage is the introduction and the garden, and every page links home', a
   await expect(page.getByRole('navigation', { name: 'Micro-apps' })).toHaveCount(0);
 
   const main = page.getByRole('navigation', { name: 'Main', exact: true });
-  await expect(main.getByRole('link')).toHaveText(['Notes', 'Apps', 'About', 'Uses']);
+  await expect(main.getByRole('link')).toHaveText(['Notes', 'Apps', 'Printables', 'About', 'Uses']);
 
-  // The brand link is a way home from every page, including the Toolshed and the 404 page.
-  for (const path of ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/pocket-card', '/swatchbook', '/toolshed', '/missing-page']) {
+  // The brand link is a way home from every page, including the apps and the 404 page.
+  for (const path of ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/pocket-card', '/swatchbook', '/printables', '/missing-page']) {
     await page.goto(path);
     const home = page.locator('a[href="/"]:visible', { hasText: 'Suhas Darsi' }).first();
     await expect(home, path).toBeVisible();
@@ -54,19 +54,24 @@ test('the Apps link in the header opens a page listing the tiny apps', async ({ 
   await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Apps' }).click();
   await expect(page).toHaveURL(/\/apps\/?$/);
   await expect(page.getByRole('heading', { name: 'Tiny apps', level: 1 })).toBeVisible();
-  await expect(page.locator('.app .an')).toHaveText(['Pocket Card', 'Swatchbook', 'Toolshed alpha']);
+  await expect(page.locator('.app .an')).toHaveText(['Pocket Card', 'Swatchbook']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('the home graph names every note, can be tapped on a phone, and its previews open beside it', async ({ page }) => {
+test('the home graph names its hub, names a note when pointed at, can be tapped on a phone, and its previews open beside it', async ({ page }) => {
   await page.goto('/');
   const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
   const nodes = graph.getByRole('link');
-  // Every note is named on the drawing, and each target is at least 44px across so a finger can hit it.
+  const drawing = graph.locator('svg.art:visible');
+  // Every note is named by its link, and each target is at least 44px across so a finger can hit it.
   for (const node of await nodes.all()) {
-    await expect(node.locator('text')).not.toBeEmpty();
+    expect(await node.getAttribute('aria-label')).toBeTruthy();
     expect((await node.locator('.hit').boundingBox())!.width).toBeGreaterThanOrEqual(43.5);
   }
+  // Only the hub's name is on show; every other note has a name waiting for when it is pointed at.
+  await expect(drawing.locator('.hub text')).toBeVisible();
+  await expect(drawing.locator('.name')).toHaveCount((await nodes.count()) - 1);
+  for (const name of await drawing.locator('.name').all()) await expect(name).toBeHidden();
   // The graph opens the section, before the note cards.
   const cards = page.locator('.g-card').first();
   expect((await graph.boundingBox())!.y).toBeLessThan((await cards.boundingBox())!.y);
@@ -74,22 +79,23 @@ test('the home graph names every note, can be tapped on a phone, and its preview
   const href = await cards.getAttribute('href');
   const target = graph.locator(`svg.art:visible a[href="${href}"]`);
   if ((page.viewportSize()?.width ?? 0) < 760) {
-    // One tap on the name opens the note: nothing on the graph reacts to touch first.
+    // One tap on the note opens it: nothing on the graph reacts to touch first.
     await target.scrollIntoViewIfNeeded();
-    const name = (await target.locator('text').boundingBox())!;
-    await page.touchscreen.tap(name.x + name.width / 2, name.y + name.height / 2);
+    const dot = (await target.locator('.node').boundingBox())!;
+    await page.touchscreen.tap(dot.x + dot.width / 2, dot.y + dot.height / 2);
     await expect(page).toHaveURL(new RegExp(href! + '$'));
     return;
   }
-  // Pointing at a note card lights its note in the graph.
+  // Pointing at a note card lights its note in the graph and shows its name.
   await page.locator(`.g-card[href="${href}"]`).hover();
   await expect(target).toHaveClass(/\blit\b/);
+  await expect(drawing.locator(`.name[data-for="${await target.getAttribute('data-id')}"]`)).toBeVisible();
   // Pointing at a note in the graph opens its preview beside the drawing, not over it.
   await target.locator('.node').hover();
   const preview = page.locator('.peek:visible');
   await expect(preview).toHaveCount(1);
-  const card = (await preview.boundingBox())!, drawing = (await graph.locator('svg.art:visible').boundingBox())!;
-  expect(card.x + card.width <= drawing.x || card.x >= drawing.x + drawing.width).toBe(true);
+  const card = (await preview.boundingBox())!, box = (await drawing.boundingBox())!;
+  expect(card.x + card.width <= box.x || card.x >= box.x + box.width).toBe(true);
 });
 
 test('a graph preview with no room beside, above or below the drawing stays closed rather than cover it', async ({ page }, testInfo) => {
@@ -115,13 +121,14 @@ test('graph names stay at 15px and targets at 44px or more at every width, on ho
     const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
     return {
       shown: document.querySelectorAll('.graph svg.art').length - [...document.querySelectorAll('.graph svg.art')].filter((s) => !s.getBoundingClientRect().width).length,
+      // Names ready to show: the hub's, and one per other note.
       names: svg.querySelectorAll('text').length,
       text: 15 * scale,
       hit: Math.min(...[...svg.querySelectorAll('.hit')].map((hit) => hit.getBoundingClientRect().width)),
       // The drawing is a plain block, not a second sticky element in the rail.
       position: getComputedStyle(svg).position,
       // A tap on any part of a name opens that name's note, not a neighbour whose target reaches over it.
-      stolen: [...svg.querySelectorAll('tspan')].flatMap((tspan) => {
+      stolen: [...svg.querySelectorAll('.node-group tspan')].flatMap((tspan) => {
         const box = tspan.getBoundingClientRect(), own = tspan.closest('.node-group');
         const xs = Array.from({ length: Math.floor(box.width / 3) + 1 }, (_, i) => box.left + 1 + i * 3).filter((x) => x < box.right - 1);
         return xs.map((x) => document.elementFromPoint(x, box.top + box.height / 2)?.closest('.node-group'))
@@ -134,7 +141,7 @@ test('graph names stay at 15px and targets at 44px or more at every width, on ho
     await page.goto('/');
     const home = await measure();
     expect(home.shown, `${width}px: one drawing shown`).toBe(1);
-    expect(home.names, `${width}px: every note named`).toBe(await page.getByRole('navigation', { name: 'Graph of all notes' }).getByRole('link').count());
+    expect(home.names, `${width}px: every note has a name`).toBe(await page.getByRole('navigation', { name: 'Graph of all notes' }).getByRole('link').count());
     expect(home.text, `${width}px: names at 15px`).toBeGreaterThanOrEqual(14.9);
     expect(home.hit, `${width}px: targets 44px or more`).toBeGreaterThanOrEqual(44);
     expect(home.stolen, `${width}px: names tap through to their own note`).toEqual([]);

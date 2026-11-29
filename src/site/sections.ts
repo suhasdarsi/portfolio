@@ -15,7 +15,6 @@ export interface Section {
 export const apps: Section[] = [
   { kind: 'App', title: 'Pocket Card', href: '/pocket-card', meta: 'Apple Wallet card', keywords: 'pocket card wallet business card qr contact', summary: 'Make a business card for Apple Wallet.' },
   { kind: 'App', title: 'Swatchbook', href: '/swatchbook', meta: 'Design systems', keywords: 'swatchbook design systems directory', summary: 'Directory of design systems.' },
-  { kind: 'App', title: 'Toolshed', href: '/toolshed', meta: 'Security tools', keywords: 'toolshed security tools research market', summary: 'Research on the security tools market.' },
 ];
 
 export const pages: Section[] = [

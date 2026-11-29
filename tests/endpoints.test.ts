@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { toolshedRequestResponse } from '../worker/toolshed';
 import { walletResponse } from '../worker/wallet';
 import type { RateLimiter } from '../worker/json-post';
 
-// Both form endpoints, configured as in production, sit behind the same gate.
+// The form endpoint, configured as in production, sits behind the shared gate.
 const endpoints = {
   wallet: (request: Request, limiter?: RateLimiter) =>
     walletResponse(request, {
@@ -13,8 +12,6 @@ const endpoints = {
       ASSETS: { fetch: async () => new Response() },
       WALLET_LIMIT: limiter,
     }),
-  toolshed: (request: Request, limiter?: RateLimiter) =>
-    toolshedRequestResponse(request, { TURNSTILE_SECRET: 's', GITHUB_TOKEN: 'gh', TOOLSHED_LIMIT: limiter }),
 };
 
 const post = (body: BodyInit | null, headers: Record<string, string> = {}) =>

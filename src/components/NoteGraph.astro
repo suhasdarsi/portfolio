@@ -1,5 +1,6 @@
 ---
-// The graph of notes, used two ways, with every note named. On a note (`here`), it is that note and only the notes
+// The graph of notes, used two ways. The hub's name is always shown; every other note's name appears when it is
+// pointed at or tabbed to, and every note is named by its link. On a note (`here`), it is that note and only the notes
 // linked with it, in the rail. Without `here` it is every published note, drawn once per home layout so the names stay
 // at interface size; CSS shows the one that fits.
 // Each note is a link to it. The hub (the most-linked note, or the note being read) is solid with rings round it.
@@ -54,7 +55,7 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
           <circle class="halo" cx={hub.x} cy={hub.y} r={hub.r * 2.2} />
           {graph.edges.map((edge) => <path class:list={['edge', { spoke: edge.spoke }]} d={edge.d} data-a={edge.a.id} data-b={edge.b.id} />)}
           {graph.nodes.map((node) => {
-            const name = node.label && (
+            const name = node.hub && node.label && (
               <>
                 {node.label.pill && <rect class="pill" x={node.label.pill.x} y={node.label.pill.y} width={node.label.pill.width} height={node.label.pill.height} rx={node.label.pill.height / 2} />}
                 <text x={node.label.x} y={node.label.y} text-anchor={node.label.anchor} aria-hidden="true">
@@ -72,6 +73,14 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
                 </a>
               );
           })}
+          {/* The other names sit above everything, hidden until their note is pointed at or tabbed to. */}
+          <g class="names" aria-hidden="true">
+            {graph.nodes.filter((node) => !node.hub && node.label).map((node) => (
+              <text class="name" data-for={node.id} x={node.label!.x} y={node.label!.y} text-anchor={node.label!.anchor}>
+                {node.label!.lines.map((line, i, lines) => <tspan x={node.label!.x} dy={i ? 22.5 : 0}>{i < lines.length - 1 ? `${line} ` : line}</tspan>)}
+              </text>
+            ))}
+          </g>
         </svg>
       );
     })}
@@ -93,6 +102,7 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
   const cards = [...document.querySelectorAll<HTMLAnchorElement>('.g-card[href]')];
   const clear = () => {
     for (const el of document.querySelectorAll('.graph .lit, .g-card.lit')) el.classList.remove('lit');
+    for (const el of document.querySelectorAll('.graph .name.show')) el.classList.remove('show');
     for (const svg of svgs) svg.classList.remove('focused');
   };
   const focus = (id: string | undefined) => {
@@ -108,6 +118,7 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
         near.add(edge.dataset.a!).add(edge.dataset.b!);
       }
       for (const node of svg.querySelectorAll<SVGElement>('.node-group')) if (near.has(node.dataset.id!)) node.classList.add('lit');
+      svg.querySelector(`.name[data-for="${id}"]`)?.classList.add('show');
       svg.classList.add('focused');
     }
     const href = svgs[0]?.querySelector(`a[data-id="${id}"]`)?.getAttribute('href');
@@ -164,6 +175,8 @@ const label = here ? `${here.data.title} and its linked notes` : 'Every note and
   .node-group { transition: opacity .2s; }
   text { font-family: "Paper Mono", monospace; font-size: 15px; line-height: 1.5; font-weight: 500; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; transition: fill .2s; }
   .hub text { fill: var(--ink); font-weight: 600; stroke: none; }
+  .name { visibility: hidden; pointer-events: none; fill: var(--accent-text); }
+  .name.show { visibility: visible; }
   .pill { fill: var(--surface); stroke: color-mix(in srgb, var(--accent-text) 40%, var(--line)); stroke-width: 1; }
   /* Hover only for a real pointer: on touch, a hover state would flash on tap (and Safari can hold the tap for it). */
   @media (hover: hover) and (pointer: fine) {

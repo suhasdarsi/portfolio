@@ -4,7 +4,9 @@
 //
 // The drawing shows what the notes are about: one note is the hub (the most-linked note, or the note being read),
 // drawn solid with rings around it; the rest are open circles sized by how many links they have. With labels on,
-// every note gets its short name, placed where it covers the fewest other names, circles and lines.
+// the hub's name is drawn all the time and every other note's name is shown when it is pointed at or tabbed to, so
+// the drawing stays readable however many notes there are. Each name is placed where it covers the fewest circles
+// and lines, and never covers the hub's name; since only one shows at a time, names may overlap each other.
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from 'd3-force';
 import type { NoteLinks } from './notes';
 
@@ -105,9 +107,8 @@ function curve(a: GraphNode, b: GraphNode, cx: number, cy: number) {
   return { d: `M${a.x} ${a.y}Q${Math.round(qx)} ${Math.round(qy)} ${b.x} ${b.y}`, points };
 }
 
-// Places every label at whichever spot round its circle covers the least: other labels, circles, lines, and the edge
-// of the drawing. A first pass goes hub first, then the busiest notes; two more passes move each label again now that
-// all the others are known. Returns how much is still covered, so callers can compare layouts.
+// Places every label at whichever spot round its circle covers the least: the hub's name, circles, lines, and the
+// edge of the drawing. Returns how much is still covered, so callers can compare layouts.
 function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Map<string, string>, width: number, height: number) {
   const circles: Box[] = nodes.map((n) => ({ left: n.x - n.r - 3, top: n.y - n.r - 3, right: n.x + n.r + 3, bottom: n.y + n.r + 3 }));
   // Each tap target as roughly the square inside its circle, so a name may sit by the circle's corner.
@@ -132,7 +133,8 @@ function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Ma
   });
   const costOf = (item: (typeof items)[number], box: Box) => {
     let c = 0;
-    for (const other of items) if (other !== item && other.at >= 0) c += area(pad(box, 3), other.spots[other.at]) * 20;
+    // Only the hub's name is always on show, so a name only has to keep clear of that one.
+    for (const other of items) if (other !== item && other.pill && other.at >= 0) c += area(pad(box, 3), other.spots[other.at]) * 20;
     circles.forEach((circle, i) => { if (nodes[i] !== item.node) c += area(box, circle) * 20; });
     // Another note's tap target over a name would open that note when the name is tapped.
     targets.forEach((target, i) => { if (nodes[i] !== item.node) c += area(box, target) * 4; });
@@ -153,15 +155,12 @@ function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Ma
       total += bestCost;
     }
   }
-  // A name that still covers another name, or runs off the drawing, is left off rather than drawn badly: the busiest
-  // notes keep theirs, and every note is still named by its link and its preview.
-  const kept: Box[] = [];
   for (const { node, pill, lines, w, h, spots, at } of items) {
-    const box = spots[at];
-    node.label = undefined; // this runs once per inset tried: forget the last try's name
-    // 1px of slack at the frame and 2px between names, so rounding the coordinates can't push a name over either.
-    if (box.left < 1 || box.top < 1 || box.right > width - 1 || box.bottom > height - 1 || kept.some((other) => area(pad(box, 2), other) > 0)) { total += 1e6; continue; } // a layout that drops a name loses to one that doesn't
-    kept.push(box);
+    // A name that still runs off the drawing is slid back inside it, with 1px of slack so rounding can't push it out.
+    const spot = spots[at];
+    const dx = Math.max(0, 1 - spot.left) - Math.max(0, spot.right - (width - 1));
+    const dy = Math.max(0, 1 - spot.top) - Math.max(0, spot.bottom - (height - 1));
+    const box = { left: spot.left + dx, top: spot.top + dy, right: spot.right + dx, bottom: spot.bottom + dy };
     const anchor = box.right <= node.x - node.r ? 'end' : box.left >= node.x + node.r ? 'start' : 'middle';
     const x = anchor === 'middle' ? box.left + w / 2 : anchor === 'end' ? box.right : box.left;
     node.label = pill

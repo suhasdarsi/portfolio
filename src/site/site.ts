@@ -22,8 +22,8 @@ export const roles = [
   { name: 'IIIT Hyderabad', role: 'Bachelors', url: 'https://www.iiit.ac.in/', current: false },
 ] as const;
 
-// Pages search engines are asked to skip. Pocket Card is a personal tool; Toolshed stays out while it's in alpha.
-const unindexed = ['/404', '/pocket-card', '/toolshed'];
+// Pages search engines are asked to skip. Pocket Card is a personal tool.
+const unindexed = ['/404', '/pocket-card'];
 
 export function isIndexed(path: string): boolean {
   const clean = cleanPath(path);

@@ -14,7 +14,7 @@ Other audiences (security practitioners, hiring contacts, the general public) ar
 
 ## Product Purpose
 
-Suhas Darsi's personal site. It publishes long-form notes on AI security, agent architecture, and the network dynamics behind systemic failures, plus the Toolshed security-tools research and small micro-apps.
+Suhas Darsi's personal site. It publishes long-form notes on AI security, agent architecture, and the network dynamics behind systemic failures, plus small micro-apps.
 
 Success: a visitor leaves with a usable model of how AI systems fail, and gets in touch to discuss a project.
 
@@ -30,11 +30,8 @@ Notes that model AI risk as a network problem: hubs, small-world structure, and 
 
 ## Capabilities and Constraints
 
-- Static Astro site on Cloudflare: built pages in `dist/`, plus a Cloudflare Worker (`worker/`) for wallet pass and Toolshed endpoints behind Turnstile and rate limits.
-- Toolshed is in alpha: it is excluded from the sitemap and search.
+- Static Astro site on Cloudflare: built pages in `dist/`, plus a Cloudflare Worker (`worker/`) for the wallet pass endpoint behind rate limits.
 - Pocket Card is `noindex`.
-- Undecided: whether Toolshed leaves alpha, and when.
-- Undecided: whether Toolshed data is treated as final. The homepage cites 359 tools in 15 categories.
 
 ## Brand Commitments
 
@@ -44,7 +41,6 @@ Notes that model AI risk as a network problem: hubs, small-world structure, and 
 ## Evidence on Hand
 
 - Six published notes in `content/`.
-- Toolshed market research in `src/content/toolshed/` and `src/content/toolshed-market/`, with 15 categories.
 - Absent, and not to be invented: testimonials, customer case studies, press mentions, and benchmarks. None were found in the repository.
 
 ## Product Principles

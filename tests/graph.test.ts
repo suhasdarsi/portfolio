@@ -24,43 +24,44 @@ function box(node: Graph['nodes'][number]) {
   return { left, top: label.y - 16, right: left + width, bottom: label.y - 16 + label.lines.length * 22.5 };
 }
 
-// Every name drawn sits inside the frame and covers no other name.
+// Only the hub's name is always drawn; every other name shows while its note is pointed at or focused, one at a
+// time. So every note gets a name, every name sits inside the frame, and none covers the hub's name. Names may
+// overlap each other, since only one shows at once.
 function expectTidy(graph: Graph) {
-  const named = graph.nodes.filter((node) => node.label);
-  const boxes = named.map(box);
-  for (const b of boxes) {
-    expect(b.left).toBeGreaterThanOrEqual(0);
-    expect(b.top).toBeGreaterThanOrEqual(0);
-    expect(b.right).toBeLessThanOrEqual(graph.width);
-    expect(b.bottom).toBeLessThanOrEqual(graph.height);
+  expect(graph.nodes.every((node) => node.label), 'every note has a name').toBe(true);
+  for (const node of graph.nodes) {
+    const b = box(node);
+    expect(b.left, node.id).toBeGreaterThanOrEqual(0);
+    expect(b.top, node.id).toBeGreaterThanOrEqual(0);
+    expect(b.right, node.id).toBeLessThanOrEqual(graph.width);
+    expect(b.bottom, node.id).toBeLessThanOrEqual(graph.height);
   }
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const a = boxes[i], b = boxes[j];
-    expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${named[i].id} and ${named[j].id}`).toBe(false);
+  const hub = graph.nodes.find((node) => node.hub)!;
+  const h = box(hub);
+  for (const node of graph.nodes) {
+    if (node === hub) continue;
+    const b = box(node);
+    expect(b.left < h.right && h.left < b.right && b.top < h.bottom && h.top < b.bottom, `${node.id} covers the hub's name`).toBe(false);
   }
 }
 
 describe('graph of notes', () => {
   for (const [width, height] of [[580, 400], [420, 340], [300, 300], [272, 340]]) {
-    it(`names every note inside a ${width}×${height} frame without names covering each other`, () => {
-      const graph = noteGraph(ids, links, { width, height, labels });
-      expect(graph.nodes.every((node) => node.label)).toBe(true);
-      expectTidy(graph);
+    it(`names every note inside a ${width}×${height} frame, clear of the hub's name`, () => {
+      expectTidy(noteGraph(ids, links, { width, height, labels }));
     });
   }
 
-  it("names a note's own neighbours in the rail without names covering each other", () => {
-    const graph = noteGraph(ids, links, { width: 320, height: 320, here: 'a', labels });
-    expect(graph.nodes.every((node) => node.label)).toBe(true);
-    expectTidy(graph);
+  it("names a note's own neighbours in the rail, clear of the hub's name", () => {
+    expectTidy(noteGraph(ids, links, { width: 320, height: 320, here: 'a', labels }));
   });
 
-  it('leaves a name off rather than letting it run off the frame or cover another', () => {
+  it('keeps every name, even in a crowded frame, inside the frame', () => {
     // A long title with no short name, on the hub's tag in a small frame.
     const pair = ['first', 'second'];
     const long = new Map([['first', 'Designing Resilient AI Systems Through Network Science and Much More Besides'], ['second', 'Another note']]);
     expectTidy(noteGraph(pair, linksFor(pair, [['first', 'second']]), { width: 300, height: 300, labels: long }));
-    // Ten notes with no links and long names: too many to name in the space.
+    // Ten notes with no links and long names: more than could all be shown at once.
     const many = Array.from({ length: 10 }, (_, i) => `note-${i}`);
     expectTidy(noteGraph(many, linksFor(many, []), { width: 300, height: 300, labels: new Map(many.map((id, i) => [id, `Note number ${i} about systems`])) }));
   });

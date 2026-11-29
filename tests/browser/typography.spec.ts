@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const allowedSizes = ['15px', '18px', '22px', '28px', '44px'];
 
 test('Paper Mono is self-hosted, loaded, and the type scale stays at 15, 18, 22, 28 and 44px', async ({ page }) => {
-  for (const path of ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card', '/toolshed']) {
+  for (const path of ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card']) {
     await page.goto(path);
     const styles = await page.evaluate(async () => {
       const [mono] = await Promise.all([document.fonts.load('400 16px "Paper Mono"')]);

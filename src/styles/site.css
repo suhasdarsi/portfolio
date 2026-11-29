@@ -35,7 +35,6 @@ body { font-size: 15px; }
 .icon-btn:hover { color:var(--ink); background:var(--soft); }
 /* Trailing edge: an icon button's round hover box nests past the frame line by its padding ((40 - 18) / 2 = 11px), so the glyph itself ends on the line the text above and below ends on. */
 .top-icons { display:flex; gap:2px; margin-right:-11px; }
-.ts-end { margin-right:-2px; } /* the last item is a .navlink: take back its 2px side padding */
 .ic { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .sd a:focus-visible, .sd button:focus-visible, .sd input:focus-visible, .sd textarea:focus-visible, .sd select:focus-visible { outline:2px solid var(--focus); outline-offset:3px; border-radius:6px; }
 
@@ -55,7 +54,7 @@ body { font-size: 15px; }
 /* Sections with a label gutter */
 .sec { display:grid; grid-template-columns:200px minmax(0,1fr); gap:16px 48px; padding-block:48px; border-top:1px solid var(--line); }
 .sec-label { display:grid; gap:8px; align-content:start; }
-/* Section headings are set like every other heading at this size (card titles, headings in Toolshed text): the serif at 22px. */
+/* Section headings are set like every other heading at this size (card titles): the serif at 22px. */
 .sec-label h2, .sd h2.sec-h { font-family: "Paper Mono", monospace; font-size: 22px; line-height:1.3; font-weight:400; letter-spacing:0; color:var(--ink); }
 .sec-label p { font-size: 15px; line-height:1.5; color:var(--faint); }
 
@@ -267,32 +266,6 @@ body { font-size: 15px; }
 .bc-bar.top { background:var(--accent); }
 .bc-l { font-family: "Paper Mono", monospace; font-size: 15px; color:var(--faint); text-align:center; }
 
-/* Toolshed shell */
-.ts-top { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:16px; border-bottom:1px solid var(--line); }
-.ts-banner { font-size: 15px; color:var(--body); background:var(--soft); border-radius:10px; padding:8px 12px; }
-.ts-shell { display:flex; flex-wrap:wrap; gap:32px; padding-block:32px; }
-.ts-side { flex:1 1 210px; max-width:240px; display:grid; gap:2px; align-content:start; font-size: 15px; }
-.ts-side a { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:8px 8px; border-radius:8px; color:var(--muted); }
-.ts-side a:hover { background:var(--soft); color:var(--ink); }
-.ts-side a.on { background:var(--soft); color:var(--ink); font-weight:500; }
-.ts-side .c { font-family: "Paper Mono", monospace; font-size: 15px; color:var(--faint); }
-.ts-main { flex:999 1 560px; min-width:0; display:grid; gap:24px; align-content:start; }
-.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); }
-.tab { padding:8px 12px; font-size: 15px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; display:inline-flex; gap:8px; align-items:baseline; }
-.tab:hover { color:var(--ink); }
-.tab.on { color:var(--ink); border-bottom-color:var(--ink); font-weight:500; }
-.trow { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr) 20px; gap:16px; align-items:center; padding:12px 4px; border-bottom:1px solid var(--line); font-size: 15px; }
-.trow:hover { background:var(--soft); }
-.trow .h { color:var(--faint); font-family: "Paper Mono", monospace; font-size: 15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.trow .cats { color:var(--muted); font-size: 15px; }
-.table-box { position:relative; overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
-.matrix { border-collapse:collapse; width:100%; min-width:900px; font-size: 15px; }
-.matrix th, .matrix td { padding:8px 8px; border-bottom:1px solid var(--line); text-align:center; }
-.matrix th { font-weight:500; color:var(--muted); font-size: 15px; vertical-align:bottom; }
-.matrix td:first-child, .matrix th:first-child { text-align:left; }
-.dot { display:inline-block; width:9px; height:9px; border-radius:99px; background:var(--ink); }
-.nodot { display:inline-block; width:9px; height:9px; border-radius:99px; border:1px solid var(--line); }
-
 /* Search overlay */
 .overlay { position:fixed; inset:0; z-index:50; background:color-mix(in srgb,var(--ink) 30%,transparent); backdrop-filter:blur(4px); display:flex; justify-content:center; align-items:flex-start; padding:96px 24px 24px; }
 .dialog { width:100%; max-width:560px; border-radius:16px; border:1px solid var(--line); background:var(--surface); overflow:hidden; box-shadow:0 24px 60px -24px rgba(0,0,0,.35); }
@@ -350,9 +323,6 @@ body { font-size: 15px; }
   .g-cover .lanes-tall { display: block; height: auto; }
   .sec { grid-template-columns:minmax(0,1fr); padding-block:48px; }
   .hide-sm { display:none !important; } /* !important: utility must win over display set by component classes */
-  .trow { grid-template-columns:minmax(0,1fr) 20px; }
-  .trow .h, .trow .cats { display:none; }
-  .ts-side { max-width:none; }
 }
 
 /* Controls take the page font and size, not the browser default. */
@@ -370,22 +340,14 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .dialog:focus-within { border-color: var(--focus); }
 /* Phones: name and icons on the first row, the nav on its own row below, scrolling sideways if it must. */
 @media (max-width:760px) {
-  .topbar, .ts-top { flex-wrap:wrap; row-gap:4px; padding-block:12px; }
+  .topbar { flex-wrap:wrap; row-gap:4px; padding-block:12px; }
   .top-group { display:contents; }
   .nav { order:3; width:100%; gap:16px; overflow-x:auto; scrollbar-width:none; }
   .navlink { position:relative; white-space:nowrap; }
-  .ts-top .nav { gap:8px; }
   /* The nav row starts the second line: pull it out by the links' 2px side padding so the first label sits on the text line. */
   .nav { margin-inline:-2px; width:calc(100% + 4px); }
-  .ts-top .icon-btn { margin-right:-11px; } /* .ts-end is display:contents here, so the theme button ends the first row */
   /* Words a phone drops from a label; screen readers still hear them. */
   .vh-sm { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  .ts-top .searchlink { order:4; width:100%; margin-bottom:4px; }
-  /* Categories become one sideways-scrolling row, so the page content isn't pushed below fifteen links. */
-  .ts-side { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:4px; }
-  .ts-side .eyebrow { display:none; }
-  .ts-side a { flex:none; gap:8px; padding:8px 12px; border:1px solid var(--line); border-radius:999px; white-space:nowrap; }
-  .ts-side a.on { border-color:var(--line-strong); }
 }
 
 /* Page header: title, lede and any actions, same rhythm on every page. */
@@ -416,10 +378,10 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .prose .takeaway .sheet-thumb { margin: 0; height: 200px; }
 .prose .takeaway .mini { width: 70%; top: 20px; }
 .takeaway-text { display: grid; gap: 8px; min-width: 0; }
-.takeaway-kicker { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
-.prose .takeaway-title { font-family: "Paper Mono", monospace; font-size: 26px; line-height: 1.2; color: var(--ink); text-decoration: none; }
+.takeaway-kicker { font-size: 15px; line-height: 1.5; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.prose .takeaway-title { font-family: "Paper Mono", monospace; font-size: 22px; line-height: 1.3; font-weight: 400; color: var(--ink); text-decoration: none; }
 .prose .takeaway-title:hover { color: var(--accent-text); }
-.prose .takeaway p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
+.prose .takeaway p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
 .takeaway-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 6px; }
 .prose .takeaway-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none; transition: transform .18s var(--ease-out, ease); }
 .prose .takeaway-btn::after { content: "→"; transition: transform .18s var(--ease-out, ease); }
@@ -432,6 +394,5 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .takeaway-hint svg { flex: none; color: var(--accent-text); }
 @media (max-width: 760px) {
   .prose .takeaway { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px; }
-  .prose .takeaway-title { font-size: 22px; }
   .takeaway-hint { flex-wrap: wrap; } .takeaway-hint a { margin-left: 0; }
 }

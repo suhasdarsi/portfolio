@@ -72,9 +72,7 @@ const allPages = walk(DIST)
     return { file, url: urlOf(file), html, noindex: isNoindex(html) };
   });
 
-const pages = allPages.filter(
-  (p) => !p.noindex && p.url !== '/toolshed' && !p.url.startsWith('/toolshed/')
-);
+const pages = allPages.filter((p) => !p.noindex);
 
 /** Resolve a site path to a file in dist/ (file format) or public/. */
 function resolves(path: string): boolean {
@@ -108,11 +106,10 @@ describe('SEO: test fixture sanity', () => {
     expect(urls.filter((u) => u.startsWith('/notes/')).length).toBeGreaterThan(0);
   });
 
-  it('treats pocket-card, 404 and toolshed as non-indexable', () => {
+  it('treats pocket-card and 404 as non-indexable', () => {
     const urls = pages.map((p) => p.url);
     expect(urls).not.toContain('/pocket-card');
     expect(urls).not.toContain('/404');
-    expect(urls.some((u) => u.startsWith('/toolshed'))).toBe(false);
   });
 });
 
@@ -289,7 +286,7 @@ describe('SEO: sitemap, robots, feeds', () => {
     expect(locs.length).toBeGreaterThan(0);
     expect(locs.filter((l) => !l.startsWith(`${SITE}`))).toEqual([]);
     expect(locs.filter((l, i) => locs.indexOf(l) !== i), 'duplicates').toEqual([]);
-    expect(locs.filter((l) => /\/pocket-card|\/toolshed/.test(l)), 'excluded pages listed').toEqual([]);
+    expect(locs.filter((l) => /\/pocket-card/.test(l)), 'excluded pages listed').toEqual([]);
     const norm = (l: string) => l.replace(SITE, '').replace(/\/$/, '') || '/';
     const listed = new Set(locs.map(norm));
     const missing = pages.map((p) => p.url).filter((u) => !listed.has(u));

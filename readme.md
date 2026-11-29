@@ -6,7 +6,7 @@ A focused collection of practical writing about AI security, agent systems, and 
 
 See [REPO_MAP.md](REPO_MAP.md) for the layout, commands and conventions. In short: `src/pages` holds the routes,
 and the code behind them is grouped by feature — `src/site` (identity, URLs, sections), `src/notes`, `src/search`,
-`src/toolshed`, `src/pocket-card` and `src/swatchbook` — with the Cloudflare Worker for the form endpoints in `worker/`.
+`src/pocket-card` and `src/swatchbook` — with the Cloudflare Worker for the form endpoints in `worker/`.
 
 ## 🛠️ Technologies Used
 

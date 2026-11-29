@@ -60,7 +60,7 @@ const pages = walk(DIST)
     const html = readFileSync(file, 'utf8');
     return { url: urlOf(file), html, noindex: isNoindex(html) };
   })
-  .filter((p) => !p.noindex && p.url !== '/toolshed' && !p.url.startsWith('/toolshed/'));
+  .filter((p) => !p.noindex);
 
 const page = (url: string) => pages.find((p) => p.url === url)!;
 

@@ -21,7 +21,7 @@ const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/
 
 /** A small drawing of the sheet: header, then one numbered row per question. Decorative only. */
 export function miniSheet(rows) {
-  let out = '<div class="mini"><span class="mini-eyebrow"></span><span class="mini-title"></span><span class="mini-rule"></span>';
+  let out = '<div class="mini" data-type-drawing><span class="mini-eyebrow"></span><span class="mini-title"></span><span class="mini-rule"></span>';
   for (let n = 1; n <= rows; n++) {
     out += `<div class="mini-q"><span class="mini-n">${String(n).padStart(2, '0')}</span><div class="mini-body"><span class="mini-h"></span><span class="mini-guide"><i></i><i class="g"></i><i class="w"></i></span><span class="mini-line"></span></div></div>`;
   }
