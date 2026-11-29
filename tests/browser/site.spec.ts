@@ -3,38 +3,44 @@ import AxeBuilder from '@axe-core/playwright';
 
 const note = '/notes/ai-as-the-ultimate-hub';
 
-test('topic chips filter notes, and a filtered view can be shared', async ({ page }) => {
+test('the notes list shows every note, newest first, with no filter to pick', async ({ page }) => {
   // Every published note is listed; the count grows as notes are added.
-  let total = 0;
   await expect(async () => {
     await page.goto('/notes');
-    total = await page.locator('[data-note-id]:visible').count();
-    expect(total).toBeGreaterThan(1);
+    expect(await page.locator('[data-note-id]:visible').count()).toBeGreaterThan(1);
   }).toPass();
-  // Search lives in the header on every page, not in the notes list.
+  // Search lives in the header on every page, and every note is on AI security, so the list has no search or filter.
   await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.locator('main .chips, main [data-thread]')).toHaveCount(0);
+  const dates = await page.locator('[data-note-id] time').evaluateAll((els) => els.map((el) => el.getAttribute('datetime') ?? ''));
+  expect(dates).toEqual([...dates].sort().reverse());
+});
 
-  const all = page.getByRole('button', { name: 'All', exact: true });
-  const security = page.getByRole('button', { name: 'AI Security', exact: true });
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
-
-  await security.click();
-  await expect(security).toHaveAttribute('aria-pressed', 'true');
-  await expect(all).toHaveAttribute('aria-pressed', 'false');
-  await expect(page).toHaveURL(/\?topic=AI\+Security$/);
-  const filtered = await page.locator('[data-note-id]:visible').count();
-  expect(filtered).toBeGreaterThan(0);
-  expect(filtered).toBeLessThan(total);
-  await expect(page.locator('#notes-count')).toHaveText(`${filtered} of ${total} notes`);
-
-  // The shared URL opens with the same filter.
-  await page.goto('/notes?topic=AI+Security');
-  await expect(page.locator('[data-note-id]:visible')).toHaveCount(filtered);
-  await expect(security).toHaveAttribute('aria-pressed', 'true');
-
-  await all.click();
-  await expect(page).toHaveURL(/\/notes$/);
-  await expect(page.locator('[data-note-id]:visible')).toHaveCount(total);
+test('on a wide screen the notes list has the graph beside it, and a line and its note light each other', async ({ page }) => {
+  await page.goto('/notes');
+  const graph = page.locator('.cat-graph .graph');
+  if ((page.viewportSize()?.width ?? 0) <= 900) {
+    // On a phone the list comes first and alone; the graph is on the home page.
+    await expect(graph).toBeHidden();
+    await expect(page.locator('.cat-d').first()).toBeVisible();
+    return;
+  }
+  const list = (await page.locator('.cat-list').boundingBox())!, box = (await graph.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(list.x + list.width);
+  // No reading times on the list.
+  await expect(page.locator('.cat-row').first()).not.toContainText('min');
+  const row = page.locator('.cat-row').first();
+  const href = await row.getAttribute('href');
+  const node = graph.locator(`svg.art:visible a[href="${href}"]`);
+  await row.hover();
+  await expect(node).toHaveClass(/\blit\b/);
+  // The graph stays in view while the list scrolls.
+  await page.locator('.cat-row').last().scrollIntoViewIfNeeded();
+  await expect(graph).toBeInViewport();
+  // Pointing at a note in the graph lights its line in the list.
+  const other = graph.locator('svg.art:visible a.node-group').nth(1);
+  await other.locator('.node').hover();
+  await expect(page.locator(`.cat-row[href="${await other.getAttribute('href')}"]`)).toHaveClass(/\blit\b/);
 });
 
 test('search keyboard navigation and focus return', async ({ page }) => {
@@ -129,4 +135,11 @@ test('article includes a real social-preview PNG', async ({ page, request }) => 
   const bytes = await response.body();
   expect(bytes.readUInt32BE(16)).toBe(1200);
   expect(bytes.readUInt32BE(20)).toBe(630);
+});
+
+test('printables are simple cards: the sheet drawing, its title, and the note it goes with', async ({ page }) => {
+  await page.goto('/printables');
+  const card = page.locator('article.printable').first();
+  await expect(card.getByRole('link', { name: 'Board scorecard: AI agent security' })).toHaveAttribute('href', '/printables/board-scorecard');
+  await expect(card.getByRole('link', { name: /Read the note it goes with/ })).toHaveAttribute('href', '/notes/questions-boards-should-ask-ai-agent-security');
 });
