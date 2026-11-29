@@ -81,6 +81,13 @@ const drawn: Record<string, () => string> = {
       + ys.map((y) => `<rect class="gate" x="153" y="${y - 7}" width="14" height="14" transform="rotate(45 160 ${y})"/>`).join('')
       + ys.map((y) => node([70, y], 6)).join('') + ys.map((y, i) => node([250, y], i === 3 ? 6 : 8, i === 3 ? 'bad' : 'hub')).join('');
   },
+  // One credential handed down three agents. The revoke (the zone) reaches the first two; the third still holds a live copy.
+  'your-ai-agent-has-a-badge-who-takes-it-back': () => {
+    const issuer: Point = [46, 110], a: Point[] = [[124, 72], [196, 112], [272, 154]];
+    return '<rect class="zone" x="96" y="44" width="130" height="96" rx="8"/>'
+      + line(issuer, a[0], 'cut') + line(a[0], a[1], 'cut') + line(a[1], a[2], 'bad')
+      + node(issuer, 10, 'hub') + node(a[0], 6) + node(a[1], 6) + node(a[2], 8, 'bad');
+  },
 };
 
 // A labelled, animated drawing that replaces the cover at the top of one note's own page (cards, previews and the
