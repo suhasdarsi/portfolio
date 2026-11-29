@@ -5,6 +5,7 @@ pubDate: "2026-11-20"
 topics: ["AI Security"]
 stage: "budding"
 short: "Your AI vendor is a hub"
+series: "Networks and hubs"
 ---
 
 Most boards ask one question about AI risk: *is our AI secure?* Between May and September 2026, the institutions that watch the stability of the financial system started asking a different one: *what does everyone share, and what happens to all of us when it fails?*

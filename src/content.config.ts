@@ -35,6 +35,8 @@ const blog = defineCollection({
     stage: z.enum(noteStages).optional(),
     // A name of a few words for the graph of notes, where the full title won't fit. Without it, the title is used.
     short: z.string().trim().optional(),
+    // The thread of notes this one belongs to. The graph colours each series and names it in its key.
+    series: z.string().trim().optional().transform((value) => value || undefined),
   }),
 });
 

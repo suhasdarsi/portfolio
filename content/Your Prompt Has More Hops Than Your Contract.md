@@ -5,6 +5,7 @@ pubDate: "2026-11-25"
 topics: ["AI Security"]
 stage: "budding"
 short: "More hops than your contract"
+series: "Networks and hubs"
 ---
 
 Your contract names one AI vendor. Your prompt can visit four companies before it is answered.

@@ -5,6 +5,7 @@ pubDate: "2026-11-29"
 topics: ["AI Security"]
 stage: "budding"
 short: "Who takes back the badge"
+series: "Agents at machine speed"
 ---
 
 An employee who quits gets a badge taken at the door. An AI agent that should be retired keeps three API keys, two OAuth grants and a cached session that nobody wrote down.

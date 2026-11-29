@@ -5,6 +5,7 @@ pubDate: "2026-11-22"
 topics: ["AI Security"]
 stage: "budding"
 short: "A model lab for defenders"
+series: "Agents at machine speed"
 ---
 
 *Security researchers need models they can run, test and improve on their own. I'd start with 30 billion parameters.*

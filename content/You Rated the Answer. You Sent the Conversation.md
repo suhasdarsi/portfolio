@@ -5,6 +5,7 @@ pubDate: "2026-11-22"
 topics: ["AI Security"]
 stage: "budding"
 short: "You sent the conversation"
+series: "Networks and hubs"
 ---
 
 Claude gets the purchase price wrong. You give the answer a thumbs-down and submit the feedback. Further up the chat are the sellers’ names and the most your company is willing to pay.

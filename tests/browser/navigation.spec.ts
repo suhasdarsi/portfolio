@@ -98,6 +98,60 @@ test('the home graph names its hub, names a note when pointed at, can be tapped 
   expect(card.x + card.width <= box.x || card.x >= box.x + box.width).toBe(true);
 });
 
+test('the home graph zooms to show names that never cover each other, keeps dots and names at size, and pans without opening a note', async ({ page }) => {
+  await page.goto('/');
+  const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
+  const drawing = graph.locator('svg.art:visible');
+  await drawing.scrollIntoViewIfNeeded();
+  const zoomIn = graph.getByRole('button', { name: 'Zoom in' });
+  const whole = graph.getByRole('button', { name: 'Show the whole graph' });
+  // Every note has a colour from its series, named in the key.
+  await expect(graph.locator('.graph-key .key[data-series]')).toHaveText(['Networks and hubs', 'Agents at machine speed', 'Building with AI']);
+  await expect(whole).toBeDisabled();
+  const dot = drawing.locator('a.node-group:not(.hub) .node').first();
+  const size = (await dot.boundingBox())!.width;
+  await zoomIn.click();
+  await zoomIn.click();
+  // Zoomed in, the notes spread apart but a dot is the size it was.
+  await expect(drawing).toHaveClass(/\bnames-all\b/);
+  expect(Math.abs((await dot.boundingBox())!.width - size)).toBeLessThan(1);
+  // Names are out, every one at 15px, inside the frame and clear of every other name shown.
+  const shown = await drawing.evaluate((svg) => {
+    const frame = svg.getBoundingClientRect();
+    return [...svg.querySelectorAll<SVGTextElement>('.name, .hub text')].filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => {
+      const box = el.getBoundingClientRect();
+      return { id: el.dataset.for ?? 'hub', size: parseFloat(getComputedStyle(el).fontSize), box: { left: box.left - frame.left, top: box.top - frame.top, right: box.right - frame.left, bottom: box.bottom - frame.top }, inside: box.left >= frame.left - 1 && box.right <= frame.right + 1 && box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1 };
+    });
+  });
+  const names = shown.filter((name) => name.id !== 'hub');
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) {
+    expect(name.size).toBe(15);
+    expect(name.inside, name.id).toBe(true);
+  }
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const a = names[i].box, b = names[j].box;
+    expect(a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, `${names[i].id} and ${names[j].id}`).toBe(false);
+  }
+  // Dragging pans the drawing and does not open the note it started on.
+  const url = page.url();
+  const start = (await dot.boundingBox())!;
+  const at = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
+  if ((page.viewportSize()?.width ?? 0) >= 760) {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 60, at.y + 40, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(url);
+  }
+  // Back to the whole graph: names are waiting again, the hub's is on show.
+  await whole.click();
+  await expect(drawing).not.toHaveClass(/\bzoomed\b/);
+  for (const name of await drawing.locator('.name').all()) await expect(name).toBeHidden();
+  await expect(drawing.locator('.hub text')).toBeVisible();
+});
+
 test('a graph preview with no room beside, above or below the drawing stays closed rather than cover it', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'previews need a mouse');
   await page.setViewportSize({ width: 420, height: 568 });
