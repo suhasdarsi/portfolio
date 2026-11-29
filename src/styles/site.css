@@ -358,7 +358,7 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .sd .skip-link { position:absolute; left:8px; top:-64px; z-index:60; padding:8px 12px; border-radius:8px; background:var(--ink); color:var(--bg); font-size:15px; }
 .sd .skip-link:focus { top:8px; }
 
-/* Catalogue lists (/notes, /printables): one line per item under an ink-ruled label, with a column beside the list
+/* The catalogue list on /notes: one line per item under an ink-ruled label, with a column beside the list
    on a wide screen (580px, or 420px below 1180px). Below 901px the column goes and each line shows its description. */
 .cat { display: grid; grid-template-columns: minmax(0, 1fr) 580px; gap: 48px; padding-bottom: 80px; align-items: start; }
 .cat-month + .cat-month { margin-top: 32px; }

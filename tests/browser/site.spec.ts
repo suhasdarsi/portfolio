@@ -137,21 +137,9 @@ test('article includes a real social-preview PNG', async ({ page, request }) => 
   expect(bytes.readUInt32BE(20)).toBe(630);
 });
 
-test('printables are a catalogue: one line per sheet, with the sheet previewed beside the list on a wide screen', async ({ page }) => {
+test('printables are simple cards: the sheet drawing, its title, and the note it goes with', async ({ page }) => {
   await page.goto('/printables');
-  const row = page.locator('a.cat-row[data-printable="board-scorecard"]');
-  await expect(row).toHaveAttribute('href', '/printables/board-scorecard');
-  const preview = page.locator('.pr-card[data-for="board-scorecard"]');
-  const goesWith = page.getByRole('link', { name: 'Questions Boards Should Ask About AI Agent Security' });
-  if ((page.viewportSize()?.width ?? 0) <= 900) {
-    await expect(preview).toBeHidden();
-    await expect(row.locator('.cat-d')).toBeVisible();
-    await expect(goesWith).toBeVisible();
-    return;
-  }
-  await expect(preview).toBeVisible();
-  const [listBox, previewBox] = [await row.boundingBox(), await preview.boundingBox()];
-  expect(previewBox!.x).toBeGreaterThan(listBox!.x + listBox!.width);
-  await expect(preview.getByRole('link', { name: 'Open and fill in' })).toHaveAttribute('href', '/printables/board-scorecard');
-  await expect(goesWith).toBeVisible();
+  const card = page.locator('article.printable').first();
+  await expect(card.getByRole('link', { name: 'Board scorecard: AI agent security' })).toHaveAttribute('href', '/printables/board-scorecard');
+  await expect(card.getByRole('link', { name: /Read the note it goes with/ })).toHaveAttribute('href', '/notes/questions-boards-should-ask-ai-agent-security');
 });
