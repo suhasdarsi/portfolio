@@ -59,6 +59,8 @@ export interface GraphOptions {
   here?: string;
   /** Short names by note id. Given, every note is labelled. */
   labels?: Map<string, string>;
+  /** A box in the bottom-right corner kept clear of notes, names and, where it can be, lines: the zoom buttons sit there, over the drawing. */
+  reserve?: { width: number; height: number };
 }
 
 const MOST_NEIGHBOURS = 16; // more than this and the nodes touch at rail width
@@ -109,7 +111,7 @@ function curve(a: GraphNode, b: GraphNode, cx: number, cy: number) {
 
 // Places every label at whichever spot round its circle covers the least: the hub's name, circles, lines, and the
 // edge of the drawing. Returns how much is still covered, so callers can compare layouts.
-function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Map<string, string>, width: number, height: number) {
+function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Map<string, string>, width: number, height: number, corner?: Box) {
   const circles: Box[] = nodes.map((n) => ({ left: n.x - n.r - 3, top: n.y - n.r - 3, right: n.x + n.r + 3, bottom: n.y + n.r + 3 }));
   // Each tap target as roughly the square inside its circle, so a name may sit by the circle's corner.
   const targets: Box[] = nodes.map((n) => { const k = n.hit * 0.75; return { left: n.x - k, top: n.y - k, right: n.x + k, bottom: n.y + k }; });
@@ -134,8 +136,10 @@ function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Ma
   const costOf = (item: (typeof items)[number], box: Box) => {
     let c = 0;
     // Only the hub's name is always on show, so a name only has to keep clear of that one.
-    for (const other of items) if (other !== item && other.pill && other.at >= 0) c += area(pad(box, 3), other.spots[other.at]) * 20;
+    for (const other of items) if (other !== item && other.pill && other.at >= 0) c += area(pad(box, 3), other.spots[other.at]) * 60;
     circles.forEach((circle, i) => { if (nodes[i] !== item.node) c += area(box, circle) * 20; });
+    // A name under the zoom buttons couldn't be read.
+    if (corner) c += area(pad(box, 2), corner) * 40;
     // Another note's tap target over a name would open that note when the name is tapped.
     targets.forEach((target, i) => { if (nodes[i] !== item.node) c += area(box, target) * 4; });
     // A line through a name is worse than a little crowding; under the hub's tag a line just disappears.
@@ -172,7 +176,10 @@ function placeLabels(nodes: GraphNode[], curves: [number, number][][], texts: Ma
 
 // Given `here`, the drawing is that note and only the notes linked with it (in either direction), with only its own
 // links drawn. Without it, the drawing is every note and every link.
-export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width, height, here, labels }: GraphOptions): NoteGraph {
+export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width, height, here, labels, reserve }: GraphOptions): NoteGraph {
+  const corner: Box | undefined = reserve && { left: width - reserve.width, top: height - reserve.height, right: width, bottom: height };
+  // How much of the notes (with a little room round each) sits in the kept-clear corner.
+  const crowding = (points: { x: number; y: number }[]) => corner ? points.reduce((sum, p, i) => { const r = nodes[i].r + 6; return sum + area({ left: p.x - r, top: p.y - r, right: p.x + r, bottom: p.y + r }, corner); }, 0) : 0;
   // Sorted, so the drawing doesn't depend on the order the notes were loaded in.
   const around = (here ? neighbours(links.get(here)!) : [...ids]).sort();
   const shown = here ? [here, ...around.slice(0, MOST_NEIGHBOURS)] : around;
@@ -207,15 +214,30 @@ export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width,
     .stop()
     .tick(300);
 
-  // A force layout has no up or down, so turn it to whichever angle lets it fill the frame best.
+  // A force layout has no up or down, so turn it to whichever angle lets it fill the frame best. With a corner to keep
+  // clear it has no left or right either: try it mirrored and turned all the way round, and of the turns that fill the
+  // frame nearly as well as the best, keep the one that leaves the corner emptiest.
   let raw = nodes.map((node) => ({ x: node.x, y: node.y }));
-  let bestTurn = { fill: 0, points: raw };
-  for (let degrees = 0; degrees < 180; degrees += 15) {
+  const turns: { fill: number; points: typeof raw }[] = [];
+  for (const mirror of corner ? [1, -1] : [1]) for (let degrees = 0; degrees < (corner ? 360 : 180); degrees += 15) {
     const a = (degrees * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
-    const points = raw.map(({ x, y }) => ({ x: x * cos - y * sin, y: x * sin + y * cos }));
+    const points = raw.map(({ x, y }) => ({ x: x * mirror * cos - y * sin, y: x * mirror * sin + y * cos }));
     const px = points.map((p) => p.x), py = points.map((p) => p.y);
-    const fill = Math.min(width / Math.max(Math.max(...px) - Math.min(...px), 1), height / Math.max(Math.max(...py) - Math.min(...py), 1));
-    if (fill > bestTurn.fill + 1e-9) bestTurn = { fill, points };
+    turns.push({ fill: Math.min(width / Math.max(Math.max(...px) - Math.min(...px), 1), height / Math.max(Math.max(...py) - Math.min(...py), 1)), points });
+  }
+  let bestTurn = turns[0];
+  for (const turn of turns) if (turn.fill > bestTurn.fill + 1e-9) bestTurn = turn;
+  if (corner) {
+    // Each turn fitted the plain way (centred, PADDING all round) to see what lands in the corner.
+    const placed = (points: typeof raw) => {
+      const px = points.map((p) => p.x), py = points.map((p) => p.y);
+      const l = Math.min(...px), t = Math.min(...py), sx = Math.max(...px) - l, sy = Math.max(...py) - t;
+      const scale = Math.min((width - PADDING * 2) / Math.max(sx, 1), (height - PADDING * 2) / Math.max(sy, 1));
+      return points.map((p) => ({ x: (width - sx * scale) / 2 + (p.x - l) * scale, y: (height - sy * scale) / 2 + (p.y - t) * scale }));
+    };
+    const good = turns.filter((turn) => turn.fill >= bestTurn.fill * 0.9);
+    let least = Infinity;
+    for (const turn of good) { const c = crowding(placed(turn.points)); if (c < least - 1e-9) { least = c; bestTurn = turn; } }
   }
   raw = bestTurn.points;
   const xs = raw.map((p) => p.x), ys = raw.map((p) => p.y);
@@ -227,24 +249,37 @@ export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width,
   // A link is drawn no longer than half the frame, so two or three notes don't stretch corner to corner.
   const meanLink = pairs.length ? pairs.reduce((sum, [a, b]) => sum + Math.hypot(raw[nodes.indexOf(a)].x - raw[nodes.indexOf(b)].x, raw[nodes.indexOf(a)].y - raw[nodes.indexOf(b)].y), 0) / pairs.length : 60;
   const most = labels ? (Math.min(width, height) * 0.5) / Math.max(meanLink, 1) : 2.5;
-  const fit = (insetX: number, insetY: number) => {
+  // `along` places the drawing in the room it leaves: 0.5 centres it, 0 pushes it to the top or left, away from the corner.
+  // `shift` is how far that moved it from the middle.
+  let shift = 0;
+  const fit = (insetX: number, insetY: number, alongX = 0.5, alongY = 0.5) => {
     const scale = Math.min((width - insetX * 2) / Math.max(spanX, 1), (height - insetY * 2) / Math.max(spanY, 1), most);
+    const roomX = width - insetX * 2 - spanX * scale, roomY = height - insetY * 2 - spanY * scale;
+    const x0 = insetX + roomX * alongX, y0 = insetY + roomY * alongY;
+    shift = Math.abs(roomX * (0.5 - alongX)) + Math.abs(roomY * (0.5 - alongY));
     nodes.forEach((node, i) => {
-      node.x = Math.round((width - spanX * scale) / 2 + (raw[i].x - left) * scale);
-      node.y = Math.round((height - spanY * scale) / 2 + (raw[i].y - top) * scale);
+      node.x = Math.round(x0 + (raw[i].x - left) * scale);
+      node.y = Math.round(y0 + (raw[i].y - top) * scale);
     });
     return pairs.map(([a, b]) => curve(a, b, width / 2, height / 2));
   };
+  // A note in the kept-clear corner would sit under the buttons, so it costs far more than any crowding; a line through it a little.
+  const cornerCost = (curves: { points: [number, number][] }[]) => corner
+    ? crowding(nodes) * 200 + curves.reduce((sum, c) => sum + c.points.filter(([x, y]) => inside(corner, x, y)).length * 30, 0)
+    : 0;
   let curves = fit(PADDING, PADDING);
   if (labels) {
-    let best = { x: PADDING, y: PADDING, cost: Infinity };
-    for (const x of [28, 44, 60, 76, 92, 108]) for (const y of [24, 36, 48, 60, 72]) {
+    let best = { x: PADDING, y: PADDING, ax: 0.5, ay: 0.5, cost: Infinity };
+    const alongs = corner ? [0.5, 0.25, 0] : [0.5];
+    for (const x of [28, 44, 60, 76, 92, 108]) for (const y of [24, 36, 48, 60, 72]) for (const ax of alongs) for (const ay of alongs) {
+      const fitted = fit(x, y, ax, ay);
       // Each pixel of margin costs about as much as a little crowding, so a few notes spread out instead of sitting in a knot.
-      const cost = placeLabels(nodes, fit(x, y).map((c) => c.points), labels, width, height) + (x + y) * 25;
-      if (cost < best.cost) best = { x, y, cost };
+      // Off-centre costs like margin does, so the drawing only moves aside when the corner needs it.
+      const cost = placeLabels(nodes, fitted.map((c) => c.points), labels, width, height, corner) + (x + y + shift) * 25 + cornerCost(fitted);
+      if (cost < best.cost) best = { x, y, ax, ay, cost };
     }
-    curves = fit(best.x, best.y);
-    placeLabels(nodes, curves.map((c) => c.points), labels, width, height);
+    curves = fit(best.x, best.y, best.ax, best.ay);
+    placeLabels(nodes, curves.map((c) => c.points), labels, width, height, corner);
   }
   return {
     width,

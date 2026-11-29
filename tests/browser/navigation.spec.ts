@@ -133,6 +133,12 @@ test('the home graph zooms to show names that never cover each other, keeps dots
     const a = names[i].box, b = names[j].box;
     expect(a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, `${names[i].id} and ${names[j].id}`).toBe(false);
   }
+  // And none goes under the zoom buttons.
+  const bar = (await graph.locator('.zoom').boundingBox())!, frame = (await drawing.boundingBox())!;
+  for (const name of names) {
+    const left = name.box.left + frame.x, top = name.box.top + frame.y, right = name.box.right + frame.x, bottom = name.box.bottom + frame.y;
+    expect(left < bar.x + bar.width && bar.x < right && top < bar.y + bar.height && bar.y < bottom, `${name.id} under the buttons`).toBe(false);
+  }
   // Dragging pans the drawing and does not open the note it started on.
   const url = page.url();
   const start = (await dot.boundingBox())!;
@@ -150,6 +156,26 @@ test('the home graph zooms to show names that never cover each other, keeps dots
   await expect(drawing).not.toHaveClass(/\bzoomed\b/);
   for (const name of await drawing.locator('.name').all()) await expect(name).toBeHidden();
   await expect(drawing.locator('.hub text')).toBeVisible();
+});
+
+test('the zoom buttons sit inside the graph, in a corner kept clear of every note and the hub\'s name, at every home layout', async ({ page }) => {
+  for (const width of [1280, 1000, 600, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
+    const drawing = graph.locator('svg.art:visible');
+    await expect(drawing).toHaveCount(1);
+    const frame = (await drawing.boundingBox())!, bar = (await graph.locator('.zoom').boundingBox())!;
+    // Inside the drawing, in its bottom-right corner.
+    expect(bar.x, `${width}`).toBeGreaterThan(frame.x + frame.width / 2);
+    expect(bar.y, `${width}`).toBeGreaterThan(frame.y + frame.height / 2);
+    expect(bar.x + bar.width, `${width}`).toBeLessThanOrEqual(frame.x + frame.width);
+    expect(bar.y + bar.height, `${width}`).toBeLessThanOrEqual(frame.y + frame.height);
+    for (const el of await drawing.locator('.node, .hub text, .pill').all()) {
+      const b = (await el.boundingBox())!;
+      expect(b.x < bar.x + bar.width && bar.x < b.x + b.width && b.y < bar.y + bar.height && bar.y < b.y + b.height, `${width}px: something under the buttons`).toBe(false);
+    }
+  }
 });
 
 test('a graph preview with no room beside, above or below the drawing stays closed rather than cover it', async ({ page }, testInfo) => {

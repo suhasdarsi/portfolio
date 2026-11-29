@@ -6,7 +6,8 @@
 // Each note is a link to it. The hub (the most-linked note, or the note being read) is solid with rings round it.
 // Pointing at a note with a mouse, or tabbing to it, lights its links and fades the rest; a tap just opens the note.
 // Each note is coloured by its series (the `series` line in a note), named in the key below the drawing.
-// The home graph zooms (pinch, ⌘ or Ctrl and scroll, or the buttons under it) and pans by dragging once zoomed. The notes
+// The home graph zooms (pinch, ⌘ or Ctrl and scroll, or the buttons in its bottom-right corner, which the layout keeps
+// clear of notes) and pans by dragging once zoomed. The notes
 // spread apart while the dots and names stay the same size, and the names fade in: the most-linked notes first, then
 // every note. So the drawing can hold far more notes than it can name at once.
 import { noteGraph, type NoteGraph } from '../notes/graph';
@@ -23,17 +24,19 @@ const { notes, links, here } = Astro.props;
 const ids = notes.map((note) => note.id);
 const titles = new Map(notes.map((note) => [note.id, note.data.title]));
 const labels = new Map(notes.map((note) => [note.id, note.data.short || note.data.title.split(':')[0]]));
+// The zoom buttons (112 by 38, 8 in from the corner, see .zoom below) plus 6 of room round them.
+const reserve = { width: 126, height: 52 };
 const drawings: { name: string; graph: NoteGraph }[] = here
   ? [{ name: 'local', graph: noteGraph(ids, links, { width: 320, height: 320, here: here.id, labels }) }]
   : [
     // One drawing per layout, each shown at the size it was laid out for: the full-width two-column section (1180px and
     // up), the narrower two-column section (901 to 1179px, a column of 430px or more), and one column on phones.
-    { name: 'wide', graph: noteGraph(ids, links, { width: 580, height: 400, labels }) },
-    { name: 'medium', graph: noteGraph(ids, links, { width: 420, height: 340, labels }) },
+    { name: 'wide', graph: noteGraph(ids, links, { width: 580, height: 400, labels, reserve }) },
+    { name: 'medium', graph: noteGraph(ids, links, { width: 420, height: 340, labels, reserve }) },
     // 300 fits a phone 348px wide or wider at full size, so names and targets aren't shrunk.
-    { name: 'compact', graph: noteGraph(ids, links, { width: 300, height: 300, labels }) },
+    { name: 'compact', graph: noteGraph(ids, links, { width: 300, height: 300, labels, reserve }) },
     // And 272 fits the smallest phones, 320px wide with the page's 24px gutters; taller, so the names still fit.
-    { name: 'narrow', graph: noteGraph(ids, links, { width: 272, height: 340, labels }) },
+    { name: 'narrow', graph: noteGraph(ids, links, { width: 272, height: 340, labels, reserve }) },
   ];
 const { hidden } = drawings[0].graph;
 // A named note's link starts with the name shown on the drawing, so voice control ("click Small worlds") finds it,
@@ -64,6 +67,7 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
 {drawings[0].graph.nodes.length > (here ? 1 : 0) && (
   <nav class="graph" aria-label={here ? 'Graph of linked notes' : 'Graph of all notes'}>
     {here && <span class="eyebrow">Graph</span>}
+    <div class:list={['stage', { zoomable }]}>
     {drawings.map(({ name, graph }) => {
       const hub = graph.nodes.find((node) => node.hub)!;
       return (
@@ -108,20 +112,22 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
         </svg>
       );
     })}
-    {hidden > 0 && <span class="graph-key">and {hidden} more, listed below</span>}
+    {/* Over the drawing, in the corner its layout keeps clear. */}
     {zoomable && (
       <div class="zoom" role="group" aria-label="Zoom the graph">
         <button type="button" class="btn zbtn" data-zoom="out" aria-label="Zoom out" disabled><svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10" /></svg></button>
         <button type="button" class="btn zbtn" data-zoom="in" aria-label="Zoom in"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg></button>
         <button type="button" class="btn zbtn" data-zoom="reset" aria-label="Show the whole graph" disabled><svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" /></svg></button>
-        <span class="zoom-hint">Zoom in to read the names</span>
       </div>
     )}
+    </div>
+    {hidden > 0 && <span class="graph-key">and {hidden} more, listed below</span>}
     {(shownSeries.length > 0 || !here) && (
       <span class="graph-key">
         {shownSeries.map((name) => <span class="key" data-series={series.indexOf(name) + 1}><i class="key-series"></i>{name}</span>)}
         {!here && <span class="key"><i class="key-hub"></i>Most-linked note, the hub</span>}
         {!here && <span class="key"><i class="key-node"></i>Bigger means more links</span>}
+        {zoomable && <span class="key zoom-hint">Zoom in to read every name</span>}
       </span>
     )}
   </nav>
@@ -267,6 +273,11 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
       const [sx, sy] = screen(Number(hub.dataset.x), Number(hub.dataset.y));
       const left = Number(pill.getAttribute('x')) - Number(hub.dataset.x) + sx, top = Number(pill.getAttribute('y')) - Number(hub.dataset.y) + sy;
       taken.push({ left, top, right: left + Number(pill.getAttribute('width')), bottom: top + Number(pill.getAttribute('height')) });
+    }
+    // The zoom buttons sit over the drawing: no name goes under them.
+    if (controls) {
+      const box = svg.getBoundingClientRect(), own = controls.getBoundingClientRect(), u = width / box.width;
+      taken.push({ left: (own.left - box.left) * u - GAP, top: (own.top - box.top) * u - GAP, right: (own.right - box.left) * u + GAP, bottom: (own.bottom - box.top) * u + GAP });
     }
     const showing = (name: Name) => v.k >= ALL || (name.major && v.k >= MAJOR);
     for (const name of list) {
@@ -417,17 +428,16 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   .zoomable.zoomed { touch-action: none; overflow: hidden; cursor: grab; }
   .zoomable.dragging { cursor: grabbing; }
   .zoomable.dragging * { transition: none; }
-  /* Each drawing is shown no larger than it was laid out, so the names stay at 15px. */
-  .wide { max-width: 580px; }
-  .medium { max-width: 420px; }
-  .compact { max-width: 300px; }
-  .narrow { max-width: 272px; }
+  /* Each drawing is shown no larger than it was laid out, so the names stay at 15px. The stage takes the shown
+     drawing's width, so the zoom buttons sit in its corner. */
+  .stage { position: relative; }
+  .stage.zoomable { max-width: 580px; }
   .local { max-width: 320px; }
   /* The breakpoints match the home section: two columns from 901px, the page frame at full width from 1180px. */
   .medium, .compact, .narrow { display: none; }
-  @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } }
-  @media (max-width: 900px) { .medium { display: none; } .compact { display: block; } }
-  @media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } }
+  @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } .stage.zoomable { max-width: 420px; } }
+  @media (max-width: 900px) { .medium { display: none; } .compact { display: block; } .stage.zoomable { max-width: 300px; } }
+  @media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } .stage.zoomable { max-width: 272px; } }
   /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
   .ground, .halo, .edge { pointer-events: none; }
   /* A note's colour comes from its series; notes without one are drawn in ink. */
@@ -476,9 +486,14 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   .key-series { border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
   .key-hub { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--faint); margin-inline: 3px; }
   .key-node { border: 1.5px solid var(--ink); background: var(--surface); }
-  .zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .zbtn { width: 44px; padding: 0; }
-  .zbtn:disabled { opacity: .45; cursor: default; }
-  .zoom-hint { margin-left: 8px; }
+  /* One bar of three buttons, 112 by 38, in the corner the layout keeps clear (`reserve` above). */
+  .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); overflow: hidden; }
+  .zbtn { width: 36px; min-height: 36px; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .zbtn + .zbtn { border-left: 1px solid var(--line); }
+  .zbtn:hover:not(:disabled) { background: var(--bg); }
+  .zbtn:hover .ic { translate: none; }
+  .zbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; }
+  .zbtn:disabled { cursor: default; }
+  .zbtn:disabled .ic { opacity: .35; }
   :global(.g-card.lit .g-title) { color: var(--accent-text); }
 </style>
