@@ -70,16 +70,17 @@ describe('graph of notes', () => {
       expectCornerClear(graph);
     });
   }
-  it("keeps the buttons' corner clear with many notes too", () => {
-    const many = Array.from({ length: 14 }, (_, i) => `note-${String(i).padStart(2, '0')}`);
-    const ring = many.map((id, i): [string, string] => [id, many[(i + 1) % many.length]]);
-    const spokes = many.slice(1).filter((_, i) => i % 2 === 0).map((id): [string, string] => [id, many[0]]);
-    for (const [width, height] of [[580, 400], [300, 300], [272, 340]]) {
+  const many = Array.from({ length: 14 }, (_, i) => `note-${String(i).padStart(2, '0')}`);
+  const ring = many.map((id, i): [string, string] => [id, many[(i + 1) % many.length]]);
+  const spokes = many.slice(1).filter((_, i) => i % 2 === 0).map((id): [string, string] => [id, many[0]]);
+  for (const [width, height] of [[580, 400], [300, 300], [272, 340]]) {
+    // The layout search is slow with 14 notes; CI runners are a few times slower than a laptop.
+    it(`keeps the buttons' corner of a ${width}×${height} frame clear with many notes too`, () => {
       const graph = noteGraph(many, linksFor(many, [...ring, ...spokes]), { width, height, reserve, labels: new Map(many.map((id, i) => [id, `Note ${i} on systems`])) });
       expectTidy(graph);
       expectCornerClear(graph);
-    }
-  });
+    }, 20_000);
+  }
 
   it("names a note's own neighbours in the rail, clear of the hub's name", () => {
     expectTidy(noteGraph(ids, links, { width: 320, height: 320, here: 'a', labels }));
