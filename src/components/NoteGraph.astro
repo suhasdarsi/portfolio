@@ -11,7 +11,7 @@
 // spread apart while the dots and names stay the same size, and the names fade in: the most-linked notes first, then
 // every note. So the drawing can hold far more notes than it can name at once.
 import { noteGraph, type NoteGraph } from '../notes/graph';
-import { noteHref, type Note, type NoteLinks } from '../notes/notes';
+import { noteHref, noteSeries, type Note, type NoteLinks } from '../notes/notes';
 
 interface Props {
   /** Every published note. */
@@ -47,16 +47,10 @@ const accessibleName = (node: NoteGraph['nodes'][number]) => {
   return !shown || shown === title ? title : `${shown}: ${title}`;
 };
 const label = here ? `${here.data.title} and its linked notes` : 'Every note and the links between them';
-// Series take colours by size, biggest first, so the main thread keeps the site's blue. Three colours are defined
-// (--series-1 to 3 in site.css); notes in a fourth series, or in none, are drawn plain.
+// Notes take their series' colour, as on the notes list; notes in a fourth series, or in none, are drawn plain.
 const seriesOf = new Map(notes.map((note) => [note.id, note.data.series]));
-const counts = new Map<string, number>();
-for (const name of seriesOf.values()) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-const series = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name).slice(0, 3);
-const slot = (id: string) => {
-  const index = series.indexOf(seriesOf.get(id) ?? '');
-  return index < 0 ? undefined : index + 1;
-};
+const seriesSlot = noteSeries(notes).slot;
+const slot = (id: string) => seriesSlot(seriesOf.get(id));
 const zoomable = !here;
 // Names of the most-linked notes (four links or more) appear first as the graph is zoomed.
 const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
@@ -125,12 +119,13 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
 
 <script>
   // Pointing at (with a mouse) or tabbing to a note marks it, its links and the notes at the other end; the stylesheet
-  // fades the rest and runs the lit links outward. On the home page a note card and its node light each other.
+  // fades the rest and runs the lit links outward. A link to a note beside the graph (a card on the home page, a line
+  // on the notes list, marked data-graph-link) and its node light each other.
   // Touch is left alone: lighting on touch would make Safari treat the first tap as a hover and not open the note.
   const svgs = [...document.querySelectorAll<SVGSVGElement>('.graph svg.art')];
-  const cards = [...document.querySelectorAll<HTMLAnchorElement>('.g-card[href]')];
+  const cards = [...document.querySelectorAll<HTMLAnchorElement>('.g-card[href], a[data-graph-link]')];
   const clear = () => {
-    for (const el of document.querySelectorAll('.graph .lit, .g-card.lit')) el.classList.remove('lit');
+    for (const el of document.querySelectorAll('.graph .lit, .g-card.lit, a[data-graph-link].lit')) el.classList.remove('lit');
     for (const el of document.querySelectorAll('.graph .name.show')) el.classList.remove('show');
     for (const svg of svgs) svg.classList.remove('focused');
   };
@@ -405,6 +400,9 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     if (!id) continue;
     card.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') focus(id); });
     card.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') settle(); });
+    // Tabbing through the links lights each note too; a tap's focus is left alone, as on the graph.
+    card.addEventListener('focus', () => { if (card.matches(':focus-visible')) focus(id); });
+    card.addEventListener('blur', () => settle());
   }
 </script>
 

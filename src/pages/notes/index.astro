@@ -1,37 +1,30 @@
 ---
+// The notes index, a catalogue: one line per note, newest first, grouped by month. On a wide screen the graph of every
+// note sits beside the list and stays in view: pointing at a line lights its note there, and pointing at a note lights its
+// line. On a narrow screen the graph is left to the home page and each line shows its description instead.
+// Chips filter by series (the threads the graph colours), kept in ?thread= so a filtered view can be shared.
 import SiteLayout from '../../layouts/SiteLayout.astro';
-import { noteCover } from '../../notes/cover';
-import { getNoteLinks, getNotes, noteHref, readingTime } from '../../notes/notes';
+import NoteGraph from '../../components/NoteGraph.astro';
+import { getNoteLinks, getNotes, noteHref, noteSeries } from '../../notes/notes';
 import { formatDate } from '../../site/format';
-import NoteStage from '../../components/NoteStage.astro';
 
 const posts = await getNotes();
 const links = getNoteLinks(posts);
+const series = noteSeries(posts);
 const plural = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
 
-const topics = new Map<string, number>();
-for (const post of posts) {
-  for (const topic of post.data.topics) topics.set(topic, (topics.get(topic) ?? 0) + 1);
-}
-const chips = [{ label: 'All', count: posts.length }, ...[...topics].map(([label, count]) => ({ label, count }))];
-
-const notes = posts.map((post) => {
-  const { linksTo, linkedFrom } = links.get(post.id)!;
-  const linked = new Set([...linksTo, ...linkedFrom]).size;
-  return {
-    id: post.id,
-    href: noteHref(post.id),
-    title: post.data.title,
-    desc: post.data.description,
-    date: formatDate(post.data.pubDate, { year: true }),
-    cover: noteCover(post.id, links.get(post.id)!),
-    datetime: post.data.pubDate.toISOString(),
-    topics: post.data.topics.join('|'),
-    stage: post.data.stage,
-    readingTime: readingTime(post),
-    linked: linked > 0 ? `${linked} linked ${linked === 1 ? 'note' : 'notes'}` : '',
-  };
-});
+const notes = posts.map((post) => ({
+  id: post.id,
+  href: noteHref(post.id),
+  title: post.data.title,
+  desc: post.data.description,
+  day: formatDate(post.data.pubDate),
+  month: post.data.pubDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+  datetime: post.data.pubDate.toISOString(),
+  series: post.data.series,
+  slot: series.slot(post.data.series),
+}));
+const months = [...new Set(notes.map((note) => note.month))].map((month) => ({ month, notes: notes.filter((note) => note.month === month) }));
 ---
 
 <SiteLayout
@@ -40,71 +33,99 @@ const notes = posts.map((post) => {
   current="notes"
 >
   <section class="page-head">
-    <span class="g-count" aria-hidden="true">{posts.length}</span>
     <h1 class="title">Notes</h1>
-    <p class="lede">A garden of notes on AI security and how networks fail. Each one links to others, so start anywhere and follow the threads. New notes go out on <a class="tlink" href="/rss.xml">RSS</a>.</p>
+    <p class="lede">Field notes on AI security and how networks fail. {notes.length} so far, each linked to others. New ones go out on <a class="tlink" href="/rss.xml">RSS</a>.</p>
   </section>
 
-  <section style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 24px;">
-    <div class="chips" role="group" aria-label="Filter by topic">
-      <span class="eyebrow" style="align-self: center; margin-right: 4px;">Topics</span>
-      {chips.map((chip, i) => (
-        <button type="button" class:list={['chip', { on: i === 0 }]} data-topic={i === 0 ? '' : chip.label} aria-pressed={i === 0 ? 'true' : 'false'}>
-          {chip.label} <span class="k" aria-hidden="true">{chip.count}</span>
-        </button>
+  <div class="cat-bar">
+    <div class="chips" role="group" aria-label="Filter by thread">
+      <button type="button" class="chip on" data-thread="" aria-pressed="true">All <span class="k" aria-hidden="true">{notes.length}</span></button>
+      {series.names.map((name) => (
+        <button type="button" class="chip" data-thread={name} aria-pressed="false"><i class="sdot" data-series={series.slot(name)}></i>{name} <span class="k" aria-hidden="true">{series.counts.get(name)}</span></button>
       ))}
     </div>
-    <span id="notes-count" class="faint" style="font-size: 15px;" aria-live="polite" data-total={plural(posts.length)}>{plural(posts.length)}</span>
-  </section>
+    <span id="notes-count" class="faint" aria-live="polite" data-total={plural(notes.length)}>{plural(notes.length)}</span>
+  </div>
 
-  <section id="note-list" class="g-index">
-    {notes.map((note) => (
-      <a class="g-card" href={note.href} data-note-id={note.id} data-topics={note.topics}>
-        <span class="g-cover"><svg viewBox="0 0 320 220" aria-hidden="true" set:html={note.cover} /></span>
-        <span class="g-title serif">{note.title}</span>
-        <span class="g-desc">{note.desc}</span>
-        <span class="g-meta"><NoteStage stage={note.stage} /><time datetime={note.datetime}>{note.date}</time><span>{note.readingTime}</span>{note.linked && <span>{note.linked}</span>}</span>
-      </a>
-    ))}
-  </section>
+  <div class="cat">
+    <div class="cat-list">
+      {months.map(({ month, notes: group }) => (
+        <section class="cat-month" data-month>
+          <h2 class="eyebrow cat-mh">{month}<span class="k" aria-hidden="true">{group.length}</span></h2>
+          <ul>
+            {group.map((note) => (
+              <li data-note-id={note.id} data-thread={note.series ?? ''}>
+                <a class="cat-row" href={note.href} data-graph-link>
+                  <time datetime={note.datetime}>{note.day}</time>
+                  <span class="cat-t"><i class="sdot" data-series={note.slot}></i><span>{note.title}</span></span>
+                  <span class="cat-d">{note.desc}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+    <div class="cat-graph"><NoteGraph notes={posts} links={links} /></div>
+  </div>
 </SiteLayout>
 
 <script>
-  // Topic chips filter the list. The topic lives in ?topic= so a filtered view can be shared.
-  const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-topic]'));
-  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-note-id]'));
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-thread]:is(button)')];
+  const rows = [...document.querySelectorAll<HTMLElement>('li[data-note-id]')];
   const count = document.querySelector<HTMLElement>('#notes-count')!;
 
-  function applyTopic(topic: string) {
-    const known = chips.some((chip) => chip.dataset.topic === topic);
-    const active = known ? topic : '';
-    chips.forEach((chip) => {
-      const on = chip.dataset.topic === active;
+  function applyThread(thread: string) {
+    const active = chips.some((chip) => chip.dataset.thread === thread) ? thread : '';
+    for (const chip of chips) {
+      const on = chip.dataset.thread === active;
       chip.classList.toggle('on', on);
       chip.setAttribute('aria-pressed', String(on));
-    });
-    let shown = 0;
-    rows.forEach((row) => {
-      row.hidden = Boolean(active) && !row.dataset.topics!.split('|').includes(active);
-      if (!row.hidden) shown++;
-    });
-    count.textContent = active ? `${shown} of ${count.dataset.total}` : count.dataset.total!;
+    }
+    for (const row of rows) row.hidden = Boolean(active) && row.dataset.thread !== active;
+    for (const month of document.querySelectorAll<HTMLElement>('[data-month]')) month.hidden = !month.querySelector('li:not([hidden])');
+    const shown = rows.filter((row) => !row.hidden);
+    count.textContent = active ? `${shown.length} of ${count.dataset.total}` : count.dataset.total!;
   }
 
-  chips.forEach((chip) => chip.addEventListener('click', () => {
-    const topic = chip.dataset.topic!;
+  for (const chip of chips) chip.addEventListener('click', () => {
+    const thread = chip.dataset.thread!;
     const url = new URL(location.href);
-    if (topic) url.searchParams.set('topic', topic);
-    else url.searchParams.delete('topic');
+    if (thread) url.searchParams.set('thread', thread);
+    else url.searchParams.delete('thread');
     history.replaceState(null, '', url);
-    applyTopic(topic);
-  }));
+    applyThread(thread);
+  });
 
-  applyTopic(new URLSearchParams(location.search).get('topic') ?? '');
+  applyThread(new URLSearchParams(location.search).get('thread') ?? '');
 </script>
 
 <style is:global>
-  /* The garden index: every note as a card, three across on a wide screen. */
-  .g-count { font-size: 15px; color: var(--accent-text); font-weight: 500; }
-  .g-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 48px 32px; padding-bottom: 64px; }
+  .sdot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 999px; background: var(--c, var(--ink)); }
+  [data-series="1"] { --c: var(--series-1); }
+  [data-series="2"] { --c: var(--series-2); }
+  [data-series="3"] { --c: var(--series-3); }
+  .cat-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 32px; }
+  .cat-bar .chip .sdot { width: 8px; height: 8px; }
+  #notes-count { font-size: 15px; }
+  /* The graph column is as wide as the drawing shown at each width (580, then 420; see NoteGraph), so names stay 15px. */
+  .cat { display: grid; grid-template-columns: minmax(0, 1fr) 580px; gap: 48px; padding-bottom: 80px; align-items: start; }
+  .cat-month + .cat-month { margin-top: 32px; }
+  .cat-mh { display: flex; justify-content: space-between; font-weight: 500; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
+  .cat-list ul { list-style: none; margin: 0; padding: 0; }
+  .cat-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 8px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.5; }
+  .cat-row time { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .cat-t { display: flex; gap: 12px; align-items: baseline; font-size: 18px; line-height: 1.6; }
+  .cat-t .sdot { translate: 0 -2px; }
+  .cat-d { display: none; }
+  .cat-row:hover, .cat-row:focus-visible, .cat-row.lit { background: var(--soft); }
+  .cat-row:hover .cat-t span, .cat-row:focus-visible .cat-t span, .cat-row.lit .cat-t span { color: var(--accent-text); }
+  .cat-graph { position: sticky; top: 24px; }
+  @media (max-width: 1179px) { .cat { grid-template-columns: minmax(0, 1fr) 420px; } }
+  @media (max-width: 900px) {
+    .cat { grid-template-columns: minmax(0, 1fr); }
+    .cat-graph { display: none; }
+    .cat-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+    .cat-d { display: block; color: var(--muted); padding-left: 22px; }
+  }
 </style>

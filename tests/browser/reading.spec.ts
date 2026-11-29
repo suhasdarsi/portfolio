@@ -116,8 +116,6 @@ test('a note opens with a way back, its name and its description; its growth sta
   const meta = page.locator('article .note-foot .g-meta');
   await expect(meta.locator('.stage')).toHaveText(/Seedling|Budding|Evergreen/);
   await expect(meta).toContainText('Planted');
-  await page.goto('/notes');
-  await expect(page.locator('[data-note-id] .stage').first()).toBeVisible();
 });
 test('pointing at a link to another note previews it, and Escape puts the preview away', async ({ page }) => {
   await page.goto(note);

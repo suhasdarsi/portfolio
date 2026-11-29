@@ -23,7 +23,7 @@ export const roles = [
 ] as const;
 
 // Pages search engines are asked to skip. Pocket Card is a personal tool.
-const unindexed = ['/404', '/pocket-card', '/lab'];
+const unindexed = ['/404', '/pocket-card'];
 
 export function isIndexed(path: string): boolean {
   const clean = cleanPath(path);
