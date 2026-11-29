@@ -105,8 +105,9 @@ test('the home graph zooms to show names that never cover each other, keeps dots
   await drawing.scrollIntoViewIfNeeded();
   const zoomIn = graph.getByRole('button', { name: 'Zoom in' });
   const whole = graph.getByRole('button', { name: 'Show the whole graph' });
-  // Every note has a colour from its series, named in the key.
-  await expect(graph.locator('.graph-key .key[data-series]')).toHaveText(['Networks and hubs', 'Agents at machine speed', 'Building with AI']);
+  // Every note has a colour from its series, with no key under the drawing.
+  await expect(graph.locator('a.node-group[data-series]')).not.toHaveCount(0);
+  await expect(graph.locator('.graph-key')).toHaveCount(0);
   await expect(whole).toBeDisabled();
   const dot = drawing.locator('a.node-group:not(.hub) .node').first();
   const size = (await dot.boundingBox())!.width;

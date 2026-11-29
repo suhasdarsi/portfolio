@@ -5,7 +5,7 @@
 // at interface size; CSS shows the one that fits.
 // Each note is a link to it. The hub (the most-linked note, or the note being read) is solid with rings round it.
 // Pointing at a note with a mouse, or tabbing to it, lights its links and fades the rest; a tap just opens the note.
-// Each note is coloured by its series (the `series` line in a note), named in the key below the drawing.
+// Each note is coloured by its series (the `series` line in a note). There is no key: the colours group related notes, and a name says the rest.
 // The home graph zooms (pinch, ⌘ or Ctrl and scroll, or the buttons in its bottom-right corner, which the layout keeps
 // clear of notes) and pans by dragging once zoomed. The notes
 // spread apart while the dots and names stay the same size, and the names fade in: the most-linked notes first, then
@@ -57,8 +57,6 @@ const slot = (id: string) => {
   const index = series.indexOf(seriesOf.get(id) ?? '');
   return index < 0 ? undefined : index + 1;
 };
-// The series in a drawing, in colour order, for its key.
-const shownSeries = series.filter((_, i) => drawings[0].graph.nodes.some((node) => slot(node.id) === i + 1));
 const zoomable = !here;
 // Names of the most-linked notes (four links or more) appear first as the graph is zoomed.
 const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
@@ -122,14 +120,6 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     )}
     </div>
     {hidden > 0 && <span class="graph-key">and {hidden} more, listed below</span>}
-    {(shownSeries.length > 0 || !here) && (
-      <span class="graph-key">
-        {shownSeries.map((name) => <span class="key" data-series={series.indexOf(name) + 1}><i class="key-series"></i>{name}</span>)}
-        {!here && <span class="key"><i class="key-hub"></i>Most-linked note, the hub</span>}
-        {!here && <span class="key"><i class="key-node"></i>Bigger means more links</span>}
-        {zoomable && <span class="key zoom-hint">Zoom in to read every name</span>}
-      </span>
-    )}
   </nav>
 )}
 
@@ -441,7 +431,7 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
   .ground, .halo, .edge { pointer-events: none; }
   /* A note's colour comes from its series; notes without one are drawn in ink. */
-  .art, .graph-key { --c: var(--ink); }
+  .art { --c: var(--ink); }
   [data-series="1"] { --c: var(--series-1); }
   [data-series="2"] { --c: var(--series-2); }
   [data-series="3"] { --c: var(--series-3); }
@@ -481,11 +471,6 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   @keyframes flow { to { stroke-dashoffset: -12; } }
   @media (prefers-reduced-motion: reduce) { .edge.lit { animation: none; } }
   .graph-key { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-  .key { display: inline-flex; align-items: center; gap: 8px; }
-  .key i { width: 10px; height: 10px; border-radius: 999px; }
-  .key-series { border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
-  .key-hub { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--faint); margin-inline: 3px; }
-  .key-node { border: 1.5px solid var(--ink); background: var(--surface); }
   /* One bar of three buttons, 112 by 38, in the corner the layout keeps clear (`reserve` above). */
   .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); overflow: hidden; }
   .zbtn { width: 36px; min-height: 36px; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; }
