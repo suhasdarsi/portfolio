@@ -4,18 +4,17 @@
 // Mouse and keyboard only: on a touch screen a tap follows the link as usual.
 import NoteStage from './NoteStage.astro';
 import { noteCover } from '../notes/cover';
-import { noteHref, readingTime, type Note, type NoteLinks } from '../notes/notes';
+import { noteHref, readingTime, type Note } from '../notes/notes';
 
 interface Props {
   notes: Note[];
-  links: Map<string, NoteLinks>;
 }
-const { notes, links } = Astro.props;
+const { notes } = Astro.props;
 ---
 
 {notes.map((note) => (
   <div class="peek" data-peek={noteHref(note.id)} aria-hidden="true" hidden>
-    <span class="g-cover"><svg viewBox="0 0 320 220" set:html={noteCover(note.id, links.get(note.id)!)} /></span>
+    <span class="g-cover"><svg viewBox="0 0 320 220" set:html={noteCover(note.id)} /></span>
     <span class="g-title">{note.data.title}</span>
     <span class="g-desc">{note.data.description}</span>
     <span class="g-meta"><NoteStage stage={note.data.stage} /><span>{readingTime(note)}</span></span>

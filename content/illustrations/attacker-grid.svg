@@ -1,0 +1,15 @@
+<svg class="ill" viewBox="0 0 360 300" width="360" height="300" role="img">
+<title>Which responses to pre-approve</title>
+<desc>A two-by-two grid. Columns: easy to undo, hard to undo. Rows: small reach, large reach. Easy to undo with small reach is pre-approved and runs at once. Hard to undo with large reach is a person's decision, made fast. The other two are case by case.</desc>
+<g aria-hidden="true">
+<text class="c m" x="135" y="20">easy to undo</text><text class="c m" x="285" y="20">hard to undo</text>
+<text class="m" x="0" y="96">small</text><text class="m" x="0" y="116">reach</text>
+<text class="m" x="0" y="226">large</text><text class="m" x="0" y="246">reach</text>
+<rect x="62" y="36" width="146" height="120" rx="8" style="fill:var(--accent-text);opacity:.14"/><rect x="62" y="36" width="146" height="120" rx="8" style="fill:none;stroke:var(--accent-text)"/>
+<text class="c h" x="135" y="92">pre-approved</text><text class="c m" x="135" y="112">runs at once</text>
+<rect class="ill-node" x="214" y="36" width="146" height="120" rx="8"/><text class="c m" x="287" y="102">case by case</text>
+<rect class="ill-node" x="62" y="164" width="146" height="120" rx="8"/><text class="c m" x="135" y="230">case by case</text>
+<rect class="ill-node" x="214" y="164" width="146" height="120" rx="8" style="stroke:var(--alert)"/>
+<text class="c w" x="287" y="220">a person</text><text class="c m" x="287" y="240">decides, fast</text>
+</g>
+</svg>

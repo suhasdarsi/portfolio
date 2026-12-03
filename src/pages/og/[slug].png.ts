@@ -26,7 +26,7 @@ export async function getStaticPaths() {
     props: {
       title: post.data.title,
       kicker: ['Note', readingTime(post)].filter(Boolean).join(' · '),
-      figure: { markup: noteCover(post.id, links.get(post.id)!), viewBox: [30, 20, 260, 180] } satisfies Figure,
+      figure: { markup: noteCover(post.id), viewBox: [30, 20, 260, 180] } satisfies Figure,
     },
   }));
   // 'site' is the default share card for pages that are not notes.

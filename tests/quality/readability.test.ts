@@ -137,7 +137,7 @@ function scores(prose: string) {
   return { W, S, avg: W / S, fre, fk };
 }
 
-const notes = noteFiles();
+const notes = noteFiles().filter((n) => !n.draft); // drafts aren't built
 const slugs = notes.map((note) => note.slug);
 
 describe('readability sanity', () => {

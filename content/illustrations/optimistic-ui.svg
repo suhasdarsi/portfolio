@@ -1,0 +1,18 @@
+<svg class="ill" viewBox="0 0 360 278" width="360" height="278" role="img">
+<title>Optimistic UI</title>
+<desc>A like button fills the moment you tap it. If the server saves the like, it stays filled. If the save fails, it empties again with a short note.</desc>
+<g aria-hidden="true">
+<text class="m" x="0" y="16">Tap like. The heart fills at once,</text>
+<text class="m" x="0" y="36">before the server answers.</text>
+<line class="ill-path" x1="28" y1="108" x2="28" y2="224"/>
+<rect class="ill-node" x="0" y="64" width="56" height="44" rx="8"/>
+<path transform="translate(28 87)" d="M0 7 L-8 -1 A5 5 0 0 1 0 -6 A5 5 0 0 1 8 -1 Z" style="fill:var(--alert)"/>
+<text class="h" x="76" y="82">You tap</text><text class="m" x="76" y="102">filled at once</text>
+<rect class="ill-node" x="0" y="144" width="56" height="44" rx="8"/>
+<path transform="translate(28 167)" d="M0 7 L-8 -1 A5 5 0 0 1 0 -6 A5 5 0 0 1 8 -1 Z" style="fill:var(--alert)"/>
+<text class="h" x="76" y="162">If the server saves</text><text class="m" x="76" y="182">stays filled</text>
+<rect class="ill-node" x="0" y="224" width="56" height="44" rx="8"/>
+<path transform="translate(28 247)" d="M0 7 L-8 -1 A5 5 0 0 1 0 -6 A5 5 0 0 1 8 -1 Z" style="fill:none;stroke:var(--line-strong);stroke-width:1.4"/>
+<text class="h" x="76" y="242">If the save fails</text><text class="w" x="76" y="262">empties, with a short note</text>
+</g>
+</svg>

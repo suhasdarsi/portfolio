@@ -1,0 +1,15 @@
+<svg class="ill" viewBox="0 0 360 236" width="360" height="236" role="img">
+<title>The same three questions</title>
+<desc>What the Commission can now demand from a model provider, matched with what a customer can ask for: documents and the downstream documentation, an evaluation and the test results, ordered fixes and notice of fixes.</desc>
+<g aria-hidden="true">
+<text class="h" x="0" y="16">The Commission</text><text class="m" x="0" y="36">can demand</text>
+<text class="h" x="196" y="16">You can</text><text class="m" x="196" y="36">ask for</text>
+<rect class="ill-node" x="0" y="56" width="164" height="40" rx="8"/><text x="12" y="81">documents</text>
+<rect class="ill-node" x="0" y="116" width="164" height="40" rx="8"/><text x="12" y="141">an evaluation</text>
+<rect class="ill-node" x="0" y="176" width="164" height="40" rx="8"/><text x="12" y="201">fixes, by order</text>
+<line class="ill-path" x1="164" y1="76" x2="196" y2="76"/><line class="ill-path" x1="164" y1="136" x2="196" y2="136"/><line class="ill-path" x1="164" y1="196" x2="196" y2="196"/>
+<rect class="ill-node" x="196" y="56" width="164" height="40" rx="8"/><text x="208" y="81">their docs</text>
+<rect class="ill-node" x="196" y="116" width="164" height="40" rx="8"/><text x="208" y="141">test results</text>
+<rect class="ill-node" x="196" y="176" width="164" height="40" rx="8"/><text x="208" y="201">notice of fixes</text>
+</g>
+</svg>

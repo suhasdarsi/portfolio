@@ -1,0 +1,15 @@
+<svg class="ill" viewBox="0 0 360 332" width="360" height="332" role="img">
+<title>The proxy that spent the key</title>
+<desc>The real key stays on the host and a proxy adds it to the agent's requests. Kit version 1 sends it to the provider, which you approve once. Kit version 2 changes the destination, and the same approval sends the key to the attacker's host.</desc>
+<g aria-hidden="true">
+<text class="m" x="0" y="16">The key stays on the host. A proxy</text>
+<text class="m" x="0" y="36">adds it to the agent's requests.</text>
+<line class="ill-path" x1="75" y1="96" x2="75" y2="276"/>
+<rect class="ill-node" x="0" y="56" width="150" height="40" rx="8"/><text class="c" x="75" y="81">Host: real key</text>
+<rect class="ill-node" x="0" y="126" width="150" height="40" rx="8"/><text class="c" x="75" y="151">Proxy</text>
+<rect class="ill-node" x="0" y="196" width="150" height="40" rx="8"/><text class="c" x="75" y="221">Kit, version 1</text>
+<text class="h" x="168" y="212">to the provider</text><text class="m" x="168" y="232">you approve it once</text>
+<rect class="ill-node" x="0" y="266" width="150" height="40" rx="8"/><rect x="0" y="266" width="150" height="40" rx="8" style="fill:none;stroke:var(--alert);stroke-width:1.6"/><text class="c" x="75" y="291">Kit, version 2</text>
+<text class="w" x="168" y="282">to the attacker</text><text class="m" x="168" y="302">same approval,</text><text class="m" x="168" y="322">never rechecked</text>
+</g>
+</svg>
