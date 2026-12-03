@@ -1,10 +1,8 @@
 // Cover diagrams for note cards: a small network drawing per note, returned as SVG markup for a
-// 320x220 viewBox. Notes listed in `drawn` get a diagram of their idea; every other note gets a
-// drawing of its own links, so a new note has a cover without anyone drawing one.
+// 320x220 viewBox. Every published note needs its own diagram in `drawn`: there is no automatic fallback, and
+// the build fails for a published note without one, so no note ships with a cover that means nothing.
 // Classes (styled where the cover is shown): n = node, hub = the main node, bad = failed,
 // cut = isolated link, zone = boundary, gate = checkpoint.
-import type { NoteLinks } from './notes';
-
 type Point = [number, number];
 
 const node = ([x, y]: Point, r = 5, cls = '') => `<circle class="n ${cls}" cx="${x}" cy="${y}" r="${r}"/>`;
@@ -81,6 +79,71 @@ const drawn: Record<string, () => string> = {
       + ys.map((y) => `<rect class="gate" x="153" y="${y - 7}" width="14" height="14" transform="rotate(45 160 ${y})"/>`).join('')
       + ys.map((y) => node([70, y], 6)).join('') + ys.map((y, i) => node([250, y], i === 3 ? 6 : 8, i === 3 ? 'bad' : 'hub')).join('');
   },
+  // Twenty-one words in four fields (game feel 3, interface design 7, systems and security 7, logic and testing 4),
+  // each field feeding one request at the centre.
+  'you-can-only-ask-for-what-you-can-name': () => {
+    const fields: [Point, number][] = [[[84, 68], 3], [[232, 66], 7], [[84, 152], 4], [[232, 154], 7]];
+    return fields.map(([c, count]) => {
+      // Fan the words out on the side away from the centre, over at most 140 degrees.
+      const away = Math.atan2(c[1] - centre[1], c[0] - centre[0]), spread = count > 4 ? Math.PI : (Math.PI * 7) / 9;
+      const words = Array.from({ length: count }, (_, i): Point => {
+        const a = away - spread / 2 + (count > 1 ? (i * spread) / (count - 1) : 0);
+        const r = count > 4 ? 40 : 30;
+        return [Math.round(c[0] + r * Math.cos(a)), Math.round(c[1] + r * Math.sin(a))];
+      });
+      return line(centre, c) + words.map((w) => line(c, w)).join('') + words.map((w) => node(w, 4)).join('') + node(c, 6);
+    }).join('') + node(centre, 11, 'hub');
+  },
+  // Two clocks: the attacker's short red path, and a response path that stops at three approval gates.
+  'cybersecurity-built-for-human-speed': () =>
+    line([48, 72], [112, 72], 'bad') + node([48, 72], 6) + node([112, 72], 8, 'bad')
+    + line([48, 148], [272, 148]) + [104, 160, 216].map((x) => `<rect class="gate" x="${x - 7}" y="141" width="14" height="14" transform="rotate(45 ${x} 148)"/>`).join('')
+    + node([48, 148], 6) + node([272, 148], 8, 'hub'),
+  // One rating under the last message, and every message in the chat leaving with it.
+  'you-rated-the-answer-you-sent-the-conversation': () => {
+    const ys = [40, 72, 104, 136, 168], far: Point = [270, 110];
+    return ys.map((y, i) => line([i % 2 ? 146 : 126, y + 10], far, 'bad')).join('')
+      + ys.map((y, i) => `<rect class="zone" x="${i % 2 ? 76 : 56}" y="${y}" width="70" height="20" rx="6"/>`).join('')
+      + node([140, 190], 6, 'hub') + node(far, 9, 'bad');
+  },
+  // One shared provider fails, and every company that depends on it fails at the same moment.
+  'your-ai-vendor-is-your-biggest-hub': () => {
+    const p = ring(centre, 82, 7, -Math.PI / 2);
+    return p.map((q) => line(centre, q, 'bad')).join('') + p.map((q) => node(q, 6, 'bad')).join('') + node(centre, 13, 'bad');
+  },
+  // A sandbox (the zone) and a broker gate at its edge: the key goes to the provider once, then to an attacker's host.
+  'the-sandbox-held-the-badge-still-left': () =>
+    '<rect class="zone" x="36" y="62" width="104" height="96" rx="8"/>' + line([88, 110], [168, 110])
+    + `<rect class="gate" x="161" y="103" width="14" height="14" transform="rotate(45 168 110)"/>`
+    + line([168, 110], [264, 66]) + line([168, 110], [264, 154], 'bad') + node([88, 110], 8) + node([264, 66], 9, 'hub') + node([264, 154], 9, 'bad'),
+  // Five outside sources all speaking into one agent; one of them is lying.
+  'your-agent-takes-orders-from-strangers': () => {
+    const agent: Point = [104, 110], ys = [40, 75, 110, 145, 180];
+    return ys.map((y, i) => line([248, y], agent, i === 2 ? 'bad' : '')).join('') + ys.map((y, i) => node([248, y], 6, i === 2 ? 'bad' : '')).join('') + node(agent, 13, 'hub');
+  },
+  // The regulator asks the provider through one gate; whatever it orders reaches every customer below.
+  'the-eu-can-now-ask-your-ai-vendor-questions': () => {
+    const regulator: Point = [160, 40], provider: Point = [160, 110], customers = [60, 100, 140, 180, 220, 260].map((x): Point => [x, 178]);
+    return line(regulator, provider) + customers.map((c) => line(provider, c)).join('')
+      + '<rect class="gate" x="153" y="68" width="14" height="14" transform="rotate(45 160 75)"/>'
+      + node(regulator, 9, 'hub') + node(provider, 12) + customers.map((c) => node(c, 5)).join('');
+  },
+  // Top: one attacker fanning out into many parallel tasks, some cut off and retried. Bottom: the defender's lane,
+  // a pre-approved action that fires at once (open gate) before the one decision a person keeps (closed gate).
+  'the-attacker-doesnt-sleep-anymore': () => {
+    const attacker: Point = [48, 66], tasks = [[130, 34], [176, 50], [222, 38], [268, 58], [150, 92], [204, 98], [258, 92]] as Point[];
+    return tasks.map((t, i) => line(attacker, t, i % 3 === 1 ? 'cut' : 'bad')).join('') + tasks.map((t) => node(t, 4, 'bad')).join('') + node(attacker, 9, 'bad')
+      + line([48, 164], [272, 164]) + line([128, 156], [128, 172], 'cut')
+      + `<rect class="gate" x="203" y="157" width="14" height="14" transform="rotate(45 210 164)"/>` + node([48, 164], 9, 'hub') + node([272, 164], 6);
+  },
+  // Two rival AI vendors on one hidden shared supplier that fails, and two unrelated failures the same week, unlinked.
+  'the-hubs-went-down-in-the-same-week': () => {
+    const shared: Point = [160, 168], a: Point = [104, 96], b: Point = [216, 96];
+    const users = (v: Point) => [-32, 0, 32].map((dx): Point => [v[0] + dx, 40]);
+    return [a, b].map((v) => users(v).map((u) => line(v, u)).join('') + line(v, shared, 'bad')).join('')
+      + [a, b].map((v) => users(v).map((u) => node(u, 4)).join('') + node(v, 9, 'hub')).join('')
+      + node(shared, 11, 'bad') + node([40, 172], 6, 'bad') + node([282, 160], 6, 'bad');
+  },
   // One credential handed down three agents. The revoke (the zone) reaches the first two; the third still holds a live copy.
   'your-ai-agent-has-a-badge-who-takes-it-back': () => {
     const issuer: Point = [46, 110], a: Point[] = [[124, 72], [196, 112], [272, 154]];
@@ -140,19 +203,11 @@ export function noteBanner(id: string): string | undefined {
   return banners[id];
 }
 
-const MOST_SPOKES = 14; // more than this and the spokes blur together at card size
-
-// The note as a hub: a near node for each note it links to, a far node for each note linking to it.
-function fromLinks(id: string, links: NoteLinks): string {
-  const turn = ([...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 60) / 10; // each note starts at its own angle
-  const near = Math.min(links.linksTo.length, MOST_SPOKES);
-  const far = Math.min(links.linkedFrom.length, MOST_SPOKES - near);
-  const count = Math.max(near + far, 3); // a note with no links yet still gets three open spokes
-  const outer = ring(centre, 86, count, turn), inner = ring(centre, 56, count, turn);
-  const points = outer.map((q, i) => (i < near ? inner[i] : q));
-  return points.map((q) => line(centre, q, near + far ? '' : 'cut')).join('') + points.map((q) => node(q, 4)).join('') + node(centre, 12, 'hub');
-}
-
-export function noteCover(id: string, links: NoteLinks): string {
-  return drawn[id]?.() ?? fromLinks(id, links);
+export function noteCover(id: string): string {
+  const draw = drawn[id];
+  if (!draw) {
+    if (process.env.NOTES_ALLOW_MISSING_COVER) return ''; // test fixtures only (tests/publishing.test.ts)
+    throw new Error(`Note "${id}" has no cover. Draw one in \`drawn\` in src/notes/cover.ts before publishing it.`);
+  }
+  return draw();
 }

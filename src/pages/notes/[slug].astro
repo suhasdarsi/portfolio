@@ -28,7 +28,7 @@ export async function getStaticPaths() {
         post,
         links,
         byId,
-        cover: noteCover(post.id, links.get(post.id)!),
+        cover: noteCover(post.id),
         newer: posts[index - 1],
         older: posts[index + 1],
         linksTo: linksTo.map((id) => byId.get(id)!),
@@ -182,7 +182,7 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
   <Fragment slot="after">
     <ReadingProgress />
     <CopyCode />
-    <NotePreviews notes={neighbours} links={links} />
+    <NotePreviews notes={neighbours} />
   </Fragment>
 </SiteLayout>
 

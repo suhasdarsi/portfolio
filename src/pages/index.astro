@@ -18,7 +18,7 @@ const notes = posts.map((post) => ({
   title: post.data.title,
   desc: post.data.description,
   date: formatDate(post.data.pubDate, { year: true }),
-  cover: noteCover(post.id, links.get(post.id)!),
+  cover: noteCover(post.id),
   stage: post.data.stage,
 }));
 // The newest notes get a card with a cover; the graph beside them reaches every note.
@@ -75,7 +75,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
     <ContactCta />
   </section>
 
-  <NotePreviews slot="after" notes={posts} links={links} />
+  <NotePreviews slot="after" notes={posts} />
 </SiteLayout>
 
 <style is:global>

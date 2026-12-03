@@ -28,7 +28,8 @@ it('publishes due drafts with revisions, preview images, and sitemap entries whi
         out,
         join(work, 'cache'),
       ],
-      { stdio: 'pipe', timeout: 110_000 }
+      // The fixture notes have no drawn cover; this lets the build give them a blank one instead of failing.
+      { stdio: 'pipe', timeout: 110_000, env: { ...process.env, NOTES_ALLOW_MISSING_COVER: '1' } }
     );
     const article = readFileSync(join(out, 'notes', `${due}.html`), 'utf8');
     const metadata = [...article.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
