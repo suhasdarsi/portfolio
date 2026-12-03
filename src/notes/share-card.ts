@@ -10,7 +10,7 @@ import * as fontkit from 'fontkit';
 const CARD = { width: 1200, height: 630 };
 
 // Light theme colours from `.sd` in site.css.
-const color = { bg: '#f6f5f1', soft: '#eeebe4', line: '#e4e1dc', ink: '#2b2b28', muted: '#5f5c57', accent: '#2f3e9e', alert: '#b42318' };
+const color = { bg: '#f1ece2', soft: '#e2d8c7', line: '#ddd4c4', ink: '#232836', muted: '#565a66', accent: '#2f3e9e', alert: '#b42318' };
 
 interface Face { layout(text: string): { glyphs: { path: { toSVG(): string }; id: number }[]; positions: { xAdvance: number }[] }; unitsPerEm: number }
 
@@ -117,7 +117,7 @@ export function shareCardSvg({ title, kicker, figure, author, host }: CardInput)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD.width}" height="${CARD.height}" viewBox="0 0 ${CARD.width} ${CARD.height}">
   <style>
     .fig line { stroke: ${color.ink}; stroke-width: 2; stroke-opacity: .6; stroke-linecap: round; }
-    .fig .n { fill: #fcfbf7; stroke: ${color.ink}; stroke-width: 2.2; }
+    .fig .n { fill: #f9f6f0; stroke: ${color.ink}; stroke-width: 2.2; }
     .fig .hub { fill: ${color.accent}; stroke: ${color.accent}; }
     .fig .n.bad { fill: ${color.alert}; stroke: ${color.alert}; }
     .fig line.bad { stroke: ${color.alert}; stroke-width: 2.8; stroke-opacity: 1; }
