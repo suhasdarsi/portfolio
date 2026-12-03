@@ -1,0 +1,18 @@
+<svg class="ill" viewBox="0 0 360 296" width="360" height="296" role="img">
+<title>Two AI products, one hidden supplier</title>
+<desc>One AI workflow in five layers: identity, model, connector, data, scheduler. Two rival AI vendors sit on top; the connector layer under both depends on the same Microsoft service.</desc>
+<g aria-hidden="true">
+<text class="m" x="0" y="16">Two AI products, one hidden supplier.</text>
+<text class="h" x="0" y="46">Workflow A</text><text class="h" x="190" y="46">Workflow B</text>
+<rect class="ill-node" x="0" y="58" width="170" height="32" rx="8"/><text x="12" y="79">identity</text>
+<rect class="ill-node" x="190" y="58" width="170" height="32" rx="8"/><text x="202" y="79">identity</text>
+<rect class="ill-node" x="0" y="100" width="170" height="32" rx="8"/><text x="12" y="121">model, vendor 1</text>
+<rect class="ill-node" x="190" y="100" width="170" height="32" rx="8"/><text x="202" y="121">model, vendor 2</text>
+<rect class="ill-node" x="0" y="142" width="360" height="32" rx="8"/><rect x="0" y="142" width="360" height="32" rx="8" style="fill:none;stroke:var(--alert);stroke-width:1.6"/><text class="w" x="12" y="163">connector: the same Microsoft 365</text>
+<rect class="ill-node" x="0" y="184" width="170" height="32" rx="8"/><text x="12" y="205">data</text>
+<rect class="ill-node" x="190" y="184" width="170" height="32" rx="8"/><text x="202" y="205">data</text>
+<rect class="ill-node" x="0" y="226" width="170" height="32" rx="8"/><text x="12" y="247">scheduler</text>
+<rect class="ill-node" x="190" y="226" width="170" height="32" rx="8"/><text x="202" y="247">scheduler</text>
+<text class="m" x="0" y="286">Swap the model; the mailbox stays.</text>
+</g>
+</svg>
