@@ -54,7 +54,7 @@ test('the Apps link in the header opens a page listing the tiny apps', async ({ 
   await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Apps' }).click();
   await expect(page).toHaveURL(/\/apps\/?$/);
   await expect(page.getByRole('heading', { name: 'Tiny apps', level: 1 })).toBeVisible();
-  await expect(page.locator('.app .an')).toHaveText(['Pocket Card', 'Swatchbook']);
+  await expect(page.locator('.app .an')).toHaveText(['Grove', 'Pocket Card', 'Swatchbook']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

@@ -14,6 +14,7 @@ export interface Section {
 
 export const apps: Section[] = [
   { kind: 'App', title: 'Pocket Card', href: '/pocket-card', meta: 'Apple Wallet card', keywords: 'pocket card wallet business card qr contact', summary: 'Make a business card for Apple Wallet.' },
+  { kind: 'App', title: 'Grove', href: '/grove', meta: 'Outliner for Mac', keywords: 'grove outliner notes markdown logseq mac app open source', summary: 'A fast, open-source outliner for Mac on plain Markdown files.' },
   { kind: 'App', title: 'Swatchbook', href: '/swatchbook', meta: 'Design systems', keywords: 'swatchbook design systems directory', summary: 'Directory of design systems.' },
 ];
 

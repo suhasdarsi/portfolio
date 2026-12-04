@@ -1,0 +1,120 @@
+---
+// Grove's landing page: what it is, a look at it, and where to get it. Screenshots are the app's own headless
+// renders (grove's docs/screenshots), in the Moon haze theme so they sit in this site's palette.
+import SiteLayout from '../layouts/SiteLayout.astro';
+
+const repo = 'https://github.com/suhasdarsi/grove';
+const download = `${repo}/releases/latest`;
+
+const features = [
+  {
+    title: 'Your notes stay plain files',
+    text: 'Every page is a Markdown file in a folder you choose, laid out the way Logseq reads it. Grove changes only the lines you edit and never rewrites a file you didn’t touch.',
+    shot: 'today', alt: 'Today’s journal in Grove, with open tasks carried under an Action Item block',
+  },
+  {
+    title: 'Links work in both directions',
+    text: 'Type [[ to link a page, # to tag it, (( to embed a block. Each page lists the blocks that link to it, and you can edit them where they are shown.',
+    shot: 'references', alt: 'Linked references listed under a page in Grove',
+  },
+  {
+    title: 'One box finds pages, blocks and commands',
+    text: '⌘K searches every page and block and runs any command. ⌘F finds in the page, and replace takes regular expressions.',
+    shot: 'search', alt: 'Grove’s search box listing matching pages and blocks',
+  },
+  {
+    title: 'Set it up your way',
+    text: 'Four themes in light and dark, separate fonts for the interface and your notes, and every shortcut can be changed.',
+    shot: 'settings', alt: 'Grove’s Appearance settings with a live preview of the chosen theme',
+  },
+];
+
+const speed = [
+  ['111 ms', 'to open a graph of 100,000 blocks'],
+  ['1 ms', 'for a keystroke and the frame it draws'],
+  ['17 ms', 'to save a 100,000-block page'],
+];
+---
+
+<SiteLayout title="Grove — A Fast Outliner for Mac on Plain Markdown" description="Grove is a free, open-source outliner for Mac: blocks, links and daily notes kept as plain Markdown files on your own computer." current="apps">
+  <section class="page-head grove-head">
+    <span class="eyebrow">Open source · macOS</span>
+    <h1 class="title">Grove</h1>
+    <p class="lede">A fast, quiet outliner for the Mac. Blocks, links and daily notes, kept as plain Markdown files on your own computer.</p>
+    <div class="grove-get">
+      <a class="btn dark" href={download}>Download for Mac <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+      <a class="btn" href={repo}>View on GitHub</a>
+    </div>
+    <p class="grove-note">Free, MIT licensed. Apple silicon. No account, and nothing leaves your Mac except an update check.</p>
+  </section>
+
+  <figure class="grove-window">
+    <img class="only-light" src="/grove/theme-moon.webp" width="1600" height="1000" alt="A page in Grove: an outline of a garden plan with nested bullets, tasks and a tag" />
+    <img class="only-dark" src="/grove/theme-moon-dark.webp" width="1600" height="1000" alt="A page in Grove in the dark theme: an outline of a garden plan with nested bullets, tasks and a tag" />
+  </figure>
+
+  <section class="grove-features" aria-label="What Grove does">
+    {features.map((f) => (
+      <article class="grove-feature">
+        <div class="grove-text">
+          <h2 class="sec-h">{f.title}</h2>
+          <p>{f.text}</p>
+        </div>
+        <img src={`/grove/${f.shot}.webp`} width="1600" height="1000" loading="lazy" alt={f.alt} />
+      </article>
+    ))}
+  </section>
+
+  <section class="grove-speed" aria-labelledby="grove-speed-title">
+    <div class="grove-text">
+      <h2 id="grove-speed-title" class="sec-h">Fast on large graphs</h2>
+      <p>Grove is written in Go and draws its own interface on the GPU, with no browser inside. Measured on an Apple M4 by the benchmarks in the repository.</p>
+    </div>
+    <dl class="grove-stats">
+      {speed.map(([n, what]) => (<div><dt class="sec-h">{n}</dt><dd>{what}</dd></div>))}
+    </dl>
+  </section>
+
+  <aside class="grove-end" aria-labelledby="grove-end-title">
+    <div class="grove-text">
+      <h2 id="grove-end-title" class="sec-h">Start your own outline</h2>
+      <p>Open a folder of Markdown, or an existing Logseq graph, and write. The installer is not notarised yet, so macOS asks you to confirm the first launch.</p>
+    </div>
+    <div class="grove-get">
+      <a class="btn dark" href={download}>Download for Mac <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+      <a class="btn" href={repo}>View on GitHub</a>
+    </div>
+  </aside>
+</SiteLayout>
+
+<style is:global>
+  .grove-get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+  .grove-note, .grove-text p, .grove-stats dd { font-size: 15px; line-height: 1.6; color: var(--muted); }
+  .grove-note { max-width: 44em; }
+  .sd .grove-window { margin: 0 0 96px; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -32px var(--line-strong); }
+  .grove-window img, .grove-feature img { display: block; width: 100%; height: auto; }
+  .grove-window .only-dark, .dark .grove-window .only-light { display: none; }
+  .dark .grove-window .only-dark { display: block; }
+  .grove-features { display: grid; gap: 96px; padding-bottom: 96px; }
+  .grove-feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
+  .grove-feature:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .grove-feature:nth-child(even) .grove-text { order: 2; }
+  .grove-feature img { border: 1px solid var(--line); border-radius: 12px; }
+  .grove-text { display: grid; gap: 12px; align-content: start; }
+  .grove-text p { max-width: 34em; text-wrap: pretty; }
+  .grove-speed { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; padding-block: 48px; border-block: 1px solid var(--line); margin-bottom: 96px; }
+  .grove-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; }
+  .grove-stats div { display: grid; gap: 4px; align-content: start; }
+  .grove-stats dd { margin: 0; }
+  .grove-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 32px; margin-bottom: 64px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .grove-end .grove-get { margin-top: 0; }
+  @media (max-width: 760px) {
+    .sd .grove-window { margin-bottom: 64px; border-radius: 8px; }
+    .grove-features { gap: 64px; padding-bottom: 64px; }
+    .grove-feature, .grove-feature:nth-child(even), .grove-speed { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .grove-feature:nth-child(even) .grove-text { order: 0; }
+    .grove-stats { grid-template-columns: minmax(0, 1fr); }
+    .grove-speed, .grove-end { margin-bottom: 64px; }
+    .grove-end { padding: 24px; }
+  }
+</style>

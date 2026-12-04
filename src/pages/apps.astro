@@ -22,10 +22,11 @@ function qrCells() {
   return cells;
 }
 const qr = qrCells();
+const outline = [[0, '46%'], [1, '62%'], [2, '38%'], [2, '50%'], [1, '56%'], [0, '34%'], [1, '48%']] as const;
 const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polaris', '86%'], ['Radix', '64%'], ['Fluent 2', '96%']];
 ---
 
-<SiteLayout title="Tiny Apps by Suhas Darsi — Small Free Web Apps" description="Small free apps by Suhas Darsi that each do one job: Pocket Card and Swatchbook. No account needed." current="apps">
+<SiteLayout title="Tiny Apps by Suhas Darsi — Small Free Web Apps" description="Small free apps by Suhas Darsi that each do one job: Grove, Pocket Card and Swatchbook. No account needed." current="apps">
   <section class="page-head">
     <h1 class="title">Tiny apps</h1>
     <p class="lede">Small apps I’ve built that each do one job. Free to use, no account needed.</p>
@@ -33,6 +34,13 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
 
   <section class="apps-list">
     <div class="apps">
+      <a class="app" href="/grove">
+        <div class="thumb" aria-hidden="true" data-type-drawing>
+          <div class="outline">{outline.map(([depth, width]) => <span class="row" style={`margin-left: ${depth * 16}px;`}><i></i><b style={`width: ${width};`}></b></span>)}</div>
+        </div>
+        <span class="an">Grove</span>
+        <span class="ad">A fast, open-source outliner for Mac. Your notes stay plain Markdown files.</span>
+      </a>
       <a class="app" href="/pocket-card">
         <div class="thumb" aria-hidden="true" data-type-drawing>
           <div class="pass">
@@ -63,6 +71,10 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
   .app .an { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 15px; }
   .app .ad { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--muted); }
   .app:hover .an { color: var(--accent-text); }
+  .outline { position: absolute; inset: 24px 28px; display: grid; align-content: center; gap: 10px; }
+  .outline .row { display: flex; align-items: center; gap: 8px; }
+  .outline i { width: 5px; height: 5px; border-radius: 50%; background: var(--control); flex: none; }
+  .outline b { height: 6px; border-radius: 3px; background: var(--line-strong); }
   .pass { position: absolute; left: 22px; right: 22px; top: 24px; bottom: 24px; border-radius: 12px; background: var(--ink); color: var(--bg); padding: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
   .pass .pn { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
   .pass .pr { font-size: 15px; opacity: .7; }
