@@ -1,211 +1,103 @@
-# Design System — hamiltonulmer.com
+# Design note — suhas-darsi-portfolio
 
-A personal-portfolio design language built on a warm, paper-like palette, restrained
-typography, and a single centered column. The site is fast, quiet, and feels more like a
-well-set document than a marketing page.
+How this site is built and the visual rules it actually follows, quoted from
+`src/styles/site.css`, `src/pages/notes/[slug].astro`, `src/pages/index.astro`,
+`src/layouts/SiteLayout.astro`, `src/components/ThemeInit.astro` + `ThemeButton.astro`.
 
----
+## Stack
 
-## 1. Overall character
+- Astro, static output (`output: 'static'`, `trailingSlash: 'never'`,
+  `build: { format: 'file' }` — `astro.config.mjs`) + TypeScript + Bun. One plain stylesheet,
+  `src/styles/site.css`; no Tailwind or CSS framework. Custom properties live on `.sd`
+  (`site.css:13`); component rules are global class selectors (`.page`, `.g-card`, ...), so a
+  component style must not rely on `.sd` ancestry — it inherits the tokens and the body's base
+  typography (15px Paper Mono, line-height 1.5, `--ink`; `site.css:14`).
 
-- **Voice**: calm, editorial, minimal. Content first, chrome second.
-- **Layout**: single column, `max-width: 640px`, centered on the page.
-- **Density**: generous but not airy. Rows are tight and scannable; sections are separated
-  by large vertical gaps (`pt-16` = 4rem) rather than rules or cards.
-- **Structure**: a header block (name, tagline, social row), an interactive diagram, then a
-  series of titled list sections. No persistent top navigation bar.
-- **Tech**: Astro, Tailwind CSS (utility classes), View Transitions, dark-mode class toggling,
-  `prefers-reduced-motion` support throughout.
+## Type
 
----
+- One family for everything: **Paper Mono** (`@font-face`, weights `100 800`, `site.css:8`).
+  The file ships with its `cv01` (single-storey a) and `ss03` (narrow space) alternates made
+  the default glyphs. `.serif`, `.title` and `h1/h2/h3` all resolve to Paper Mono too
+  (`site.css:334`); the serif class names are kept only so roles keep their names.
+- One size per role, from the stylesheet header (`site.css:1-5`):
+  - 15px — all interface text: nav, labels, descriptions, meta, captions, eyebrows.
+  - 22px — reading text and intros (`.lede` 44, `.g-title` 113, section headings 58,
+    `.prose h2` 95); `.lede` and the home sub drop to 18px ≤760px (`site.css:319`,
+    `index.astro:110`). `.prose h2` and `.g-title` stay 22px on phones.
+  - 28px — note body `h2` (`.article .prose h2`, `[slug].astro:202`; 22px ≤760, `:233`).
+  - 44px — page titles (`.title`, `site.css:42`) and the home headline (`.g-hero h1`,
+    `index.astro:87`); titles drop to 28px ≤760px (`site.css:318`).
+  - 16px — form fields only, so phones do not zoom on focus (`site.css:330-331`).
+- Note bodies are 18px/1.6 in the 680px column (`[slug].astro:198`). Line height 1.5 for
+  interface text, 1.6 for running text. Bold is `600`, not 700 (`site.css:49`). Mono word gaps
+  are closed from 22px up (`word-spacing: -.1em`), a little more on titles (`-.14em`);
+  `site.css:336-337`.
 
-## 2. Color palette
+## Layout
 
-### Light theme (default)
+- Page frame: `.page` — `max-width:1180px`, centred, side padding `max(24px,
+  env(safe-area-inset-*))` (`site.css:26`). Every page uses it (`SiteLayout.astro:23`).
+- Page header: `.page-head` — `display:grid; gap:16px; padding-block:64px 48px`
+  (`site.css:354`).
+- Notes: `.reading` grid — `minmax(0,680px)` reading column + `320px` sticky rail, 48px gap
+  (`[slug].astro:191`). Under 1000px the rail collapses to one column and only the linked-notes
+  list stays (`[slug].astro:222-226`).
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| Background | `#f7f0e7` | Off-white / warm paper. The dominant surface. |
-| Text (off-black) | warm near-black | Body and headings. `text-offblack`. |
-| Muted text | `#565350` | Secondary hover state, darker warm gray. |
-| Faint text / gray | `#a4a09e` | Inactive social icons. |
-| Section labels | `text-gray-500` | The small uppercase-feeling section headings. |
-| Diagram stroke | `hsl(30, 7%, 34%)` | Warm gray-brown. Used for the Crossroads SVG lines. |
-| Diagram fill (old plane) | `#eee7db` / `#ddd2bf` | Warm dither pattern. |
-| Diagram fill (new plane) | `#ddd3c2` / `#c9bda7` | Warm hatch pattern. |
-| Tooltip bg (light) | `#535161` | Dark slate, used for social tooltips. |
-| Tooltip text (light) | `#f7f0e7` | Inverse of background. |
-| Diagram tip bg | `#23262f` | Near-black charcoal for the interactive diagram tips. |
-| Diagram tip text | `#f3efe6` | Warm off-white. |
+## Colour
 
-### Dark theme
+Defined on `.sd` (`site.css:13`), overridden by `.sd.dark` / `.dark .sd` (`site.css:15`):
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| Background | dark off-black | `bg-offwhite` flips via `.dark`. |
-| Text | `#f7f0e7` | Off-white foreground. |
-| Muted icon | `#76716e` | Warm dark gray. |
-| Muted icon hover | `#f7f0e7` | Brightens to foreground. |
-| Tooltip bg (dark) | `#f7f0e7` | Light, inverse. |
-| Tooltip text (dark) | `#535161` | Dark slate. |
-| Hover row | `white/[0.04]` | Subtle translucent white wash on rows. |
+| Token | Light | Dark | Purpose |
+| --- | --- | --- | --- |
+| `--bg` | `#f1ece2` | `#1b1f2a` | Page background: warm cream paper |
+| `--surface` | `#f9f6f0` | `#232836` | Raised surfaces: fields, cards, callouts, dialog |
+| `--soft` | `#e2d8c7` | `#2f3441` | Hover washes, covers, avatar, chips |
+| `--ink` | `#232836` | `#ece5d8` | Headings, primary text, solid buttons |
+| `--body` | `#3a404e` | `#cfc8bb` | Reading text, ledes |
+| `--muted` | `#565a66` | `#b0aca6` | Secondary text, nav, descriptions |
+| `--faint` | `#585c68` | `#a3a09b` | Meta, labels, captions |
+| `--line` | `#ddd4c4` | `#2f3441` | Hairline borders and dividers |
+| `--line-strong` | `#bfb6a7` | `#4c5261` | Emphasised borders, link underlines |
+| `--accent` | `#2f3e9e` | (same) | Raw accent; marks and hub fills |
+| `--accent-text` | `var(--accent)` | `#93a1ff` | Accent as *text*: links, stages, hover |
+| `--focus` | `var(--accent)` | `var(--accent-text)` | 2px focus outline, selection, caret |
+| `--alert` | `#b42318` | `#ff7b6b` | Warnings, failed / attacked nodes, alert waves |
+| `--control` | `#747883` | `#7d818c` | Form field border |
+| `--graph-line` | `#868a94` | `#747883` | Note-graph links |
+| `--series-1/2/3` | `var(--accent-text)` / `#95560a` / `#2b6e4f` | same / `#e0a35a` / `#6fc49b` | Note series dot colours |
 
-### Semantic notes
+`--accent` is not lifted in dark mode; only the *text* variant brightens.
 
-- Hover treatments on rows use translucent overlays: `hover:bg-black/[0.03]` (light) and
-  `dark:hover:bg-white/[0.04]` (dark). This keeps surfaces flat without solid tint blocks.
-- Focus outline uses an accent: `#df4b91` (cerise/pink). Used sparingly for interactive
-  diagram labels and talk rows.
-- Text color hierarchy is achieved with opacity + a single warm gray, not multiple hues.
+## Cards
 
----
+- `.g-card` — `display:flex; flex-direction:column`; no box, the cover is the frame and the text
+  sits on the page beneath it (`site.css:112`).
+- `.g-cover` — `aspect-ratio:16/11`, `background:var(--soft)`, 1px `--line` border, 12px radius,
+  16px bottom margin, `overflow:hidden`; inlined diagram SVG fills it (`site.css:123`).
+  `.banner` variant is 16/7 (16/9 ≤760px).
+- `.g-title` — 22px/1.3, `--ink` (`site.css:113`); 22px only on cards that add the `serif`
+  class (`index.astro:47,66`); NotePreviews reuses it at 15px (`NotePreviews.astro:108`). Turns
+  `--accent-text` on card hover. `.g-desc` — 15px/1.5, `--muted`, 8px top margin.
+  `.g-meta` — 15px, `--faint`, flex-wrap, `gap:4px 12px`, 12px top margin inside a card.
 
-## 3. Typography
+## Motion
 
-### Fonts
+- Hover/press responses only; no response runs longer than 300ms (`site.css:290-291`). Two
+  curves: `--ease-out: cubic-bezier(.23,1,.32,1)`, `--ease-spring: cubic-bezier(.34,1.36,.64,1)`
+  (`site.css:293`). The limit is not site-wide: note figures run continuous loops
+  (`.hf-link` 1.3s, `.hf-pulse` 2.4s, `.ill-ring` 3.6s, `.ill-walk` / `.ill-atk` 9s) plus
+  scroll-driven rises (`.hf-rise`, `.gf-n`).
+- Links and buttons animate colour/background/border/shadow/`translate`/`scale` globally, so a
+  component only sets its hover or pressed value; pressed is `scale:.98` (`site.css:294-296`).
+  Nothing changes size: header links draw a 1px underline via `scale`, icons grow to 1.12, card
+  covers scale to 1.04 inside a clipped frame, rows shift `translate: 4px 0` (`site.css:299-309`).
+- `@media (prefers-reduced-motion: reduce)` turns off every animation and transition on `.sd *`
+  with `!important`, plus hides the travelling dots in figures (`site.css:316`, `201`, `235`,
+  `262`).
 
-| Role | Family | Stack |
-| --- | --- | --- |
-| Primary / headings | **Pensum Pro** | `"Pensum Pro", Georgia, serif` |
-| UI / body / sans | **Inter Variable** | `"Inter", system-ui, sans-serif` |
+## Dark mode
 
-- Fonts are self-hosted (`.woff2`), preloaded, and loaded asynchronously via `fonts-loading`
-  class that hides text until `document.fonts.ready` resolves (prevents FOUT/FOIT flash).
-- Weights used: Inter `500` (medium), `600` (semibold); Pensum Pro `500` and `700`.
-
-### Scale & style
-
-- **Name (H1)**: serif, large, acts as the site title. Link styled to match body color.
-- **Tagline**: `text-gray-500`, small, one line.
-- **Section headings**: `font-semibold text-gray-500`, baseline-aligned with small leading
-  gap. They read as quiet, uppercase-ish labels rather than bold headlines.
-- **Body**: `Inter`, normal weight, with `<b>` for lead-in emphasis on key sentences.
-- **Emphasis**: italic serif used sparingly for the closing rhetorical line
-  ("*Where will this technology take us?*").
-- **Tabular numbers**: all dates/year ranges use `tabular-nums` so columns align vertically.
-- **No uppercase tracking**: headings are sentence case; nothing is `text-transform: uppercase`.
-
----
-
-## 4. Layout & spacing
-
-### Page shell
-
-- Outer container: `max-w-[640px] relative m-auto mt-16 mb-8 w-full`.
-- Bottom padding on the whole page: `pb-48`.
-- Content starts at `mt-16` (4rem from top), giving a clear, centered focal start.
-
-### Section rhythm
-
-- Each section heading has `pt-16` (4rem top padding) — large, consistent breathing room.
-- Section list containers use `-mx-3 mt-4` (negative horizontal margin) so list rows can
-  bleed slightly wider than the column, with inner `px-3` padding restoring alignment.
-
-### List rows (work / talks / posts)
-
-- Grid: `grid-cols-[auto_1fr_auto]` on mobile, `sm:grid-cols-[150px_1fr_105px]` on desktop.
-  - Column 1: brand/organization/name (fixed 150px).
-  - Column 2: title / description (flexible).
-  - Column 3: date / year range (fixed 105px, right-aligned, `tabular-nums`).
-- Row padding: `px-3 py-3.5` (14px vertical), `rounded-md`.
-- Rows are full-width anchors (`col-span-2` / `col-span-3`) and have a subtle hover
-  background. No borders, no dividers — whitespace does the separation.
-- A right-aligned "go" arrow appears on hover for work rows (animated nudge).
-
-### Social row
-
-- `display: flex; gap: 16px`, icons are inline SVG with `padding: 0 8px` and negative margin
-  to expand the hit area.
-- Icons sit at `#a4a09e`, brighten to `#565350` on hover (light), and `#76716e` → `#f7f0e7`
-  (dark).
-
----
-
-## 5. Components & interactions
-
-### Crossroads diagram
-
-- An interactive inline SVG (`The Crossroads`), built with masks, patterns, and gradients
-  rather than external images.
-- Illustrates the "automate the old vs. leverage the new" idea: two perpendicular planes, a
-  rising technological-advance curve, and a spark at the intersection.
-- **Intro choreography** (~6s): ground fades in, the advance curve draws in, the reveal mask
-  radiates outward, spark fades, then arrows/labels ride out. All eased with custom cubic
-  beziers; `prefers-reduced-motion` collapses everything to the final static state.
-- **Hover focus**: hovering one choice (old/new) dims everything else to `opacity: 0.12`,
-  keeping the hovered arrow, its label, and the relevant plane lit. The ground-plane radial
-  fade eases in/out on focus.
-- **Labels**: "Leverage the new" (Pensum Pro 700), "Automate the old" (Pensum Pro 500),
-  "Technological advance" (Inter 500). These are focusable/tab-indexed and dispatch custom
-  `crossroads:tip` events.
-- **Tooltips**: dark charcoal (`#23262f`) in light mode, warm off-white in dark mode, with a
-  small arrow and a subtle drop shadow. Text is Inter 12px, `line-height: 1.45`.
-
-### Social icons + tooltips
-
-- Icons: X, GitHub, LinkedIn, Bluesky, and a mail-to link.
-- Hover/focus reveals a tooltip with the platform name and a one-line description
-  (e.g. "X, where I work in the open").
-- Tooltip: positioned above the icon, `background: #535161`, `color: #f7f0e7`, 12px medium,
-  rounded 8px, with a 9px rotated-square arrow. Entrance: opacity + scale + translate,
-  `cubic-bezier(.22, 1, .36, 1)`.
-- The mail icon has a **copy-to-clipboard** interaction: clicking copies
-  `hamilton.ulmer@gmail.com` and animates the tooltip text through "copied to clipboard ✓".
-  It falls back to `mailto:` if clipboard is unavailable.
-
-### Talk rows
-
-- Each talk row is a `role="button"` (clickable, keyboard-accessible via Enter/Space).
-- Expanding a row opens an inline panel (`grid-template-rows: 0fr → 1fr`) that embeds the
-  YouTube `youtube-nocookie` player with `autoplay=1` and a "Watch on YouTube ↗" link.
-- Only one talk panel is open at a time; opening one closes the others.
-- Focus outline: `2px solid #df4b91`, `outline-offset: -2px`, rounded 2px.
-
-### Blog post rows
-
-- Two-column grid (`[1fr_auto]`): title (medium weight) + date (right-aligned, muted,
-  tabular). Full-width anchor with the same hover wash.
-- Posts use `data-astro-prefetch="load"` for view-transition prefetching.
-
----
-
-## 6. Motion
-
-- **View Transitions** (Astro) enabled, with fallback `animate`.
-- Standard transition set: `astroFadeInOut`, `astroFadeIn`/`FadeOut` (using
-  `mix-blend-mode: plus-lighter`), `astroSlideFromLeft/Right`, `astroSlideToLeft/Right`.
-- All motion respects `prefers-reduced-motion: reduce` — view-transition groups, talk panels,
-  social tooltips, and the diagram all disable animation.
-- Easing language favors soft "out" curves: `cubic-bezier(.22, 1, .36, 1)`,
-  `cubic-bezier(.33, 1, .68, 1)`, and `cubic-bezier(.34, 1.4, .5, 1)` for the playful
-  arrow-nudge bounce.
-
----
-
-## 7. Accessibility
-
-- `prefers-reduced-motion` honored everywhere.
-- Full keyboard support: interactive labels and talk rows are `tabindex="0"` with visible
-  focus states and Enter/Space activation.
-- ARIA: talk rows expose `aria-expanded` / `aria-controls`; the diagram has `role="img"` and
-  a descriptive `<desc>`; social links have `aria-label`s.
-- Dark mode is a `.dark` class on `<html>`, toggled client-side.
-- Font loading avoids flash via the `fonts-loading` visibility strategy.
-
----
-
-## 8. Reference values (quick tokens)
-
-```
---bg:        #f7f0e7
---fg:        (warm near-black, "offblack")
---gray-500:  #a4a09e-ish muted
---ink-warm:  hsl(30, 7%, 34%)  ≈ #56514b
---focus:     #df4b91
---font-serif: "Pensum Pro", Georgia, serif
---font-sans:  "Inter", system-ui, sans-serif
---col-max:   640px
---section-gap: 4rem (pt-16)
---row-pad-y: 14px (py-3.5)
---radius:    6px (panels) / 8px (tooltips) / rounded-md (rows)
-```
+- A `.dark` class on `<html>`, toggled by the header's theme button, stored in `localStorage`
+  under `theme` (`src/site/theme.ts`, `src/components/site/ThemeButton.astro:19-20`). With nothing stored,
+  `ThemeInit.astro:9-12` follows `prefers-color-scheme` on first visit and applies it before
+  first paint. CSS re-declares the token block and sets `color-scheme: dark` (`site.css:15`).
