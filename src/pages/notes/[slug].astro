@@ -193,7 +193,7 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
   .back-link { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding-block: 8px; margin-bottom: -8px; font-size: 15px; color: var(--muted); }
   .back-link:hover { color: var(--ink); }
   .note-foot { display: grid; gap: 16px; }
-  .article { min-width: 0; display: grid; gap: 40px; padding-top: 32px; }
+  .article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 32px; }
   /* 18px mono runs about 62 characters to the 680px column; at 22px it was 51 and read heavy. */
   .article .prose { font-family: "Paper Mono", monospace; font-size: 18px; line-height: 1.6; max-width: none; gap: 28px; }
   .article .prose p, .article .prose li { text-wrap: pretty; }
