@@ -3,7 +3,7 @@ description: "Twenty-one words from game design, interface design, distributed s
 topics: ["Building with AI"]
 stage: seedling
 short: "Words you can ask for"
-draft: true
+pubDate: 2026-12-06T18:00:59-08:00
 ---
 
 [Lauren (@poteto) posted](https://x.com/poteto/status/2128224903812006072) a short list with one line on top: *learn new words. you can only ask for what you can imagine.*
