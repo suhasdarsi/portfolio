@@ -3,7 +3,7 @@ description: "Microsoft 365, Anthropic, OpenAI and AWS all had outages in one No
 topics: ["AI Security"]
 stage: "seedling"
 short: "Hubs down in one week"
-draft: true
+pubDate: 2026-12-07T18:01:05-08:00
 ---
 
 Days before I published [[Your AI Vendor Is Your Biggest Hub]], the hubs had a bad week. Between 12 and 17 November 2026, Microsoft 365, Anthropic, OpenAI, AWS, Workday, JPMorgan Chase and others all reported disruptions. It looks like one event. It was not, and the difference matters more than the headline.
