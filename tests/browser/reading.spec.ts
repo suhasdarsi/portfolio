@@ -45,11 +45,12 @@ test('note text stays comfortable with blocked storage', async ({ page }) => {
   const type = await page.locator('.prose').first().evaluate((el) => {
     const s = getComputedStyle(el);
     return {
+      family: s.fontFamily,
       size: parseFloat(s.fontSize),
       leading: parseFloat(s.lineHeight) / parseFloat(s.fontSize),
     };
   });
-  // 18px Paper Mono on every screen.
+  expect(type.family).toContain('Paper Mono');
   expect(type.size).toBe(18);
   expect(type.leading).toBeGreaterThanOrEqual(1.6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

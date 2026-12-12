@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#1a1812"/>
-  <text x="32" y="44" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="700" font-size="32" fill="#faf8f2">SD</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" stroke="#244bd5" stroke-width="2">
+  <style>@media (prefers-color-scheme: dark) { svg { stroke: #91acff } }</style>
+  <ellipse id="loop" cx="18" cy="18" rx="7" ry="16.5"/>
+  <use href="#loop" transform="rotate(30 18 18)"/>
+  <use href="#loop" transform="rotate(60 18 18)"/>
+  <use href="#loop" transform="rotate(90 18 18)"/>
+  <use href="#loop" transform="rotate(120 18 18)"/>
+  <use href="#loop" transform="rotate(150 18 18)"/>
 </svg>

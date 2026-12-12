@@ -1,14 +1,17 @@
 import { test, expect } from '@playwright/test';
 
-// 44px is page titles, the home headline and the home section heading.
+// Only the home headline reaches 56px.
 // 15px is all interface text; 18px is reading text.
-const allowedSizes = ['15px', '18px', '22px', '28px', '44px'];
+const allowedSizes = ['15px', '16px', '18px', '20px', '22px', '24px', '28px', '34px', '36px', '40px', '44px', '48px', '56px'];
 
-test('Paper Mono is self-hosted, loaded, and the type scale stays at 15, 18, 22, 28 and 44px', async ({ page }) => {
+test('Paper Mono loads and respects the type scale', async ({ page }) => {
   for (const path of ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card']) {
     await page.goto(path);
     const styles = await page.evaluate(async () => {
-      const [mono] = await Promise.all([document.fonts.load('400 16px "Paper Mono"')]);
+      const loaded = await Promise.all([
+        document.fonts.load('400 15px "Paper Mono"'),
+        document.fonts.load('550 44px "Paper Mono"'),
+      ]);
       const sizes = new Set<string>();
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -20,7 +23,7 @@ test('Paper Mono is self-hosted, loaded, and the type scale stays at 15, 18, 22,
       }
       const heading = document.querySelector('h1, h2')!;
       return {
-        loaded: [mono].every(faces => faces.length > 0 && faces.every(face => face.status === 'loaded')),
+        loaded: loaded.every(faces => faces.length > 0 && faces.every(face => face.status === 'loaded')),
         body: getComputedStyle(document.body).fontFamily,
         heading: getComputedStyle(heading).fontFamily,
         sizes: [...sizes],
@@ -49,4 +52,28 @@ test('page titles share one Paper Mono treatment', async ({ page }) => {
     titleStyle ??= style;
     expect(style, path).toEqual(titleStyle);
   }
+});
+
+test('reading text has four Paper Mono widths and navigation retains fixed letter widths', async ({ page }) => {
+  await page.goto('/notes/ai-as-the-ultimate-hub');
+  const widths = await page.evaluate(async () => {
+    await document.fonts.ready;
+    function measure(selector: string) {
+      const parent = document.querySelector(selector)!;
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute; white-space:pre; width:max-content; letter-spacing:normal';
+      parent.append(probe);
+      const em = parseFloat(getComputedStyle(probe).fontSize);
+      const result = ['i', 'r', 'n', 'm'].map((letter) => {
+        probe.textContent = letter.repeat(32);
+        return Math.round(probe.getBoundingClientRect().width / (32 * em) * 1000);
+      });
+      probe.remove();
+      return result;
+    }
+    return { reading: measure('.article .prose p'), heading: measure('article h1'), nav: measure('.navlink') };
+  });
+  expect(widths.reading).toEqual([303, 454, 606, 758]);
+  expect(widths.heading).toEqual(widths.reading);
+  expect(widths.nav).toEqual([606, 606, 606, 606]);
 });

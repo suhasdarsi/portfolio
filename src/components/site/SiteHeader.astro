@@ -11,8 +11,13 @@ const { current } = Astro.props;
 ---
 
 <header class="topbar">
-  <a class="brand" href="/">{site.name}</a>
-  <div class="top-group" style="gap: 16px;">
+  <a class="brand" href="/">
+    <svg class="brand-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => <ellipse cx="18" cy="18" rx="7" ry="16.5" transform={`rotate(${i * 30} 18 18)`} />)}
+    </svg>
+    {site.name}
+  </a>
+  <div class="top-group">
     <nav aria-label="Main" class="nav">
       {nav.map((link) => (
         <a class:list={['navlink', { on: current === link.key }]} href={link.href} aria-current={current === link.key ? 'page' : undefined}>{link.label}</a>

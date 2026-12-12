@@ -1,4 +1,5 @@
 ---
+import Orbit from '../components/Orbit.astro';
 import ContactCta from '../components/ContactCta.astro';
 import CopyEmail from '../components/CopyEmail.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
@@ -22,29 +23,38 @@ const notes = posts.map((post) => ({
   stage: post.data.stage,
 }));
 // The newest notes get a card with a cover; the graph beside them reaches every note.
-const cards = notes.slice(1, 5); // the newest is already in the hero
-// The hero's right column: the newest note, so the first screen shows the writing as well as the claim.
-const latest = notes[0];
+const [latest, ...remaining] = notes;
+const cards = remaining.slice(0, 4);
+const lastWord = site.headline.lastIndexOf(' ') + 1;
 const external = { target: '_blank', rel: 'noopener noreferrer' };
 ---
 
 <SiteLayout jsonLd={[website(), person()]} title="Suhas Darsi — AI Security Notes and Micro-Apps" description="Notes on AI security, agent systems, and network risk, plus micro-apps and ways to connect with Suhas Darsi.">
   <section class="g-hero">
     <div class="g-intro">
-      <h1 class="serif">{site.headline}</h1>
+      <h1>{site.headline.slice(0, lastWord)}<em>{site.headline.slice(lastWord)}</em></h1>
       <p class="g-sub">I write long-form notes on AI security, agents, and how failures spread through connected systems.</p>
       <div class="elsewhere">
         <a class="btn dark" href={site.booking} {...external}>Book a time to talk <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
         <CopyEmail icon />
-        <a href={site.linkedin} {...external}>LinkedIn</a>
-        <a href={site.x} {...external}>X</a>
-        <a class="g-rss" href="/rss.xml">RSS</a>
+        <div class="profiles">
+          <a href={site.linkedin} {...external} aria-label="LinkedIn">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M20.45 2H3.54C2.69 2 2 2.68 2 3.53v16.94C2 21.32 2.69 22 3.54 22h16.91c.86 0 1.55-.68 1.55-1.53V3.53C22 2.68 21.31 2 20.45 2zM7.93 19H4.96V9.46h2.97zM6.45 8.15a1.72 1.72 0 1 1 0-3.44 1.72 1.72 0 0 1 0 3.44zM19.04 19h-2.97v-4.64c0-1.11-.02-2.53-1.54-2.53-1.55 0-1.78 1.21-1.78 2.45V19H9.78V9.46h2.85v1.3h.04c.4-.75 1.37-1.54 2.82-1.54 3 0 3.55 1.97 3.55 4.55z"/></svg>
+          </a>
+          <a href={site.x} {...external} aria-label="X">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.9 2h3.37l-7.36 8.42L23.57 22h-6.78l-5.31-6.96L5.4 22H2.02l7.88-9.02L1.6 2h6.95l4.8 6.35L18.9 2zm-1.18 17.96h1.87L7.53 3.93H5.52z"/></svg>
+          </a>
+          <a href="/rss.xml" aria-label="RSS">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="1.2" fill="currentColor"/><path stroke-width="2.4" d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/></svg>
+          </a>
+        </div>
       </div>
     </div>
+    <Orbit />
     {latest && (
-      <a class="g-latest" href={latest.href}>
+      <a class="g-latest" data-graph-link href={latest.href}>
         <span class="g-latest-k"><span>Latest note</span><span>{latest.date}</span></span>
-        <span class="g-title serif">{latest.title}</span>
+        <span class="g-title">{latest.title}</span>
         <span class="g-desc">{latest.desc}</span>
         <span class="g-latest-more">Read the note <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></span>
       </a>
@@ -53,64 +63,117 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
 
   <section id="writing" class="g-section">
     <div class="g-head">
-      <div class="g-head-text">
-        <h2 class="serif">Notes</h2>
-        <p class="lede">Every network has a hub. Every hub is a way in. These notes on AI security link to each other, so start anywhere and follow the threads. <a class="g-link" href="/notes">All notes</a></p>
-      </div>
+      <h2>Notes</h2>
+      <a href="/notes">All notes <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M9 3l5 5-5 5" /></svg></a>
+    </div>
+    <div class="g-map">
       <NoteGraph notes={posts} links={links} />
+      <p>Every network has a hub. Every hub is a way in. These notes on AI security link to each other, so start anywhere and follow the threads.</p>
     </div>
     <div class="g-cards">
       {cards.map((note) => (
         <a class="g-card" href={note.href}>
           <span class="g-cover"><svg viewBox="0 0 320 220" aria-hidden="true" set:html={note.cover} /></span>
-          <span class="g-title serif">{note.title}</span>
-          <span class="g-desc">{note.desc}</span>
-          <span class="g-meta"><NoteStage stage={note.stage} /><span>{note.date}</span></span>
+          <span class="g-summary">
+            <span class="g-title">{note.title}</span>
+            <span class="g-desc">{note.desc}</span>
+            <span class="g-meta"><NoteStage stage={note.stage} /><span>{note.date}</span></span>
+          </span>
         </a>
       ))}
     </div>
   </section>
 
-  <section class="g-section">
-    <ContactCta />
-  </section>
+  <ContactCta />
 
   <NotePreviews slot="after" notes={posts} />
 </SiteLayout>
 
-<style is:global>
-  /* Garden look: a large serif headline, then the Notes section: its title beside a graph of every note, and note cards with diagram covers below. */
-  /* Hero: the headline, one line on what the notes cover and the contact row on the left; the newest note on the right. */
-  .g-hero { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-block: 64px 96px; }
-  .g-intro { display: grid; gap: 24px; justify-items: start; }
-  .g-intro .elsewhere { margin-top: 8px; flex-wrap: nowrap; white-space: nowrap; }
-  .g-hero h1 { font-size: 44px; line-height: 1.1; font-weight: 400; letter-spacing: -.035em; max-width: 22ch; text-wrap: balance; }
-  .g-sub { font-family: "Paper Mono", monospace; font-size: 22px; line-height: 1.45; font-weight: 400; color: var(--body); max-width: 34em; text-wrap: pretty; word-spacing: -.1em; }
-  .g-latest { display: grid; gap: 12px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-  .g-latest:hover { border-color: var(--line-strong); }
-  .g-latest:hover .g-title { color: var(--accent-text); }
-  .g-latest-k { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
-  .g-latest .g-desc { margin-top: 0; color: var(--body); }
-  .g-latest-more { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-text); font-weight: 500; }
-  /* a.: must beat the site's a { color: inherit }. The serif has no bold, so links in the intros are underlined to stand apart from the text. */
-  .sd a.g-link { color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--accent-text) 45%, transparent); }
-  .sd a.g-link:hover { text-decoration-color: var(--accent-text); }
-  .g-section { padding-bottom: 64px; }
-  /* The section opens with its title beside the graph of every note; the newest notes run in one row below. */
-  .g-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; padding-bottom: 64px; }
-  .g-head-text { display: grid; gap: 12px; }
-  .g-head h2 { font-size: 44px; line-height: 1.1; letter-spacing: -.035em; font-weight: 400; }
-  .g-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 24px; }
-  @media (max-width: 1100px) { .g-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 900px) { .g-head { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-bottom: 48px; } }
-  @media (max-width: 900px) { .g-hero { grid-template-columns: minmax(0, 1fr); gap: 40px; } .g-intro .elsewhere { flex-wrap: wrap; white-space: normal; } }
-  @media (max-width: 760px) {
-    .g-hero { padding-block: 40px 64px; }
-    .g-hero h1 { font-size: 28px; }
-    .g-sub { font-size: 18px; }
-    /* RSS is in the footer too; dropping it here keeps the contact row to two lines. */
-    .sd .elsewhere a.g-rss { display: none; }
-    .g-section { padding-bottom: 64px; }
+<style>
+  .g-hero { display: grid; grid-template-columns: 56% 44%; align-items: center; padding-top: 48px; row-gap: 48px; }
+  .g-hero :global(.orbit) { max-width: 448px; justify-self: end; }
+  .g-intro { display: grid; gap: 26px; container-type: inline-size; }
+  .g-hero h1 { font-size: 56px; line-height: 1.1; font-weight: 500; letter-spacing: -.035em; max-width: 11.4em; }
+  .g-hero em { font-style: normal; color: var(--accent-text); }
+  .g-sub { font-size: 18px; line-height: 1.6; color: var(--body); max-width: 29em; text-wrap: pretty; }
+  .g-latest { grid-column: 1 / -1; display: grid; grid-template-columns: 160px 1fr auto; gap: 6px 36px; border-top: 1px solid var(--line-strong); padding-block: 30px; }
+  .g-latest-k { grid-row: 1 / 3; display: grid; gap: 6px; align-content: start; color: var(--muted); padding-top: 4px; }
+  .g-latest-k span:first-child { display: flex; align-items: center; gap: 10px; font-weight: 500; color: var(--accent-text); }
+  .g-latest-k span:first-child::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .g-latest .g-title { font-size: 28px; line-height: 1.25; letter-spacing: -.025em; }
+  .g-latest .g-desc { margin: 0; text-wrap: balance; }
+  .g-latest-more { grid-column: 3; grid-row: 1 / 3; align-self: center; display: inline-flex; align-items: center; gap: 8px; color: var(--accent-text); font-weight: 500; }
+  .g-latest:is(:hover, :focus-visible, .lit) .g-title { color: var(--accent-text); }
+  .g-latest:hover .ic { translate: 3px 0; }
+  .profiles { display: flex; align-items: center; gap: 0; }
+  .profiles::before { content: ""; height: 18px; width: 1px; background: var(--line-strong); margin-right: 10px; }
+  .profiles a { width: 44px; height: 44px; margin: 0; }
+  .profiles svg { width: 19px; height: 19px; }
+  .profiles a:hover svg { translate: 0 -2px; }
+
+  .g-section { display: grid; grid-template-columns: minmax(0, 1fr) 580px; gap: 0 48px; border-top: 1px solid var(--line-strong); padding-block: 48px 72px; }
+  .g-section + :global(.cta) { margin-bottom: 56px; }
+  .g-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; }
+  .g-head h2 { font-size: 44px; line-height: 1.1; letter-spacing: -.035em; font-weight: 500; }
+  .g-head a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; color: var(--accent-text); }
+  .g-head a svg { width: 16px; }
+  .g-head a:hover svg { translate: 3px 0; }
+  .g-map { grid-area: 1 / 2 / 3; align-self: start; display: grid; gap: 20px; }
+  @media (min-width: 901px) and (min-height: 610px) { .g-map { position: sticky; top: 24px; } }
+  .g-map p { font-size: 18px; color: var(--muted); line-height: 1.6; text-wrap: pretty; }
+  .g-cards .g-card { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 20px; padding-block: 24px; }
+  .g-cards .g-card + .g-card { border-top: 1px solid var(--line); }
+  .g-cards .g-cover { aspect-ratio: 1; margin: 0; border-radius: 8px; }
+  .g-summary { display: flex; flex-direction: column; }
+  .g-summary .g-meta { padding-top: 10px; }
+  @media (max-width: 1179px) {
+    .g-section { grid-template-columns: minmax(0, 1fr) 420px; gap: 0 36px; }
+    .g-hero h1 { font-size: 48px; }
+    .g-hero { padding-top: 42px; grid-template-columns: 58% 42%; }
+    .g-cards .g-card { grid-template-columns: 88px minmax(0, 1fr); }
   }
-  @media (max-width: 560px) { .g-cards { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1000px) {
+    .g-hero h1 { font-size: 40px; }
+    .g-hero { grid-template-columns: 55% 45%; }
+    .g-intro { gap: 20px; }
+  }
+  @container (max-width: 615px) {
+    .g-intro .elsewhere { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; }
+    .g-intro .btn { grid-column: 1 / -1; justify-self: start; }
+    .profiles::before { display: none; }
+  }
+  @media (max-width: 900px) {
+    .g-latest { grid-template-columns: 1fr auto; gap: 10px 20px; }
+    .g-latest-k { grid-column: 1 / -1; grid-row: auto; display: flex; justify-content: space-between; }
+    .g-latest-more { grid-column: 2; grid-row: 2 / 4; }
+    .g-section { grid-template-columns: minmax(0, 1fr); padding-block: 36px 48px; }
+    .g-map { grid-area: auto; justify-items: center; margin-block: 20px 8px; }
+    .g-map p { max-width: 480px; }
+    .g-map :global(.graph) { width: 100%; justify-items: center; }
+    .g-map :global(.stage) { width: 100%; }
+  }
+  @media (max-width: 760px) {
+    .g-hero { grid-template-columns: minmax(0, 1fr); padding-top: 36px; gap: 20px; }
+    .g-hero :global(.orbit) { width: min(77%, 300px); margin: auto; }
+    .g-latest { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
+    .g-latest-more { grid-area: auto; margin-top: 6px; }
+    .g-latest .g-title { font-size: 22px; line-height: 1.3; letter-spacing: -.02em; }
+    .g-cards .g-card { gap: 16px; grid-template-columns: 76px minmax(0, 1fr); }
+  }
+  @media (max-width: 380px) { .g-hero h1 { font-size: 36px; } }
+  @media (max-width: 560px) {
+    .g-cards .g-card { display: block; }
+    .g-summary { display: block; }
+    .g-summary > span { display: block; }
+    .g-summary .g-meta { display: flex; }
+    .g-cards .g-cover { float: right; width: 76px; margin-left: 12px; margin-bottom: 6px; }
+  }
+  @container (max-width: 350px) {
+    .g-intro .elsewhere { column-gap: 10px; }
+    .profiles { margin-right: -10px; }
+  }
+  @container (max-width: 322px) {
+    .g-intro .elsewhere { grid-template-columns: minmax(0, 1fr); justify-items: start; row-gap: 0; }
+    .profiles { margin-left: -12px; }
+  }
 </style>

@@ -15,33 +15,26 @@ How this site is built and the visual rules it actually follows, quoted from
 
 ## Type
 
-- One family for everything: **Paper Mono** (`@font-face`, weights `100 800`, `site.css:8`).
-  The file ships with its `cv01` (single-storey a) and `ss03` (narrow space) alternates made
-  the default glyphs. `.serif`, `.title` and `h1/h2/h3` all resolve to Paper Mono too
-  (`site.css:334`); the serif class names are kept only so roles keep their names.
-- One size per role, from the stylesheet header (`site.css:1-5`):
-  - 15px — all interface text: nav, labels, descriptions, meta, captions, eyebrows.
-  - 22px — reading text and intros (`.lede` 44, `.g-title` 113, section headings 58,
-    `.prose h2` 95); `.lede` and the home sub drop to 18px ≤760px (`site.css:319`,
-    `index.astro:110`). `.prose h2` and `.g-title` stay 22px on phones.
-  - 28px — note body `h2` (`.article .prose h2`, `[slug].astro:202`; 22px ≤760, `:233`).
-  - 44px — page titles (`.title`, `site.css:42`) and the home headline (`.g-hero h1`,
-    `index.astro:87`); titles drop to 28px ≤760px (`site.css:318`).
-  - 16px — form fields only, so phones do not zoom on focus (`site.css:330-331`).
-- Note bodies are 18px/1.6 in the 680px column (`[slug].astro:198`). Line height 1.5 for
-  interface text, 1.6 for running text. Bold is `600`, not 700 (`site.css:49`). Mono word gaps
-  are closed from 22px up (`word-spacing: -.1em`), a little more on titles (`-.14em`);
-  `site.css:336-337`.
+- Paper Mono is the site's only typeface. The reading variant in
+  `public/fonts/paper-mono-reading.woff2` builds on the bundled Paper Mono with its
+  single-storey a and narrow space. See `public/fonts/OFL.txt` for the licence.
+- Headings and prose use four widths inspired by iA Writer Quattro. Paper Mono’s
+  `ss02` provides wide M and W forms (758 units). The new `ss05` narrows i, j, l, I
+  and punctuation to 303 units and f, r and t to 454 units. Most letters keep their
+  606-unit advance. Code, diagrams and controls retain their original spacing.
+- Article paragraphs use 18px type, 1.6 line height and 20px gaps. Emphasis goes
+  from weight 400 to 500. Page titles use 48px on desktop and 34px on phones.
+  The home headline ranges from 36px to 56px.
+- The full set of roles is in `tests/browser/type-roles.ts`. The browser typography
+  tests measure the actual character widths for headings, prose and navigation.
 
 ## Layout
 
-- Page frame: `.page` — `max-width:1180px`, centred, side padding `max(24px,
-  env(safe-area-inset-*))` (`site.css:26`). Every page uses it (`SiteLayout.astro:23`).
-- Page header: `.page-head` — `display:grid; gap:16px; padding-block:64px 48px`
-  (`site.css:354`).
-- Notes: `.reading` grid — `minmax(0,680px)` reading column + `320px` sticky rail, 48px gap
-  (`[slug].astro:191`). Under 1000px the rail collapses to one column and only the linked-notes
-  list stays (`[slug].astro:222-226`).
+- The page frame is centred at a maximum width of 1180px with 24px minimum side padding.
+- The homepage pairs the opening statement with the orbit illustration above a featured note.
+  The recent notes and graph sit side by side above 900px.
+- Articles use a 640px reading column with a 320px sticky rail. At 1000px and below the
+  reading column is centred and the linked notes follow the article.
 
 ## Colour
 
@@ -49,17 +42,17 @@ Defined on `.sd` (`site.css:13`), overridden by `.sd.dark` / `.dark .sd` (`site.
 
 | Token | Light | Dark | Purpose |
 | --- | --- | --- | --- |
-| `--bg` | `#f1ece2` | `#1b1f2a` | Page background: warm cream paper |
-| `--surface` | `#f9f6f0` | `#232836` | Raised surfaces: fields, cards, callouts, dialog |
-| `--soft` | `#e2d8c7` | `#2f3441` | Hover washes, covers, avatar, chips |
-| `--ink` | `#232836` | `#ece5d8` | Headings, primary text, solid buttons |
-| `--body` | `#3a404e` | `#cfc8bb` | Reading text, ledes |
-| `--muted` | `#565a66` | `#b0aca6` | Secondary text, nav, descriptions |
-| `--faint` | `#585c68` | `#a3a09b` | Meta, labels, captions |
-| `--line` | `#ddd4c4` | `#2f3441` | Hairline borders and dividers |
-| `--line-strong` | `#bfb6a7` | `#4c5261` | Emphasised borders, link underlines |
-| `--accent` | `#2f3e9e` | (same) | Raw accent; marks and hub fills |
-| `--accent-text` | `var(--accent)` | `#93a1ff` | Accent as *text*: links, stages, hover |
+| `--bg` | `#faf9f6` | `#131417` | Page background: warm cream paper |
+| `--surface` | `#fffefa` | `#1a1c20` | Raised surfaces: fields, cards, callouts, dialog |
+| `--soft` | `#f0efeb` | `#22242a` | Hover washes, covers, avatar, chips |
+| `--ink` | `#191a1d` | `#f3f2ec` | Headings, primary text, solid buttons |
+| `--body` | `#424348` | `#d0d1d4` | Reading text, ledes |
+| `--muted` | `#5a5b60` | `#b2b3bc` | Secondary text, nav, descriptions |
+| `--faint` | `#68696e` | `#9c9da7` | Meta, labels, captions |
+| `--line` | `#e2e1dc` | `#303238` | Hairline borders and dividers |
+| `--line-strong` | `#cccbc7` | `#494b54` | Emphasised borders, link underlines |
+| `--accent` | `#244bd5` | (same) | Raw accent; marks and hub fills |
+| `--accent-text` | `var(--accent)` | `#91acff` | Accent as *text*: links, stages, hover |
 | `--focus` | `var(--accent)` | `var(--accent-text)` | 2px focus outline, selection, caret |
 | `--alert` | `#b42318` | `#ff7b6b` | Warnings, failed / attacked nodes, alert waves |
 | `--control` | `#747883` | `#7d818c` | Form field border |
@@ -70,15 +63,12 @@ Defined on `.sd` (`site.css:13`), overridden by `.sd.dark` / `.dark .sd` (`site.
 
 ## Cards
 
-- `.g-card` — `display:flex; flex-direction:column`; no box, the cover is the frame and the text
-  sits on the page beneath it (`site.css:112`).
-- `.g-cover` — `aspect-ratio:16/11`, `background:var(--soft)`, 1px `--line` border, 12px radius,
-  16px bottom margin, `overflow:hidden`; inlined diagram SVG fills it (`site.css:123`).
-  `.banner` variant is 16/7 (16/9 ≤760px).
-- `.g-title` — 22px/1.3, `--ink` (`site.css:113`); 22px only on cards that add the `serif`
-  class (`index.astro:47,66`); NotePreviews reuses it at 15px (`NotePreviews.astro:108`). Turns
-  `--accent-text` on card hover. `.g-desc` — 15px/1.5, `--muted`, 8px top margin.
-  `.g-meta` — 15px, `--faint`, flex-wrap, `gap:4px 12px`, 12px top margin inside a card.
+- Recent notes use borderless rows with a square cover diagram beside the summary.
+  On narrow phones, text wraps around the diagram.
+- A dotted background, fine border and rounded corners frame the diagrams. The article
+  banner is 8/3 on desktop and 16/9 on phones. Custom diagrams have their own aspect ratios.
+- The title uses the accent colour on hover. Stage and date sit below the summary.
+  Hover previews use a compact 15px title and description.
 
 ## Motion
 

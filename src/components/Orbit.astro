@@ -1,0 +1,50 @@
+---
+// A family of trefoil curves. Each third is a rotated copy of the first.
+// Sample positions and tangents at build time so the print needs no client script.
+const turn = 2 * Math.PI;
+const steps = 6;
+const step = turn / 3 / steps;
+const { cos, sin, round } = Math;
+
+function strand(phase: number) {
+  const a = 74 + 32 * cos(phase);
+  const b = 116 + 34 * sin(phase);
+  const point = (t: number, offset = 0) => {
+    const x = a * sin(t) + b * sin(2 * t);
+    const y = a * cos(t) - b * cos(2 * t);
+    const dx = a * cos(t) + 2 * b * cos(2 * t);
+    const dy = -a * sin(t) + 2 * b * sin(2 * t);
+    return `${round((x + dx * offset) * 10) / 10} ${round((y + dy * offset) * 10) / 10}`;
+  };
+
+  let d = `M${point(0)}C${point(0, step / 3)}`;
+  for (let i = 1; i <= steps; i++) {
+    d += `${i === 1 ? ' ' : 'S'}${point(i * step, -step / 3)} ${point(i * step)}`;
+  }
+  return d;
+}
+
+const paths = Array.from({ length: 72 }, (_, i) => strand(i * turn / 72));
+---
+
+<svg class="orbit" viewBox="-273 -236 520 472" fill="none" aria-hidden="true">
+  <g transform="translate(-17 0) rotate(-34)">
+    <ellipse rx="263" ry="110" stroke="currentColor" stroke-width=".8" opacity=".42" />
+    <circle cx="-263" r="4.5" fill="currentColor" />
+    <circle cx="238.36" cy="-46.49" r="6" fill="currentColor" />
+    <circle cx="214" cy="63.95" r="4" fill="var(--bg)" stroke="currentColor" stroke-width="1.6" />
+  </g>
+  <g stroke="currentColor" stroke-width=".76" transform="rotate(-16) translate(0 16)">
+    <path id="trefoil" d={paths.join('')} />
+    <use href="#trefoil" transform="rotate(120)" />
+    <use href="#trefoil" transform="rotate(240)" />
+  </g>
+</svg>
+
+<style>
+  .orbit { width: 100%; display: block; color: var(--accent-text); }
+  @media (prefers-reduced-motion: no-preference) {
+    .orbit { transition: opacity .3s, rotate .3s var(--ease-out); }
+    @starting-style { .orbit { opacity: 0; rotate: -3deg; } }
+  }
+</style>

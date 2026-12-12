@@ -202,7 +202,7 @@ describe('fonts', () => {
 
   it('Paper Mono is declared with swap, and their files exist in public/ and dist/', () => {
     const families = faces.map((f) => f.match(/font-family:\s*"([^"]+)"/)?.[1]);
-    expect(families).toContain('Paper Mono');
+    expect(families).toEqual(['Paper Mono']);
     for (const face of faces) {
       expect(face).toMatch(/font-display:\s*swap/);
       const url = face.match(/url\("([^"]+)"\)/)![1];
@@ -223,7 +223,7 @@ describe('fonts', () => {
     }
   });
 
-  it('the body font and headings are Paper Mono', () => {
+  it('the interface and headings use Paper Mono', () => {
     expect(ruleBody(css, '.sd')).toMatch(/font-family:\s*"Paper Mono",\s*monospace/);
     expect(stripComments(css)).toMatch(/h1, h2, h3[^{]*\{\s*font-family:\s*"Paper Mono",\s*monospace/);
   });

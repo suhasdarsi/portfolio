@@ -15,8 +15,8 @@ import { printables, printableHref, miniSheet } from '../../printables/catalog.m
       {printables.map((item) => (
         <article class="printable">
           <a class="sheet-thumb" href={printableHref(item.id)} aria-hidden="true" tabindex="-1" set:html={miniSheet(item.rows)} />
-          <a class="pn" href={printableHref(item.id)}>{item.title}</a>
-          <p class="pd">{item.description}</p>
+          <a class="pn card-title" href={printableHref(item.id)}>{item.title}</a>
+          <p class="pd card-desc">{item.description}</p>
           <a class="pl" href={`/notes/${item.note}`}>Read the note it goes with →</a>
         </article>
       ))}
@@ -28,9 +28,9 @@ import { printables, printableHref, miniSheet } from '../../printables/catalog.m
   .printables-list { padding-bottom: 64px; }
   .printables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
   .printable { display: flex; flex-direction: column; min-width: 0; }
-  .printable .pn { font-weight: 500; font-size: 15px; padding-block: 4px; margin-block: -4px; } /* padding: a 24px+ tap target, pulled back so spacing is unchanged */
+  .printable .pn { padding-block: 4px; margin-block: -4px; } /* padding: a 24px+ tap target, pulled back so spacing is unchanged */
   .printable .pn:hover { color: var(--accent-text); }
-  .printable .pd { margin: 4px 0 6px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  .printable .pd { margin: 6px 0; }
   .printable .pl { font-size: 15px; color: var(--muted); padding-block: 4px; margin-block: -4px; align-self: flex-start; }
   .printable .pl:hover { color: var(--accent-text); }
   @media (max-width: 760px) { .printables { grid-template-columns: minmax(0, 1fr); gap: 40px; } }

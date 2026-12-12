@@ -424,7 +424,8 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   /* The breakpoints match the home section: two columns from 901px, the page frame at full width from 1180px. */
   .medium, .compact, .narrow { display: none; }
   @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } .stage.zoomable { max-width: 420px; } }
-  @media (max-width: 900px) { .medium { display: none; } .compact { display: block; } .stage.zoomable { max-width: 300px; } }
+  @media (min-width: 628px) and (max-width: 900px) { .wide { display: block; } .medium { display: none; } .stage.zoomable { max-width: 580px; } }
+  @media (max-width: 467px) { .medium { display: none; } .compact { display: block; } .stage.zoomable { max-width: 300px; } }
   @media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } .stage.zoomable { max-width: 272px; } }
   /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
   .ground, .halo, .edge { pointer-events: none; }

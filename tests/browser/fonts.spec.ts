@@ -32,10 +32,10 @@ test('the checker flags text that is off the type system', () => {
   const interfaceText = { family: 'Paper Mono', size: 15, weight: 400, leading: 1.5, tracking: 0, upper: false, italic: false, code: false, where: 'p', text: 'x' };
   expect(check(interfaceText, false)).toBeUndefined();
   expect(check({ ...interfaceText, size: 13 }, false)?.wrong.join()).toContain('size 13px');
-  expect(check({ ...interfaceText, size: 22, weight: 600, leading: 1.3 }, false)?.wrong.length).toBe(1);
+  expect(check({ ...interfaceText, size: 22, weight: 600 }, false)?.wrong).toEqual(['size 22px (expected 15px)']);
   expect(check({ ...interfaceText, family: 'Geist' }, false)?.wrong.length).toBeGreaterThan(0);
-  // Reading text is 18px; 16px fits no role.
+  // Reading text is 18px; 17px with article leading fits no role.
   const reading = { ...interfaceText, size: 18, leading: 1.6 };
   expect(check(reading, true)).toBeUndefined();
-  expect(check({ ...reading, size: 16 }, false)?.wrong.join()).toContain('size 16px');
+  expect(check({ ...reading, size: 17 }, false)?.wrong.length).toBeGreaterThan(0);
 });

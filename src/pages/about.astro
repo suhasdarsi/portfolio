@@ -42,11 +42,8 @@ const previously = roles.filter((r) => !r.current);
 </SiteLayout>
 
 <style is:global>
-  /* The bio is reading text, so it uses the reading serif like a note, not the 15px interface sans.
-     The serif has one weight: the opening words are marked by colour, not a faked bold. */
   .bio { font-family: "Paper Mono", monospace; font-size: 18px; line-height: 1.6; color: var(--body); max-width: 34em; display: grid; gap: 16px; text-wrap: pretty; }
   .bio b { color: var(--ink); font-weight: 400; }
-  /* With no bold to set it apart, the link in the bio needs a line under it that is plainly visible. */
   .bio a.tlink { text-decoration: none; border-bottom: 1px solid var(--muted); }
   .bio a.tlink:hover { border-bottom-color: var(--accent-text); }
   @media (max-width: 760px) { .bio { font-size: 18px; } }

@@ -179,6 +179,22 @@ test('the zoom buttons sit inside the graph, in a corner kept clear of every not
   }
 });
 
+test('every visible dot opens its own note at each graph size', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'resizes through all four layouts');
+  await page.goto('/');
+  for (const width of [320, 390, 480, 1180]) {
+    await page.setViewportSize({ width, height: 800 });
+    const drawing = page.locator('.graph svg.art:visible');
+    await drawing.scrollIntoViewIfNeeded();
+    const obscured = await drawing.locator('a.node-group .node').evaluateAll((dots) => dots.flatMap((dot) => {
+      const { x, y, width, height } = dot.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return hit?.closest('a') === dot.closest('a') ? [] : [dot.closest('a')?.getAttribute('href')];
+    }));
+    expect(obscured, `${width}px: another link intercepted the dot`).toEqual([]);
+  }
+});
+
 test('a graph preview with no room beside, above or below the drawing stays closed rather than cover it', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'previews need a mouse');
   await page.setViewportSize({ width: 420, height: 568 });

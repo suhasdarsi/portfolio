@@ -267,6 +267,17 @@ export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width,
   const cornerCost = (curves: { points: [number, number][] }[]) => corner
     ? crowding(nodes) * 200 + curves.reduce((sum, c) => sum + c.points.filter(([x, y]) => inside(corner, x, y)).length * 30, 0)
     : 0;
+  // In a small drawing the hidden labels can otherwise squeeze the dots into a
+  // cluster. Keep each visible dot clear of its neighbours' transparent targets.
+  const overlapCost = () => {
+    let cost = 0;
+    for (const [i, a] of nodes.entries()) for (let j = 0; j < i; j++) {
+      const b = nodes[j];
+      const clearance = Math.max(a.hit + b.r, b.hit + a.r) + 2;
+      cost += Math.max(0, clearance - Math.hypot(a.x - b.x, a.y - b.y)) ** 2;
+    }
+    return cost * 500;
+  };
   let curves = fit(PADDING, PADDING);
   if (labels) {
     let best = { x: PADDING, y: PADDING, ax: 0.5, ay: 0.5, cost: Infinity };
@@ -275,7 +286,7 @@ export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width,
       const fitted = fit(x, y, ax, ay);
       // Each pixel of margin costs about as much as a little crowding, so a few notes spread out instead of sitting in a knot.
       // Off-centre costs like margin does, so the drawing only moves aside when the corner needs it.
-      const cost = placeLabels(nodes, fitted.map((c) => c.points), labels, width, height, corner) + (x + y + shift) * 25 + cornerCost(fitted);
+      const cost = placeLabels(nodes, fitted.map((c) => c.points), labels, width, height, corner) + (x + y + shift) * 25 + cornerCost(fitted) + overlapCost();
       if (cost < best.cost) best = { x, y, ax, ay, cost };
     }
     curves = fit(best.x, best.y, best.ax, best.ay);

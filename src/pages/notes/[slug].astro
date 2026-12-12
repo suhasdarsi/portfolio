@@ -111,7 +111,10 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
     <div>
     <article class="article" data-reader>
       <header style="display: grid; gap: 16px;">
-        <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10" /></svg><span>Notes</span></a>
+        <div class="note-nav">
+          <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10" /></svg><span>Notes</span></a>
+          <span>{readingTime}</span>
+        </div>
         <h1 class="title">{post.data.title}</h1>
         {post.data.description && <p class="lede">{post.data.description}</p>}
       </header>
@@ -135,7 +138,6 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
       <footer class="note-foot">
         <p class="g-meta">
           <NoteStage stage={post.data.stage} />
-          <span>{readingTime}</span>
           <span>Planted <time datetime={pubDay}>{formatDate(post.data.pubDate, { year: true })}</time></span>
           {tendedDate && <span>Last tended <time datetime={tendedDate.toISOString()}>{formatDate(tendedDate, { year: true })}</time></span>}
         </p>
@@ -151,7 +153,7 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
 
       {(older || newer) && (
         <nav class="pager" aria-label="More notes">
-          {older ? <a class="linkcard" href={href(older)}><span class="k">← Older</span><span class="t">{older.data.title}</span></a> : <span></span>}
+          {older && <a class="linkcard" href={href(older)}><span class="k">← Older</span><span class="t">{older.data.title}</span></a>}
           {newer && <a class="linkcard" href={href(newer)} style="text-align: right;"><span class="k">Newer →</span><span class="t">{newer.data.title}</span></a>}
         </nav>
       )}
@@ -188,23 +190,26 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
 
 <style is:global>
   /* The article starts at the page's left edge like every other page; the contents list is a rail on the right. */
-  .reading { display: grid; grid-template-columns: minmax(0, 680px) 320px; justify-content: space-between; gap: 48px; align-items: start; padding-bottom: 64px; }
-  /* The note opens with a way back, its name and its description; its stage, dates and sharing follow the text. */
-  .back-link { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding-block: 8px; margin-bottom: -8px; font-size: 15px; color: var(--muted); }
-  .back-link:hover { color: var(--ink); }
+  .reading { display: grid; grid-template-columns: minmax(0, 640px) 320px; justify-content: space-between; gap: 48px; align-items: start; padding-bottom: 64px; }
+  .note-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); }
+  .note-nav .back-link { color: var(--accent-text); }
+  .back-link { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding-block: 8px; font-size: 15px; }
+  .note-nav .back-link:hover { color: var(--ink); }
   .note-foot { display: grid; gap: 16px; }
-  .article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 32px; }
-  /* 18px mono runs about 62 characters to the 680px column; at 22px it was 51 and read heavy. */
-  .article .prose { font-family: "Paper Mono", monospace; font-size: 18px; line-height: 1.6; max-width: none; gap: 28px; }
+  .article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 32px; }
+  .article .lede { text-wrap: balance; color: var(--muted); }
+  .article .prose { font-family: "Paper Mono", monospace; font-size: 18px; line-height: 1.6; max-width: none; gap: 20px; }
   .article .prose p, .article .prose li { text-wrap: pretty; }
-  /* Paper Mono has a real 600, so bold runs never fall back to a synthesised bold. */
-  .article .prose b, .article .prose strong, .article .prose th { font-family: "Paper Mono", monospace; font-weight: 600; letter-spacing: -.01em; font-synthesis: none; }
-  .article .prose h2 { font-size: 28px; line-height: 1.25; font-weight: 400; margin-top: 28px; margin-bottom: -8px; letter-spacing: -.01em; }
-  .article .prose h3 { font-family: "Paper Mono", monospace; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; margin-top: 12px; margin-bottom: -12px; }
+  .article .prose a.wikilink { color: var(--accent-text); text-decoration-color: color-mix(in srgb, currentColor 42%, transparent); }
+  .article .prose a.wikilink:hover { text-decoration-color: currentColor; }
+  .article .prose li::marker { color: var(--faint); }
+  .article .prose b, .article .prose strong, .article .prose th { font-weight: 500; letter-spacing: 0; font-synthesis: none; }
+  .article .prose h2 { font-family: "Paper Mono", monospace; font-size: 28px; line-height: 1.25; font-weight: 550; margin-top: 24px; margin-bottom: -6px; letter-spacing: -.025em; }
+  .article .prose h3 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; margin-top: 12px; margin-bottom: -12px; }
   .article .prose ul, .article .prose ol { padding-left: 28px; gap: 12px; }
   .article .prose .fig { font-size: 15px; line-height: 1.6; }
   /* The rail holds everything about the note that isn't the text: contents, the graph, and the linked notes. */
-  .rail { display: grid; gap: 32px; position: sticky; top: 24px; margin-top: 64px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; }
+  .rail { display: grid; gap: 32px; position: sticky; top: 24px; margin-top: 40px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; }
   .connected { display: grid; gap: 8px; font-size: 15px; }
   .connected a { font-size: 15px; font-weight: 500; color: var(--ink); }
   .connected a:hover { color: var(--accent-text); }
@@ -216,21 +221,21 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
   .linkcard .k { font-family: "Paper Mono", monospace; font-size: 15px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
   .linkcard .t { font-size: 15px; font-weight: 500; color: var(--ink); }
   .linkcard:hover .t { color: var(--accent-text); }
+  .pager .linkcard:only-child { grid-column: 1 / -1; }
   .pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .byline { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
   .avatar { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--soft); font-size: 15px; font-weight: 600; }
   /* No room for a rail: the linked notes follow the note, and the contents list and graph are left out. */
   @media (max-width: 1000px) {
-    .reading { grid-template-columns: minmax(0, 680px); }
+    .reading { grid-template-columns: minmax(0, 640px); justify-content: center; }
     .rail { position: static; margin-top: 0; max-height: none; overflow: visible; border-top: 1px solid var(--line); padding-top: 24px; }
     .reading .rail .guide, .reading .rail .graph { display: none; }
     .connected a { padding-block: 8px; }
   }
   @media (max-width: 760px) {
     .pager { grid-template-columns: minmax(0, 1fr); }
-    .article { gap: 32px; }
-    .article .prose { font-size: 18px; gap: 16px; }
-    .article .prose h2 { font-size: 22px; margin-top: 16px; }
+    .article { gap: 24px; padding-top: 16px; }
+    .article .prose h2 { font-size: 24px; margin-top: 16px; }
     .article .prose h3 { font-size: 18px; margin-top: 8px; margin-bottom: -8px; }
   }
   @media print { .share, .pager, .rail, .g-cover, .back-link { display: none; } }

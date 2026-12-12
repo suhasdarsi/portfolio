@@ -38,8 +38,8 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
         <div class="thumb" aria-hidden="true" data-type-drawing>
           <div class="outline">{outline.map(([depth, width]) => <span class="row" style={`margin-left: ${depth * 16}px;`}><i></i><b style={`width: ${width};`}></b></span>)}</div>
         </div>
-        <span class="an">Grove</span>
-        <span class="ad">A fast, open-source outliner for Mac. Your notes stay plain Markdown files.</span>
+        <span class="an card-title">Grove</span>
+        <span class="ad card-desc">A fast, open-source outliner for Mac. Your notes stay plain Markdown files.</span>
       </a>
       <a class="app" href="/pocket-card">
         <div class="thumb" aria-hidden="true" data-type-drawing>
@@ -48,15 +48,15 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
             <div class="qr">{qr.map((on) => <span class:list={['q', { on }]}></span>)}</div>
           </div>
         </div>
-        <span class="an">Pocket Card</span>
-        <span class="ad">Make a business card for Apple Wallet. Nothing you type is saved.</span>
+        <span class="an card-title">Pocket Card</span>
+        <span class="ad card-desc">Make a business card for Apple Wallet. Nothing you type is saved.</span>
       </a>
       <a class="app" href="/swatchbook">
         <div class="thumb" aria-hidden="true" data-type-drawing>
           <div class="spines">{spines.map(([name, h]) => <div class="spine" style={`height: ${h};`}><span>{name}</span></div>)}</div>
         </div>
-        <span class="an">Swatchbook</span>
-        <span class="ad">A directory of {designSystems.length} public design systems, from product teams to governments.</span>
+        <span class="an card-title">Swatchbook</span>
+        <span class="ad card-desc">A directory of {designSystems.length} public design systems, from product teams to governments.</span>
       </a>
     </div>
   </section>
@@ -66,15 +66,16 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
   .apps-list { padding-bottom: 64px; }
   .apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
   .app { display: flex; flex-direction: column; min-width: 0; }
-  .thumb { margin-bottom: 16px; height: 168px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; position: relative; transition: border-color .18s; }
+  .thumb { margin-bottom: 16px; height: 196px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; position: relative; transition: border-color .18s; }
   .app:hover .thumb { border-color: var(--line-strong); }
-  .app .an { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 15px; }
-  .app .ad { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  .app .an { display: flex; align-items: center; gap: 8px; }
+  .app .ad { margin-top: 6px; }
   .app:hover .an { color: var(--accent-text); }
   .outline { position: absolute; inset: 24px 28px; display: grid; align-content: center; gap: 10px; }
   .outline .row { display: flex; align-items: center; gap: 8px; }
   .outline i { width: 5px; height: 5px; border-radius: 50%; background: var(--control); flex: none; }
   .outline b { height: 6px; border-radius: 3px; background: var(--line-strong); }
+  .outline .row:first-child :is(i, b) { background: var(--accent-text); }
   .pass { position: absolute; left: 22px; right: 22px; top: 24px; bottom: 24px; border-radius: 12px; background: var(--ink); color: var(--bg); padding: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
   .pass .pn { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
   .pass .pr { font-size: 15px; opacity: .7; }
@@ -84,6 +85,8 @@ const spines = [['Carbon', '78%'], ['Primer', '92%'], ['GOV.UK', '70%'], ['Polar
   .q.on { background: #16171a; }
   .spines { position: absolute; inset: 18px 18px 0; display: flex; align-items: flex-end; gap: 4px; }
   .spine { flex: 1; border-radius: 4px 4px 0 0; background: var(--soft); border: 1px solid var(--line); border-bottom: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; overflow: hidden; }
+  .spine:nth-child(3) { background:var(--accent); border-color:var(--accent); }
+  .spine:nth-child(3) span { color:#ffffff; }
   .spine span { writing-mode: vertical-rl; transform: rotate(180deg); font-family: "Paper Mono", monospace; font-size: 15px; line-height: 1; color: var(--muted); white-space: nowrap; }
-  @media (max-width: 760px) { .apps { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+  @media (max-width: 940px) { .apps { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
 </style>

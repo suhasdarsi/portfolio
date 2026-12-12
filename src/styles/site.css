@@ -1,18 +1,14 @@
-/* Site styles: warm paper, Paper Mono for everything (single-storey a and the narrow space are built into the file).
-   One size per role: 15px for all interface text, labels and descriptions; 22px for reading text and intros
-   (18px on phones); 28px for note section headings; 44px for page titles and the home headline.
-   Interface text is 1.5 line height, running text 1.6. One spacing scale (4-96px).
-   A monospace space is as wide as a letter, so text from 22px up closes its word gaps (word-spacing below). */
-/* paper-mono.woff2 is Paper Mono (SIL Open Font License 1.1, github.com/paper-design/paper-mono) with its cv01
-   (single-storey a) and ss03 (narrow space) alternates made the default glyphs, so every browser shows them. */
-@font-face { font-family: "Paper Mono"; src: url("/fonts/paper-mono.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
+/* Paper Mono Reading keeps the site's single-storey a and narrow space.
+   ss02 opens M/W and ss05 narrows stems and punctuation for four reading widths.
+   Graph labels, code and controls keep the original metrics. */
+@font-face { font-family: "Paper Mono"; src: url("/fonts/paper-mono-reading.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
 
 html, body { margin: 0; }
 body { font-size: 15px; }
 
-.sd { --accent:#2f3e9e; --bg:#f1ece2; --surface:#f9f6f0; --soft:#e2d8c7; --ink:#232836; --body:#3a404e; --muted:#565a66; --faint:#585c68; --line:#ddd4c4; --line-strong:#bfb6a7; --alert:#b42318; --accent-text:var(--accent); --focus:var(--accent); --control:#747883; --graph-line:#868a94; --series-1:var(--accent-text); --series-2:#95560a; --series-3:#2b6e4f;
+.sd { --accent:#244bd5; --bg:#faf9f6; --surface:#fffefa; --soft:#f0efeb; --ink:#191a1d; --body:#424348; --muted:#5a5b60; --faint:#68696e; --line:#e2e1dc; --line-strong:#cccbc7; --alert:#b42318; --accent-text:var(--accent); --focus:var(--accent); --control:#747883; --graph-line:#868a94; --series-1:var(--accent-text); --series-2:#95560a; --series-3:#2b6e4f;
   background:var(--bg); color:var(--ink); font-family: "Paper Mono", monospace; font-size: 15px; line-height:1.5; -webkit-font-smoothing:antialiased; min-height:100vh; }
-.sd.dark, .dark .sd { --bg:#1b1f2a; --surface:#232836; --soft:#2f3441; --ink:#ece5d8; --body:#cfc8bb; --muted:#b0aca6; --faint:#a3a09b; --line:#2f3441; --line-strong:#4c5261; --alert:#ff7b6b; --accent-text:#93a1ff; --focus:var(--accent-text); --control:#7d818c; --graph-line:#747883; --series-2:#e0a35a; --series-3:#6fc49b; color-scheme:dark; }
+.sd.dark, .dark .sd { --bg:#131417; --surface:#1a1c20; --soft:#22242a; --ink:#f3f2ec; --body:#d0d1d4; --muted:#b2b3bc; --faint:#9c9da7; --line:#303238; --line-strong:#494b54; --alert:#ff7b6b; --accent-text:#91acff; --focus:var(--accent-text); --control:#7d818c; --graph-line:#747883; --series-2:#e0a35a; --series-3:#6fc49b; color-scheme:dark; }
 .sd ::selection { background:color-mix(in srgb,var(--focus) 28%,transparent); color:var(--ink); }
 .sd { caret-color:var(--focus); scrollbar-color:var(--line-strong) transparent; }
 .sd *, .sd *::before, .sd *::after { box-sizing:border-box; }
@@ -25,26 +21,42 @@ body { font-size: 15px; }
 /* Page frame */
 .page { max-width:1180px; margin:0 auto; padding-left:max(24px,env(safe-area-inset-left,0px)); padding-right:max(24px,env(safe-area-inset-right,0px)); }
 .top-group { display:flex; align-items:center; }
-.topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:24px; }
-/* Tap targets reach 24px tall (WCAG 2.5.8); the negative margin keeps the header the same height. */
-.brand { display:inline-block; font-weight:500; font-size: 15px; padding-block:4px; margin-block:-4px; }
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:22px; border-bottom:1px solid var(--line); }
+.brand { display:inline-flex; align-items:center; gap:10px; min-height:44px; font-weight:600; font-size:18px; letter-spacing:-.02em; }
+.brand-mark { width:32px; height:32px; color:var(--accent-text); }
+.brand:hover .brand-mark { rotate:15deg; }
+.topbar .top-group { gap:24px; }
+.topbar .navlink { display:inline-flex; align-items:center; min-height:44px; }
+.topbar .navlink:is(:hover, .on), .foot a:hover { color:var(--accent-text); }
+.top-icons::before { content:""; height:18px; width:1px; background:var(--line-strong); margin-right:12px; align-self:center; }
 .nav { display:flex; gap:24px; }
 .navlink { display:inline-block; font-size: 15px; color:var(--muted); padding:8px 2px; }
 .navlink:hover, .navlink.on { color:var(--ink); }
 .icon-btn { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:999px; border:0; background:transparent; color:var(--muted); cursor:pointer; }
 .icon-btn:hover { color:var(--ink); background:var(--soft); }
-/* Trailing edge: an icon button's round hover box nests past the frame line by its padding ((40 - 18) / 2 = 11px), so the glyph itself ends on the line the text above and below ends on. */
-.top-icons { display:flex; gap:2px; margin-right:-11px; }
+/* Align the last 20px glyph inside its 44px tap target with the page edge. */
+.top-icons { display:flex; gap:0; margin-right:-12px; }
+.top-icons .icon-btn { width:44px; height:44px; color:var(--ink); }
+.top-icons .ic { width:20px; height:20px; }
 .ic { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .sd a:focus-visible, .sd button:focus-visible, .sd input:focus-visible, .sd textarea:focus-visible, .sd select:focus-visible { outline:2px solid var(--focus); outline-offset:3px; border-radius:6px; }
 
-/* Headings and text */
-.title { font-size: 44px; line-height:1.1; letter-spacing:-.035em; font-weight:400; }
+/* Headings and running text share the reading alternates. */
+h1, h2, h3, .lede, .g-sub, .g-map p, .bio, .article .prose, .g-title, .g-desc,
+.card-title, .card-desc, .cat-t, .cat-d, .takeaway-title, .linkcard .t, .connected a {
+  font-feature-settings: "ss02", "ss05";
+}
+.eyebrow, .fig, .ill, .graph, .takeaway, .callout, pre, code, kbd, samp, svg {
+  font-feature-settings: normal;
+}
+pre, code, kbd, samp { font-family: "Paper Mono", monospace; }
+
+.title { font-size:48px; line-height:1.12; letter-spacing:-.035em; font-weight:500; overflow-wrap:anywhere; }
 /* The intro under a page title: one treatment on every page. */
-.lede { font-family: "Paper Mono", monospace; font-size: 22px; line-height:1.45; color:var(--body); max-width:34em; text-wrap:pretty; }
+.lede { font-family: "Paper Mono", monospace; font-size:20px; line-height:1.5; color:var(--body); max-width:34em; text-wrap:pretty; }
 .eyebrow { font-family: "Paper Mono", monospace; font-size: 15px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
-.tlink { color:var(--ink); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:4px; text-decoration-thickness:1px; }
-.tlink:hover { text-decoration-color:var(--accent-text); color:var(--accent-text); }
+.sd .tlink { color:var(--ink); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:4px; text-decoration-thickness:1px; }
+.sd .tlink:hover { text-decoration-color:var(--accent-text); color:var(--accent-text); }
 /* Bold is one weight everywhere (the browser default is 700), and figures that sit in columns or change keep one width. */
 .sd b, .sd strong { font-weight:600; }
 .sd time, .sd table, .g-count, .chip .k, .bar .c { font-variant-numeric:tabular-nums; }
@@ -54,8 +66,10 @@ body { font-size: 15px; }
 /* Sections with a label gutter */
 .sec { display:grid; grid-template-columns:200px minmax(0,1fr); gap:16px 48px; padding-block:48px; border-top:1px solid var(--line); }
 .sec-label { display:grid; gap:8px; align-content:start; }
-/* Section headings are set like every other heading at this size (card titles): the serif at 22px. */
-.sec-label h2, .sd h2.sec-h { font-family: "Paper Mono", monospace; font-size: 22px; line-height:1.3; font-weight:400; letter-spacing:0; color:var(--ink); }
+.sec-label h2, .sd h2.sec-h, .g-title, .card-title, .prose .takeaway-title {
+  font-family: "Paper Mono", monospace; font-size:22px; line-height:1.3; font-weight:550; letter-spacing:-.02em; color:var(--ink);
+}
+.card-desc, .g-desc, .cat-d { font-family:"Paper Mono", monospace; font-size:16px; line-height:1.5; color:var(--muted); }
 .sec-label p { font-size: 15px; line-height:1.5; color:var(--faint); }
 
 /* Rows */
@@ -82,11 +96,9 @@ body { font-size: 15px; }
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 16px; border-radius:10px; font:inherit; font-weight:500; font-size: 15px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); cursor:pointer; }
 .btn:hover { border-color:var(--ink); }
 .btn.dark { background:var(--ink); border-color:var(--ink); color:var(--bg); }
-.btn.dark:hover { opacity:.9; }
+.btn.dark:hover { background:var(--accent-text); border-color:var(--accent-text); }
 .btn .ic { width:16px; height:16px; }
 .btn:hover .ic { translate: 3px 0; }
-/* A button in the row of contact links keeps its own padding and sits a little apart from the text links. */
-.elsewhere a.btn { padding:0 16px; margin-inline:0 8px; }
 .badge { font-family: "Paper Mono", monospace; font-size: 15px; letter-spacing:.06em; text-transform:uppercase; border:1px solid var(--line-strong); border-radius:999px; padding:1px 8px; color:var(--muted); font-weight:500; white-space:nowrap; }
 .kbd { font-family: "Paper Mono", monospace; font-size: 15px; border:1px solid var(--line); border-radius:5px; padding:1px 4px; color:var(--faint); }
 
@@ -101,30 +113,30 @@ body { font-size: 15px; }
 .prose ul { padding-left:16px; display:grid; gap:8px; }
 .prose a { color:var(--ink); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:4px; }
 .prose a:hover { color:var(--accent-text); text-decoration-color:var(--accent-text); }
-/* Markdown footnotes ([^1]): the markers and the list are interface text, so they sit beside the serif without competing. */
+/* Footnote markers follow the interface. References use the smaller reading size. */
 .prose hr { width:100%; border:0; border-top:1px solid var(--line); margin:0; }
 .prose sup { font-family: "Paper Mono", monospace; font-size:15px; line-height:1.5; font-weight:500; vertical-align:baseline; position:relative; top:-.45em; margin-left:2px; }
 .prose sup a { color:var(--accent-text); text-decoration:none; }
 .prose sup a:hover { text-decoration:underline; }
 .prose .footnotes .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-.prose section.footnotes ol { font-family: "Paper Mono", monospace; font-size:15px; line-height:1.6; display:grid; gap:12px; overflow-wrap:anywhere; }
+.prose section.footnotes ol { font-family: "Paper Mono", monospace; font-size:16px; line-height:1.6; display:grid; gap:12px; overflow-wrap:anywhere; }
 .prose .footnotes li:target { background:var(--soft); border-radius:6px; }
 .prose .footnotes [data-footnote-backref] { text-decoration:none; color:var(--muted); }
 
-/* Note cards: cover, serif title, description, meta. Home and the notes index. */
+/* Note cards: cover, title, description and date. */
 /* No box around the card: the cover is the only frame, and the text sits on the page beneath it. */
 .g-card { display: flex; flex-direction: column; }
-.g-title { font-size: 22px; line-height: 1.3; color: var(--ink); }
-.g-desc { font-size: 15px; line-height: 1.5; color: var(--muted); margin-top: 8px; }
+.g-title { text-wrap:balance; }
+.g-desc { margin-top: 8px; text-wrap:pretty; }
 .g-meta { font-size: 15px; color: var(--faint); }
-.g-card .g-meta { margin-top: 12px; }
+.g-card .g-meta { padding-top: 14px; margin-top: auto; }
 .g-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
 .stage { display:inline-flex; align-items:center; gap:4px; color:var(--accent-text); white-space:nowrap; }
 .stage svg { flex:none; }
 .g-card:hover .g-title { color: var(--accent-text); }
 
 /* Note cover diagrams (src/notes/cover.ts): on the home cards and at the top of each note. */
-.g-cover { display: block; aspect-ratio: 16 / 11; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; transition: border-color .18s ease; }
+.g-cover { display: block; aspect-ratio: 16 / 11; background: radial-gradient(circle, var(--line) .8px, transparent 1px) center / 14px 14px, var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; transition: border-color .18s ease; }
 .g-cover svg { display: block; width: 100%; height: 100%; }
 .g-cover line { stroke: var(--ink); stroke-width: 1.2; opacity: .5; }
 .g-cover .n { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
@@ -134,7 +146,8 @@ body { font-size: 15px; }
 .g-cover line.cut { stroke-dasharray: 3 4; }
 .g-cover .zone { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: .6; }
 .g-cover .gate { fill: var(--ink); }
-.g-cover.banner { aspect-ratio: 16 / 7; margin-bottom: 0; border-radius: 12px; }
+.g-cover.banner { aspect-ratio: 8 / 3; margin-bottom: 0; border-radius: 12px; }
+.g-cover.banner.has-lanes { aspect-ratio: 16 / 7; }
 /* A note's own drawing in place of its banner cover (noteBanner in cover.ts): two lanes, an open gate and a closed one. */
 .g-cover .lanes text { font-family: "Paper Mono", monospace; font-size: 15px; fill: var(--ink); }
 .g-cover .lanes .h { font-weight: 500; }
@@ -280,16 +293,17 @@ body { font-size: 15px; }
 .rm { font-size: 15px; color:var(--faint); white-space:nowrap; }
 
 /* Contact links under an intro: email, profiles, booking. */
-.elsewhere { display:flex; flex-wrap:wrap; align-items:center; gap:0 24px; font-size: 15px; color:var(--muted); }
+.elsewhere { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; font-size: 15px; color:var(--muted); }
 /* Each item is padded for an easy tap, with the padding pulled back by a margin so the visible gaps between the words are all 24px. */
-.elsewhere a, .elsewhere .copy { display:inline-flex; align-items:center; justify-content:center; min-width:24px; box-sizing:content-box; padding:8px 6px; margin-inline:-6px; }
-.elsewhere a:hover { color:var(--ink); }
+.elsewhere a, .elsewhere .copy { display:inline-flex; align-items:center; justify-content:center; min-width:24px; padding:8px 6px; margin-inline:-6px; }
+.elsewhere a:not(.btn):hover { color:var(--accent-text); }
+.elsewhere a.btn, .cta-actions a.btn { border-radius:999px; min-height:46px; padding:0 20px; gap:12px; margin:0; }
 
 /* Footer */
 .foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size: 15px; color:var(--faint); padding-block:24px 64px; border-top:1px solid var(--line); }
-.foot nav { display:flex; flex-wrap:wrap; gap:0 16px; }
-.foot a { display:inline-block; padding-block:4px; }
-.foot a:hover { color:var(--ink); }
+.foot nav { display:flex; flex-wrap:wrap; gap:0 20px; }
+.foot a { display:inline-flex; align-items:center; min-height:44px; }
+.foot > span { padding-block:11px; }
 
 /* Motion: small, quick responses to pointing and pressing, on every page. Two curves: --ease-out settles,
    --ease-spring overshoots a little. Nothing runs longer than 300ms, and reduced motion switches all of it off (below).
@@ -305,7 +319,7 @@ body { font-size: 15px; }
 .icon-btn:hover .ic { scale: 1.12; }
 .sd .icon-btn:active { scale: .9; }
 /* Cards: the cover's border darkens, its diagram eases forward and the stage sprout leans. */
-.g-card:hover .g-cover { border-color: var(--line-strong); }
+.g-card:hover .g-cover { border-color: color-mix(in srgb, var(--accent-text) 45%, var(--line)); }
 .g-card:hover .g-cover svg { scale: 1.04; }
 .stage svg { transform-origin: 50% 100%; }
 .g-card:hover .stage svg { rotate: -10deg; }
@@ -319,7 +333,7 @@ body { font-size: 15px; }
 
 @media (prefers-reduced-motion:reduce) { .sd * { animation:none !important; transition:none !important; } } /* !important: must beat every component rule so reduced-motion users never get motion */
 @media (max-width:760px) {
-  .title { font-size: 28px; }
+  .title { font-size:34px; }
   .lede { font-size: 18px; }
   .g-cover.banner { aspect-ratio: 16 / 9; }
   .g-cover.banner.has-lanes { aspect-ratio: auto; }
@@ -334,18 +348,16 @@ button, input, textarea, select { font: inherit; }
 /* Phones zoom the page when a field's text is under 16px, so fields are the one place 16px stays. */
 .sd input, .sd textarea, .sd select { font-size: 16px; }
 
-/* Headings and the old serif slots are Paper Mono too; the classes stay so roles keep their names. */
-h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
-/* Mono word gaps: close them on text from 22px up, a little more on titles. */
-.sd h1, .sd h2, .sd h3, .lede, .g-title, .article .prose, .bio { word-spacing: -.1em; }
-.sd h1, .title { word-spacing: -.14em; }
+h1, h2, h3, .title { font-family: "Paper Mono", monospace; }
 
-/* Section subheadings sit below the page title. */
 .dialog:focus-within { border-color: var(--focus); }
 /* Phones: name and icons on the first row, the nav on its own row below, scrolling sideways if it must. */
 @media (max-width:760px) {
   .topbar { flex-wrap:wrap; row-gap:4px; padding-block:12px; }
   .top-group { display:contents; }
+  .top-icons::before { display:none; }
+  .topbar { padding-bottom:6px; }
+  .topbar .nav { justify-content:space-between; gap:8px; }
   .nav { order:3; width:100%; gap:16px; overflow-x:auto; scrollbar-width:none; }
   .navlink { position:relative; white-space:nowrap; }
   /* The nav row starts the second line: pull it out by the links' 2px side padding so the first label sits on the text line. */
@@ -354,8 +366,13 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
   .vh-sm { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 }
 
+@media (max-width:380px) {
+  .topbar .nav { gap:4px; }
+  .topbar .navlink { padding-inline:0; }
+}
+
 /* Page header: title, lede and any actions, same rhythm on every page. */
-.page-head { display:grid; gap:16px; padding-block:64px 48px; }
+.page-head { display:grid; gap:16px; padding-block:clamp(36px, 6vw, 72px) 48px; }
 
 /* Skip link: hidden until focused. */
 /* .sd .skip-link: must beat .sd a { color:inherit }, or the text matches its dark box. */
@@ -370,7 +387,7 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .cat-list ul { list-style: none; margin: 0; padding: 0; }
 .cat-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 8px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.5; }
 .cat-row time { color: var(--faint); font-variant-numeric: tabular-nums; }
-.cat-t { font-size: 18px; line-height: 1.6; }
+.cat-t { font-family: "Paper Mono", monospace; font-size:18px; font-weight:500; line-height:1.5; letter-spacing:-.01em; }
 .cat-d { display: none; }
 .cat-row:hover, .cat-row:focus-visible, .cat-row.lit { background: var(--soft); }
 .cat-side { position: sticky; top: 24px; }
@@ -398,12 +415,12 @@ h1, h2, h3, .title, .serif { font-family: "Paper Mono", monospace; }
 .mini-guide i { border-left: 1px solid #e4e1dc; } .mini-guide i:first-child { border-left: 0; }
 .mini-line { height: 6px; border-bottom: 1px solid #d9d5cd; }
 @media (prefers-reduced-motion: reduce) { .mini { transition: none; } }
-.prose .takeaway { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: center; margin: 8px 0; padding: 20px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); font-family: "Paper Mono", monospace; scroll-margin-top: 96px; }
+.prose .takeaway { line-height: 1.5; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: center; margin: 8px 0; padding: 20px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); font-family: "Paper Mono", monospace; scroll-margin-top: 96px; }
 .prose .takeaway .sheet-thumb { margin: 0; height: 200px; }
 .prose .takeaway .mini { width: 70%; top: 20px; }
 .takeaway-text { display: grid; gap: 8px; min-width: 0; }
 .takeaway-kicker { font-size: 15px; line-height: 1.5; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
-.prose .takeaway-title { font-family: "Paper Mono", monospace; font-size: 22px; line-height: 1.3; font-weight: 400; color: var(--ink); text-decoration: none; }
+.prose .takeaway-title { text-decoration:none; }
 .prose .takeaway-title:hover { color: var(--accent-text); }
 .prose .takeaway p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
 .takeaway-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 6px; }
