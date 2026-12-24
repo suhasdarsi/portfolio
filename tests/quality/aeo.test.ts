@@ -17,7 +17,7 @@ const BLOCK_MARKER = (agent: string) => `aeo-blocked: ${agent}`;
 const AI_AGENTS = ['*', 'GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended'];
 
 const ROOT = process.cwd();
-const DIST = join(ROOT, 'dist');
+const DIST = join(ROOT, process.env.SITE_DIST ?? 'dist');
 
 if (!existsSync(join(DIST, 'index.html'))) {
   throw new Error('dist/ is missing. Run `bun run build` before running the AEO verifier.');

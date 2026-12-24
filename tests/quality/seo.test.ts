@@ -11,7 +11,7 @@ const DESC_MIN = 70; // below this a snippet says too little to earn a click
 const DESC_MAX = 160; // Google truncates snippets near 155-160 characters
 
 const ROOT = process.cwd();
-const DIST = join(ROOT, 'dist');
+const DIST = join(ROOT, process.env.SITE_DIST ?? 'dist');
 const PUBLIC = join(ROOT, 'public');
 
 if (!existsSync(join(DIST, 'index.html'))) {

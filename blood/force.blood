@@ -1,0 +1,347 @@
+namespace portfolio
+
+// A force simulation: linked points pull together, every point pushes the others away, none overlap, and all drift to
+// the middle. A port of the parts of d3-force 3 and d3-quadtree 3 the graph of notes uses (ISC licence, Mike Bostock;
+// see THIRD_PARTY.md), in the same order of operations so the drawing is the same. No randomness: same input, same
+// drawing.
+
+@derive(Copy)
+pub struct Body {
+    x: f64
+    y: f64
+    vx: f64 = 0.0
+    vy: f64 = 0.0
+    /// Kept clear of others by this radius.
+    r: f64
+}
+
+const NONE: u64 = 0xffff_ffff
+
+/// A square of the plane: either split in four (`kids`) or holding one body, with any at the same spot chained by
+/// `next`.
+@derive(Copy)
+struct Quad {
+    kids: [u64; 4]
+    split: bool
+    data: u64
+    next: u64
+    x: f64
+    y: f64
+    value: f64
+    r: f64
+}
+
+struct Tree {
+    quads: Vec<Quad>
+    root: u64
+    x0: f64
+    y0: f64
+    x1: f64
+    y1: f64
+}
+
+fn leaf(data: u64) -> Quad { Quad { kids: [NONE, NONE, NONE, NONE], split: false, data, next: NONE, x: 0.0, y: 0.0, value: 0.0, r: 0.0 } }
+
+fn Tree.add_quad(mut t: Tree, q: Quad) -> u64 {
+    t.quads.push(q)
+    t.quads.len() - 1
+}
+
+/// Which quarter of a square centred on (xm, ym) a point is in.
+fn quarter(x: f64, y: f64, xm: f64, ym: f64) -> u64 { (if y >= ym { 2 } else { 0 }) + (if x >= xm { 1 } else { 0 }) }
+
+/// Grows the empty tree's square, doubling it towards (x, y) until it holds the point.
+fn Tree.cover(mut t: Tree, x: f64, y: f64) {
+    let z = t.x1 - t.x0
+    while t.x0 > x || x >= t.x1 || t.y0 > y || y >= t.y1 {
+        let left = x < t.x0
+        let up = y < t.y0
+        z *= 2.0
+        if left { t.x0 = t.x1 - z } else { t.x1 = t.x0 + z }
+        if up { t.y0 = t.y1 - z } else { t.y1 = t.y0 + z }
+    }
+}
+
+fn Tree.insert(mut t: Tree, xs: Vec<f64>, ys: Vec<f64>, d: u64) {
+    let x = xs[d]
+    let y = ys[d]
+    let fresh = t.add_quad(leaf(d))
+    if t.root == NONE {
+        t.root = fresh
+        return
+    }
+    let x0 = t.x0
+    let y0 = t.y0
+    let x1 = t.x1
+    let y1 = t.y1
+    let parent = NONE
+    let slot: u64 = 0
+    let node = t.root
+    while t.quads[node].split {
+        let xm = (x0 + x1) / 2.0
+        let ym = (y0 + y1) / 2.0
+        if x >= xm { x0 = xm } else { x1 = xm }
+        if y >= ym { y0 = ym } else { y1 = ym }
+        slot = quarter(x, y, xm, ym)
+        parent = node
+        node = t.quads[parent].kids[slot]
+        if node == NONE {
+            t.quads[parent].kids[slot] = fresh
+            return
+        }
+    }
+    let xp = xs[t.quads[node].data]
+    let yp = ys[t.quads[node].data]
+    if x == xp && y == yp {
+        t.quads[fresh].next = node
+        if parent == NONE { t.root = fresh } else { t.quads[parent].kids[slot] = fresh }
+        return
+    }
+    // Split until the old and new points are in different quarters.
+    loop {
+        let square = leaf(0)
+        square.split = true
+        let at = t.add_quad(square)
+        if parent == NONE { t.root = at } else { t.quads[parent].kids[slot] = at }
+        parent = at
+        let xm = (x0 + x1) / 2.0
+        let ym = (y0 + y1) / 2.0
+        if x >= xm { x0 = xm } else { x1 = xm }
+        if y >= ym { y0 = ym } else { y1 = ym }
+        slot = quarter(x, y, xm, ym)
+        let other = quarter(xp, yp, xm, ym)
+        if slot != other {
+            t.quads[parent].kids[other] = node
+            t.quads[parent].kids[slot] = fresh
+            return
+        }
+    }
+}
+
+fn build_tree(xs: Vec<f64>, ys: Vec<f64>) -> Tree {
+    let x0 = xs[0]
+    let y0 = ys[0]
+    let x1 = x0
+    let y1 = y0
+    for x in xs {
+        x0 = std.f64.min(x0, x)
+        x1 = std.f64.max(x1, x)
+    }
+    for y in ys {
+        y0 = std.f64.min(y0, y)
+        y1 = std.f64.max(y1, y)
+    }
+    let fx = std.f64.floor(x0)
+    let fy = std.f64.floor(y0)
+    let t = Tree { quads: [], root: NONE, x0: fx, y0: fy, x1: fx + 1.0, y1: fy + 1.0 }
+    t.cover(x1, y1)
+    for d in 0..xs.len() { t.insert(xs, ys, d) }
+    t
+}
+
+/// Sums each square's pull and finds where it acts from.
+fn Tree.accumulate(mut t: Tree, at: u64, xs: Vec<f64>, ys: Vec<f64>, strength: f64) {
+    let total: f64 = 0.0
+    if t.quads[at].split {
+        let weight: f64 = 0.0
+        let x: f64 = 0.0
+        let y: f64 = 0.0
+        for i in 0..4 {
+            let kid = t.quads[at].kids[i]
+            if kid == NONE { continue }
+            t.accumulate(kid, xs, ys, strength)
+            let q = t.quads[kid]
+            let c = std.f64.abs(q.value)
+            if c == 0.0 { continue }
+            total += q.value
+            weight += c
+            x += c * q.x
+            y += c * q.y
+        }
+        t.quads[at].x = x / weight
+        t.quads[at].y = y / weight
+    } else {
+        t.quads[at].x = xs[t.quads[at].data]
+        t.quads[at].y = ys[t.quads[at].data]
+        let q = at
+        while q != NONE {
+            total += strength
+            q = t.quads[q].next
+        }
+    }
+    t.quads[at].value = total
+}
+
+fn Tree.radii(mut t: Tree, at: u64, bodies: Vec<Body>) {
+    if !t.quads[at].split {
+        t.quads[at].r = bodies[t.quads[at].data].r
+        return
+    }
+    for i in 0..4 {
+        let kid = t.quads[at].kids[i]
+        if kid == NONE { continue }
+        t.radii(kid, bodies)
+        t.quads[at].r = std.f64.max(t.quads[at].r, t.quads[kid].r)
+    }
+}
+
+/// The tiny push that separates two bodies at the same spot, from a fixed sequence.
+fn jiggle(mut seed: u64) -> f64 {
+    seed = (1_664_525 * seed + 1_013_904_223) % 4_294_967_296
+    (seed.to_f64() / 4294967296.0 - 0.5) * 0.000001
+}
+
+const THETA2: f64 = 0.81
+
+fn push_apart(t: Tree, at: u64, x0: f64, y0: f64, x1: f64, y1: f64, me: u64, mut bodies: Vec<Body>, strength: f64, alpha: f64, mut seed: u64) {
+    let q = t.quads[at]
+    if q.value == 0.0 { return }
+    let x = q.x - bodies[me].x
+    let y = q.y - bodies[me].y
+    let w = x1 - x0
+    let l = x * x + y * y
+    // Far enough away to treat the whole square as one body.
+    let far = w * w / THETA2 < l
+    if !far && q.split {
+        let xm = (x0 + x1) / 2.0
+        let ym = (y0 + y1) / 2.0
+        if q.kids[0] != NONE { push_apart(t, q.kids[0], x0, y0, xm, ym, me, mut bodies, strength, alpha, mut seed) }
+        if q.kids[1] != NONE { push_apart(t, q.kids[1], xm, y0, x1, ym, me, mut bodies, strength, alpha, mut seed) }
+        if q.kids[2] != NONE { push_apart(t, q.kids[2], x0, ym, xm, y1, me, mut bodies, strength, alpha, mut seed) }
+        if q.kids[3] != NONE { push_apart(t, q.kids[3], xm, ym, x1, y1, me, mut bodies, strength, alpha, mut seed) }
+        return
+    }
+    if far || q.data != me || q.next != NONE {
+        if x == 0.0 {
+            x = jiggle(mut seed)
+            l += x * x
+        }
+        if y == 0.0 {
+            y = jiggle(mut seed)
+            l += y * y
+        }
+        if l < 1.0 { l = std.f64.sqrt(l) }
+    }
+    if far {
+        bodies[me].vx += x * q.value * alpha / l
+        bodies[me].vy += y * q.value * alpha / l
+        return
+    }
+    let here = at
+    while here != NONE {
+        if t.quads[here].data != me {
+            let pull = strength * alpha / l
+            bodies[me].vx += x * pull
+            bodies[me].vy += y * pull
+        }
+        here = t.quads[here].next
+    }
+}
+
+fn keep_clear(t: Tree, at: u64, x0: f64, y0: f64, x1: f64, y1: f64, me: u64, xi: f64, yi: f64, mut bodies: Vec<Body>, mut seed: u64) {
+    let q = t.quads[at]
+    let ri = bodies[me].r
+    let r = ri + q.r
+    if q.split {
+        if x0 > xi + r || x1 < xi - r || y0 > yi + r || y1 < yi - r { return }
+        let xm = (x0 + x1) / 2.0
+        let ym = (y0 + y1) / 2.0
+        if q.kids[0] != NONE { keep_clear(t, q.kids[0], x0, y0, xm, ym, me, xi, yi, mut bodies, mut seed) }
+        if q.kids[1] != NONE { keep_clear(t, q.kids[1], xm, y0, x1, ym, me, xi, yi, mut bodies, mut seed) }
+        if q.kids[2] != NONE { keep_clear(t, q.kids[2], x0, ym, xm, y1, me, xi, yi, mut bodies, mut seed) }
+        if q.kids[3] != NONE { keep_clear(t, q.kids[3], xm, ym, x1, y1, me, xi, yi, mut bodies, mut seed) }
+        return
+    }
+    if q.data <= me { return }
+    let other = bodies[q.data]
+    let x = xi - other.x - other.vx
+    let y = yi - other.y - other.vy
+    let l = x * x + y * y
+    if l >= r * r { return }
+    if x == 0.0 {
+        x = jiggle(mut seed)
+        l += x * x
+    }
+    if y == 0.0 {
+        y = jiggle(mut seed)
+        l += y * y
+    }
+    let d = std.f64.sqrt(l)
+    let k = (r - d) / d
+    x *= k
+    y *= k
+    let rj2 = q.r * q.r
+    let share = rj2 / (ri * ri + rj2)
+    bodies[me].vx += x * share
+    bodies[me].vy += y * share
+    bodies[q.data].vx -= x * (1.0 - share)
+    bodies[q.data].vy -= y * (1.0 - share)
+}
+
+pub struct Forces {
+    distance: f64
+    /// Negative pushes apart.
+    charge: f64
+    /// How strongly bodies drift to the middle, across and down.
+    pull_x: f64
+    pull_y: f64
+}
+
+/// Runs the simulation for `ticks` steps. `links` are pairs of positions in `bodies`.
+pub fn simulate(mut bodies: Vec<Body>, links: Vec<(u64, u64)>, f: Forces, ticks: u64) {
+    if bodies.is_empty() { return }
+    let count = Vec.filled(bodies.len(), 0.0f64)
+    for l in links {
+        count[l.0] += 1.0
+        count[l.1] += 1.0
+    }
+    let seed: u64 = 1
+    let alpha: f64 = 1.0
+    let decay = 1.0 - std.f64.pow(0.001, 1.0 / 300.0)
+    for _tick in 0..ticks {
+        alpha += (0.0 - alpha) * decay
+
+        for l in links {
+            let s = bodies[l.0]
+            let t = bodies[l.1]
+            let x = t.x + t.vx - s.x - s.vx
+            let y = t.y + t.vy - s.y - s.vy
+            if x == 0.0 { x = jiggle(mut seed) }
+            if y == 0.0 { y = jiggle(mut seed) }
+            let length = std.f64.sqrt(x * x + y * y)
+            let k = (length - f.distance) / length * alpha * (1.0 / std.f64.min(count[l.0], count[l.1]))
+            x *= k
+            y *= k
+            let bias = count[l.0] / (count[l.0] + count[l.1])
+            bodies[l.1].vx -= x * bias
+            bodies[l.1].vy -= y * bias
+            bodies[l.0].vx += x * (1.0 - bias)
+            bodies[l.0].vy += y * (1.0 - bias)
+        }
+
+        let xs = [b.x for b in bodies]
+        let ys = [b.y for b in bodies]
+        let tree = build_tree(xs, ys)
+        tree.accumulate(tree.root, xs, ys, f.charge)
+        for i in 0..bodies.len() { push_apart(tree, tree.root, tree.x0, tree.y0, tree.x1, tree.y1, i, mut bodies, f.charge, alpha, mut seed) }
+
+        let next_xs = [b.x + b.vx for b in bodies]
+        let next_ys = [b.y + b.vy for b in bodies]
+        let near = build_tree(next_xs, next_ys)
+        near.radii(near.root, bodies)
+        for i in 0..bodies.len() {
+            let xi = bodies[i].x + bodies[i].vx
+            let yi = bodies[i].y + bodies[i].vy
+            keep_clear(near, near.root, near.x0, near.y0, near.x1, near.y1, i, xi, yi, mut bodies, mut seed)
+        }
+
+        for i in 0..bodies.len() { bodies[i].vx += (0.0 - bodies[i].x) * f.pull_x * alpha }
+        for i in 0..bodies.len() { bodies[i].vy += (0.0 - bodies[i].y) * f.pull_y * alpha }
+        for i in 0..bodies.len() {
+            bodies[i].vx *= 0.6
+            bodies[i].vy *= 0.6
+            bodies[i].x += bodies[i].vx
+            bodies[i].y += bodies[i].vy
+        }
+    }
+}

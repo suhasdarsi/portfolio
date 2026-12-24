@@ -278,6 +278,51 @@ export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width,
     }
     return cost * 500;
   };
+  const hubTag = (): Box | undefined => {
+    const tag = nodes.find((node) => node.hub)?.label?.pill;
+    return tag && { left: tag.x, top: tag.y, right: tag.x + tag.width, bottom: tag.y + tag.height };
+  };
+  // What no margin could keep clear is nudged apart, so a tap on a dot always opens that dot's note. Only crowded notes
+  // move, and they stay inside the frame and out of the kept-clear corner. The hub's tag is always on show and opens the
+  // hub, so given the tag, notes move out from under it while the hub stays put. Returns whether anything moved.
+  const separate = (tag?: Box) => {
+    const clearanceOf = (a: GraphNode, b: GraphNode) => Math.max(a.hit + b.r, b.hit + a.r) + 2;
+    const under = (n: GraphNode) => !!tag && !n.hub && n.x + n.r > tag.left && n.x - n.r < tag.right && n.y + n.r > tag.top && n.y - n.r < tag.bottom;
+    const crowded = () => nodes.some((a, i) => under(a) || nodes.some((b, j) => j < i && Math.hypot(a.x - b.x, a.y - b.y) < clearanceOf(a, b)));
+    let moved = false;
+    for (let round = 0; round < 300 && crowded(); round++) {
+      moved = true;
+      for (const [i, a] of nodes.entries()) for (let j = 0; j < i; j++) {
+        const b = nodes[j];
+        const dx = a.x - b.x, dy = a.y - b.y, distance = Math.hypot(dx, dy);
+        const push = (clearanceOf(a, b) + 2 - distance) / 2; // 2 more than needed, so rounding can't undo it
+        if (push <= 1) continue;
+        const ux = distance ? dx / distance : 1, uy = distance ? dy / distance : 0;
+        const forA = tag && a.hub ? 0 : tag && b.hub ? push * 2 : push, forB = push * 2 - forA;
+        a.x += ux * forA; a.y += uy * forA;
+        b.x -= ux * forB; b.y -= uy * forB;
+      }
+      for (const node of nodes) {
+        if (tag && under(node)) {
+          // Out by the shortest way that still leaves the note inside the frame.
+          const ways = [
+            { x: tag.left - node.r - 2, y: node.y }, { x: tag.right + node.r + 2, y: node.y },
+            { x: node.x, y: tag.top - node.r - 2 }, { x: node.x, y: tag.bottom + node.r + 2 },
+          ].filter(({ x, y }) => x >= PADDING && x <= width - PADDING && y >= PADDING && y <= height - PADDING);
+          let shortest = Infinity;
+          const from = { x: node.x, y: node.y };
+          for (const way of ways) { const d = Math.abs(way.x - from.x) + Math.abs(way.y - from.y); if (d < shortest) { shortest = d; node.x = way.x; node.y = way.y; } }
+        }
+        node.x = Math.min(width - PADDING, Math.max(PADDING, node.x));
+        node.y = Math.min(height - PADDING, Math.max(PADDING, node.y));
+        if (!corner) continue;
+        const left = node.x + node.r + 6 - corner.left, up = node.y + node.r + 6 - corner.top;
+        if (left > 0 && up > 0) { if (left < up) node.x -= left; else node.y -= up; }
+      }
+      for (const node of nodes) { node.x = Math.round(node.x); node.y = Math.round(node.y); }
+    }
+    return moved;
+  };
   let curves = fit(PADDING, PADDING);
   if (labels) {
     let best = { x: PADDING, y: PADDING, ax: 0.5, ay: 0.5, cost: Infinity };
@@ -290,7 +335,14 @@ export function noteGraph(ids: string[], links: Map<string, NoteLinks>, { width,
       if (cost < best.cost) best = { x, y, ax, ay, cost };
     }
     curves = fit(best.x, best.y, best.ax, best.ay);
-    placeLabels(nodes, curves.map((c) => c.points), labels, width, height, corner);
+    const redraw = () => {
+      curves = pairs.map(([a, b]) => curve(a, b, width / 2, height / 2));
+      placeLabels(nodes, curves.map((c) => c.points), labels, width, height, corner);
+    };
+    separate();
+    redraw();
+    // Moving notes can change where the tag fits best, so look again until it covers nothing.
+    for (let round = 0; round < 10 && separate(hubTag()); round++) redraw();
   }
   return {
     width,

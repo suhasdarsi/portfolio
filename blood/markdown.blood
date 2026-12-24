@@ -1,0 +1,727 @@
+namespace portfolio
+
+// Turns a note's Markdown into HTML. The `md` package does the Markdown; this file adds what notes written in
+// Obsidian need on top, in two steps:
+//
+// - before: private `%%comments%%` go, and [[wikilinks]], ==highlights==, ![[embeds]], callouts, footnotes, mermaid
+//   fences and local drawings become HTML. Finished pieces are held aside and stand in the text as a placeholder
+//   (a number between two private-use characters), so the Markdown parser can't touch them;
+// - after: placeholders are filled in, headings get ids, and straight quotes and dashes become typographic ones.
+
+const HOLD: str = "\u{e000}"
+const HOLD_END: str = "\u{e001}"
+
+pub struct Rendered {
+    html: str
+    headings: Vec<Heading>
+    /// Images the note shows, as paths inside the vault. The build copies them next to the page's assets.
+    images: Vec<str>
+}
+
+struct Footnote {
+    id: str
+    refs: u64
+}
+
+struct State {
+    /// The note's path inside the vault, for errors and for images beside it.
+    file: str
+    held: Vec<str> = []
+    defs: Map<str, str>
+    footnotes: Vec<Footnote> = []
+    images: Vec<str> = []
+}
+
+fn State.hold(mut st: State, move html: str) -> str {
+    st.held.push(move html)
+    "$HOLD${st.held.len() - 1}$HOLD_END"
+}
+
+/// Renders the Markdown of `file`, which links to and shows things in `vault`.
+pub fn render_markdown(source: str, file: str, vault: Vault) -> Rendered fails { SiteError } {
+    let st = State { file: file.clone(), defs: Map.new() }
+    let lines = take_footnotes(mut st, source.replace("\r\n", "\n").split("\n"))
+    let body = to_html(mut st, prepare(mut st, lines, vault)?)
+    // Footnotes can cite other footnotes, so the list may grow while it is written. The links back are added at the end,
+    // when every place that cites each one is known.
+    let texts: Vec<str> = []
+    while texts.len() < st.footnotes.len() {
+        let id = st.footnotes[texts.len()].id.clone()
+        let text = (st.defs.lookup(id) ?? "").split("\n")
+        texts.push(to_html(mut st, prepare(mut st, text, vault)?).trim())
+    }
+    let notes = ""
+    for n in 0..texts.len() {
+        notes.push("<li id=\"user-content-fn-${encode_component(st.footnotes[n].id)}\">\n${with_back_links(texts[n], st.footnotes[n], n + 1)}\n</li>\n")
+    }
+    let html = finish_html(body, vault)?
+    if !notes.is_empty() {
+        let list = finish_html(notes, vault)?
+        html.html.push("<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n${list.html}</ol>\n</section>")
+    }
+    Rendered { html: place_printables(html.html)?, headings: html.headings, images: st.images }
+}
+
+fn to_html(mut st: State, markdown: str) -> str {
+    let options = md.Options.gfm()
+    options.unsafe_html = true
+    options.heading_ids = false
+    fill(st, allow_tags(md.to_html_with(markdown, options)))
+}
+
+/// Puts back the tags GitHub's flavour of Markdown disarms, such as an embedded video's iframe: only the site's owner
+/// writes these files. In a disarmed tag only the "<" was escaped; in ordinary text the ">" is escaped too.
+fn allow_tags(html: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while find_at(html, "&lt;", at) is .Some(open) {
+        out.push(html[at..open])
+        at = open + 4
+        let from = if std.text.matches_at(html, at, "/") { at + 1 } else { at }
+        let to = html.skip_bytes(from, { b => std.text.is_ascii_alnum(b) })
+        let known = "|title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext|".contains("|${html[from..to].lower()}|")
+        let end = find_at(html, ">", at) ?? html.len()
+        let raw = known && end < html.len() && (find_at(html, "<", at) ?? html.len()) > end
+        out.push(if raw { "<" } else { "&lt;" })
+    }
+    out.push(html[at..])
+    out
+}
+
+/// Puts the held pieces back. A piece alone in a paragraph replaces the paragraph.
+fn fill(st: State, html: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while find_at(html, HOLD, at) is .Some(open) {
+        let end = find_at(html, HOLD_END, open) ?? html.len()
+        let index = std.text.parse_u64(html[open + HOLD.len()..end]) ?? 0
+        let after_end = std.num.min(end + HOLD_END.len(), html.len())
+        // Pieces can hold other pieces: a highlight inside a callout's title.
+        let piece = fill(st, st.held[index])
+        if is_block(piece) && html[at..open].ends_with("<p>") && std.text.matches_at(html, after_end, "</p>") {
+            out.push(html[at..open - 3])
+            out.push(piece)
+            at = after_end + 4
+        } else {
+            out.push(html[at..open])
+            out.push(piece)
+            at = after_end
+        }
+    }
+    out.push(html[at..])
+    out
+}
+
+fn is_block(piece: str) -> bool { piece.starts_with("<figure") || piece.starts_with("<p") }
+
+// Footnotes.
+
+/// Moves `[^id]: text` definitions, with their indented lines, out of the text.
+fn take_footnotes(mut st: State, lines: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    let fence = ""
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i].clone()
+        i += 1
+        fence = next_fence(fence, line)
+        let close = find_at(line, "]:", 0)
+        if !fence.is_empty() || !line.starts_with("[^") || close.is_none() {
+            out.push(line)
+            continue
+        }
+        let end = close ?? 0
+        let text = line[end + 2..].trim()
+        while i < lines.len() {
+            let next = lines[i].clone()
+            let indented = next.starts_with("  ") || next.starts_with("\t")
+            let blank = next.trim().is_empty()
+            let more_after_blank = blank && i + 1 < lines.len() && lines[i + 1].starts_with("  ")
+            if !indented && !more_after_blank && (blank || next.starts_with("[^")) { break }
+            text.push("\n${next.trim()}")
+            i += 1
+        }
+        st.defs.insert(line[2..end].clone(), text)
+    }
+    out
+}
+
+fn footnote_ref(mut st: State, id: str) -> str {
+    let at = st.footnotes.find_index({ f => f.id == id })
+    let index = at ?? st.footnotes.len()
+    if at.is_none() { st.footnotes.push(Footnote { id: id.clone(), refs: 0 }) }
+    st.footnotes[index].refs += 1
+    let refs = st.footnotes[index].refs
+    let key = encode_component(id)
+    let again = if refs > 1 { "-$refs" } else { "" }
+    st.hold("<sup><a href=\"#user-content-fn-$key\" id=\"user-content-fnref-$key$again\" data-footnote-ref aria-describedby=\"footnote-label\">${index + 1}</a></sup>")
+}
+
+/// Adds a link back to each place that cites the footnote, inside its last paragraph.
+fn with_back_links(html: str, note: Footnote, number: u64) -> str {
+    let key = encode_component(note.id)
+    let links = ""
+    for n in 1..=note.refs {
+        let again = if n > 1 { "-$n" } else { "" }
+        let mark = if n > 1 { "<sup>$n</sup>" } else { "" }
+        links.push(" <a href=\"#user-content-fnref-$key$again\" data-footnote-backref=\"\" aria-label=\"Back to reference $number$again\" class=\"data-footnote-backref\">↩$mark</a>")
+    }
+    if html.ends_with("</p>") { "${html[..html.len() - 4]}$links</p>" } else { "$html$links" }
+}
+
+// Before: Obsidian's syntax to HTML.
+
+/// The fence the text is inside after `line`: "" outside one.
+fn next_fence(open: str, line: str) -> str {
+    let text = line.trim()
+    if open.is_empty() {
+        let ticks = text.skip_bytes(0, { b => b == '`' })
+        let tildes = text.skip_bytes(0, { b => b == '~' })
+        let n = std.num.max(ticks, tildes)
+        // A run of backticks with more after it on the line is code in a sentence, not a fence.
+        if n >= 3 && !text[n..].contains("`") { return text[..n].clone() }
+        return ""
+    }
+    if text.starts_with(open) && text.trim_matches(open[..1].clone()).is_empty() { "" } else { open.clone() }
+}
+
+fn prepare(mut st: State, lines: Vec<str>, vault: Vault) -> str fails { SiteError } {
+    let out: Vec<str> = []
+    let prose: Vec<str> = []
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i].clone()
+        let fence = next_fence("", line)
+        if fence.is_empty() {
+            prose.push(line)
+            i += 1
+            continue
+        }
+        out.push(prepare_prose(mut st, std.text.join(prose, "\n"), vault)?)
+        prose = []
+        // Copy the fence through, or draw it when it is a diagram.
+        let indent: str = line[..line.len() - line.trim_start().len()].clone()
+        let info = line.trim()[fence.len()..].trim()
+        let code: Vec<str> = []
+        let raw_lines: Vec<str> = [line.clone()]
+        i += 1
+        while i < lines.len() {
+            let next = lines[i].clone()
+            raw_lines.push(next.clone())
+            i += 1
+            if next_fence(fence, next).is_empty() { break }
+            code.push(next)
+        }
+        if info == "mermaid" || info.starts_with("mermaid ") {
+            let caption = unquote(info[7..].trim())
+            let figure = render_diagram(std.text.join(code, "\n"), caption) catch {
+                e => fail SiteError { message: "${st.file}: ${e.message}" }
+            }
+            out.push("\n$indent${st.hold(move figure)}\n")
+        } else {
+            out.push(std.text.join(raw_lines, "\n"))
+        }
+    }
+    out.push(prepare_prose(mut st, std.text.join(prose, "\n"), vault)?)
+    std.text.join(out, "\n")
+}
+
+/// `text` without a pair of quotes around it.
+pub fn unquote(text: str) -> str {
+    let s = text.trim()
+    let from: u64 = if s.starts_with("\"") || s.starts_with("'") { 1 } else { 0 }
+    let to = if s.len() > from && (s.ends_with("\"") || s.ends_with("'")) { s.len() - 1 } else { s.len() }
+    s[from..to].clone()
+}
+
+fn prepare_prose(mut st: State, text: str, vault: Vault) -> str fails { SiteError } {
+    let lines = inline_syntax(mut st, text, vault)?.split("\n")
+    let out: Vec<str> = []
+    for i in 0..lines.len() {
+        let line = lines[i].clone()
+        let above_blank = i == 0 || lines[i - 1].trim().is_empty()
+        let below_blank = i + 1 == lines.len() || lines[i + 1].trim().is_empty()
+        if above_blank && below_blank {
+            if drawing_line(mut st, line.trim(), vault)? is .Some(figure) {
+                out.push(st.hold(figure))
+                continue
+            }
+        }
+        // A callout can sit inside other quotes: "> > [!note]".
+        let quoted: str = line[..line.skip_bytes(0, { b => b == '>' || b == ' ' })].clone()
+        if quoted.contains(">") && std.text.matches_at(line, quoted.len(), "[!") {
+            if callout_title(line[quoted.len()..]) is .Some(title) {
+                // A marker the second step finds, then a blank quoted line so the title is its own paragraph.
+                let kind = title.0.lower()
+                let shown = if title.1.is_empty() { "${kind[..1].upper()}${kind[1..]}" } else { title.1 }
+                out.push("${quoted}${st.hold("<p class=\"callout-title\" data-kind=\"${esc(kind)}\">${title_html(shown)}</p>")}")
+                out.push(quoted.clone())
+                continue
+            }
+        }
+        out.push(line)
+    }
+    std.text.join(out, "\n")
+}
+
+/// A callout's title with its emphasis and code drawn.
+fn title_html(title: str) -> str {
+    let html = md.to_html_with(title, md.Options.gfm()).trim()
+    let inner = after(html, "<p>") ?? ""
+    if after_end(inner, "</p>") is .Some(text) { if !text.contains("<p>") { return text } }
+    esc(title)
+}
+
+/// The kind and title of `> [!warning]- Title`.
+fn callout_title(line: str) -> Option<(str, str)> {
+    let open = find_at(line, "[!", 0)?
+    let close = find_at(line, "]", open)?
+    let kind = line[open + 2..close].clone()
+    if kind.is_empty() || kind.skip_bytes(0, { b => std.text.is_ascii_alnum(b) || b == '-' || b == '_' }) != kind.len() { return .None }
+    let rest = line[close + 1..].clone()
+    if rest.starts_with("+") || rest.starts_with("-") { rest = rest[1..].clone() }
+    .Some((kind, rest.trim()))
+}
+
+/// A line that is only a drawing from the vault, `![alt](illustrations/x.svg)`, becomes a figure with the SVG inside,
+/// so it takes the site's colours, fonts and dark theme.
+fn drawing_line(mut st: State, line: str, vault: Vault) -> Option<str> fails { SiteError } {
+    if !line.starts_with("![") || !line.ends_with(")") { return .None }
+    let .Some(mid) = find_at(line, "](", 0) else { return .None }
+    let written = line[mid + 2..line.len() - 1].clone()
+    let url = safe_decode(written.trim_matches("<>")).trim()
+    if !url.lower().ends_with(".svg") || url.contains("](") || is_external(url) { return .None }
+    let path = find_file(st.file, url, vault)?
+    let .Some(found) = path else { fail SiteError { message: "${st.file}: illustration \"$url\" is not in the notes folder." } }
+    let source = vault.drawings.lookup(found) ?? ""
+    let svg = strip_between(strip_between(source, "<?xml", ">"), "<!--", "-->").trim()
+    let tag_end = find_at(svg, ">", 0) ?? 0
+    let title = between(svg, "<title>", "</title>") ?? ""
+    let lower = svg.lower()
+    let unsafe_markup = lower.contains("<script") || lower.contains("<style") || lower.contains("<foreignobject") || lower.contains("javascript:") || has_handler(lower)
+    if !svg.starts_with("<svg") || !svg[..tag_end].contains(" role=\"img\"") || title.is_empty() || title.contains("<") || unsafe_markup {
+        fail SiteError { message: "$found: an inlined illustration must be an <svg role=\"img\"> with a <title>, and no <script>, <style> or event handlers." }
+    }
+    .Some("<figure class=\"fig\">${join_tags(svg)}</figure>")
+}
+
+/// True when lower-case markup has an attribute like onclick=.
+fn has_handler(lower: str) -> bool {
+    let at: u64 = 0
+    while find_at(lower, "on", at) is .Some(i) {
+        at = i + 2
+        let before: u8 = if i > 0 { lower.byte(i - 1) } else { ' ' }
+        let end = lower.skip_bytes(at, { b => std.text.is_ascii_lower(b) })
+        let equals = lower.skip_bytes(end, { b => std.text.is_ascii_space(b) })
+        if !std.text.is_ascii_alnum(before) && end > at && equals < lower.len() && lower.byte(equals) == '=' { return true }
+    }
+    false
+}
+
+fn strip_between(s: str, open: str, close: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while find_at(s, open, at) is .Some(from) {
+        out.push(s[at..from])
+        at = if find_at(s, close, from) is .Some(to) { to + close.len() } else { s.len() }
+    }
+    out.push(s[at..])
+    out
+}
+
+fn between(s: str, open: str, close: str) -> Option<str> {
+    let from = find_at(s, open, 0)? + open.len()
+    let to = find_at(s, close, from)?
+    .Some(s[from..to].clone())
+}
+
+/// Removes the whitespace between tags.
+fn join_tags(s: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while find_at(s, ">", at) is .Some(i) {
+        out.push(s[at..i + 1])
+        let next = s.skip_bytes(i + 1, { b => std.text.is_ascii_space(b) })
+        at = if next < s.len() && s.byte(next) == '<' { next } else { i + 1 }
+    }
+    out.push(s[at..])
+    out
+}
+
+fn is_external(url: str) -> bool { url.starts_with("/") || url.starts_with("#") || url.contains(":") }
+
+/// The vault file a link names: beside the note first, then anywhere in the vault, as Obsidian's short links work.
+fn find_file(from: str, target: str, vault: Vault) -> Option<str> fails { SiteError } {
+    let wanted = target.replace("\\", "/")
+    let folder = std.path.parent(from) ?? ""
+    let near = std.path.normalize(if folder.is_empty() || folder == "." { wanted } else { "$folder/$wanted" })
+    if vault.files.contains(near) { return .Some(near) }
+    let tail = after(wanted, "./") ?? wanted.clone()
+    let lower = tail.lower()
+    let found: Vec<str> = []
+    for path in vault.files {
+        let p = path.lower()
+        if p == lower || p.ends_with("/$lower") { found.push(path.clone()) }
+    }
+    if found.len() > 1 { fail SiteError { message: "\"$target\" matches more than one file in the notes folder: ${std.text.join(found, ", ")}." } }
+    found.get_cloned(0)
+}
+
+/// Comments, wikilinks, embeds, highlights and footnote marks, everywhere but inside code spans.
+fn inline_syntax(mut st: State, text: str, vault: Vault) -> str fails { SiteError } {
+    let out = ""
+    let i: u64 = 0
+    while i < text.len() {
+        let c = text.byte(i)
+        if c == '\\' && i + 1 < text.len() {
+            let size = 1 + std.text.scalar_len(text.byte(i + 1))
+            out.push(text[i..i + size])
+            i += size
+            continue
+        }
+        if c == '<' {
+            let end = script_end(text, i)
+            if end > i {
+                out.push(text[i..end])
+                i = end
+                continue
+            }
+        }
+        if c == '`' {
+            let run = text.skip_bytes(i, { b => b == '`' })
+            let end = closing_ticks(text, run, run - i)
+            out.push(text[i..end])
+            i = end
+            continue
+        }
+        if std.text.matches_at(text, i, "%%") {
+            if find_at(text, "%%", i + 2) is .Some(close) {
+                i = close + 2
+                continue
+            }
+            fail SiteError { message: "${st.file}: a %%comment%% is never closed, or has a code block in it. It would be published as text." }
+        }
+        if std.text.matches_at(text, i, "==") {
+            if highlight_end(text, i + 2) is .Some(close) {
+                out.push("<mark>${inline_syntax(mut st, text[i + 2..close], vault)?}</mark>")
+                i = close + 2
+                continue
+            }
+        }
+        if std.text.matches_at(text, i, "[^") {
+            if find_at(text, "]", i) is .Some(close) {
+                let id = text[i + 2..close].clone()
+                if st.defs.contains(id) {
+                    out.push(footnote_ref(mut st, id))
+                    i = close + 1
+                    continue
+                }
+            }
+        }
+        let embed = std.text.matches_at(text, i, "![[")
+        if embed || std.text.matches_at(text, i, "[[") {
+            let from = if embed { i + 3 } else { i + 2 }
+            if find_at(text, "]]", from) is .Some(close) {
+                let inner = text[from..close].clone()
+                if !inner.contains("\n") && !inner.contains("[") && !inner.trim().is_empty() {
+                    out.push(wikilink(mut st, inner, embed, vault)?)
+                    i = close + 2
+                    continue
+                }
+            }
+        }
+        let size = std.text.scalar_len(c)
+        out.push(text[i..i + size])
+        i += size
+    }
+    out
+}
+
+/// Just past the script or style that opens at `at`, or `at` when none does.
+fn script_end(text: str, at: u64) -> u64 {
+    for name in ["script", "style"] {
+        if std.text.matches_at(text, at, "<$name") { return find_at(text, "</$name>", at) ?? text.len() }
+    }
+    at
+}
+
+/// Just past the run of `n` backticks that closes a code span, or `from` when nothing closes it.
+fn closing_ticks(text: str, from: u64, n: u64) -> u64 {
+    let at = from
+    while find_at(text, "`", at) is .Some(open) {
+        let end = text.skip_bytes(open, { b => b == '`' })
+        if end - open == n { return end }
+        at = end
+    }
+    from
+}
+
+/// Where a ==highlight== starting at `from` ends: on the same line, with no space just inside either mark.
+fn highlight_end(text: str, from: u64) -> Option<u64> {
+    if from >= text.len() || std.text.is_ascii_space(text.byte(from)) || text.byte(from) == '=' { return .None }
+    let line_end = find_at(text, "\n", from) ?? text.len()
+    let at = from + 1
+    while find_at(text, "==", at) is .Some(close) {
+        if close > line_end { return .None }
+        if !std.text.is_ascii_space(text.byte(close - 1)) { return .Some(close) }
+        at = close + 1
+    }
+    .None
+}
+
+/// `[[target|label]]` or `![[target|label]]`, without the brackets.
+fn wikilink(mut st: State, inner: str, embed: bool, vault: Vault) -> str fails { SiteError } {
+    let bar = find_at(inner, "|", 0)
+    let target = inner[..bar ?? inner.len()].trim()
+    let label = if bar is .Some(at) { inner[at + 1..].trim() } else { "" }
+    if embed && is_image(target) {
+        let .Some(path) = find_file(st.file, target, vault)? else {
+            fail SiteError { message: "${st.file}: embedded image \"$target\" is not in the notes folder. Paste images into the note in Obsidian, or move the file there." }
+        }
+        // Obsidian puts a display width where the alt text goes.
+        let is_size = !label.is_empty() && label.skip_bytes(0, { b => std.text.is_ascii_digit(b) || b == 'x' }) == label.len()
+        let name = path.split("/")
+        let stem = name[name.len() - 1].split(".")[0].replace("-", " ").replace("_", " ")
+        return st.hold("<img src=\"vault:${esc(path)}\" alt=\"${esc(if label.is_empty() || is_size { stem } else { label })}\">")
+    }
+    let found = resolve_link(vault.index, target) catch { e => fail SiteError { message: "${st.file}: ${e.message}" } }
+    if found is .Some(link) {
+        let shown = if embed { link.title } else if label.is_empty() { target.clone() } else { label }
+        return "<a href=\"${esc(link.href)}\" class=\"wikilink\">${plain_markdown(shown)}</a>"
+    }
+    // A note that isn't written or published yet: show the words, not a dead link.
+    let shown = if label.is_empty() { target.clone() } else { label }
+    "<span class=\"wikilink unwritten\" title=\"This note isn’t published yet\">${plain_markdown(shown)}</span>"
+}
+
+fn is_image(path: str) -> bool {
+    let p = path.lower()
+    p.ends_with(".png") || p.ends_with(".jpg") || p.ends_with(".jpeg") || p.ends_with(".gif") || p.ends_with(".webp") || p.ends_with(".avif") || p.ends_with(".svg")
+}
+
+/// Text the Markdown parser will show exactly as written.
+fn plain_markdown(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        let letter = std.text.from_scalar(c)
+        if r"\`*_{}[]()<>#+-.!|~&".contains(letter) { out.push("\\") }
+        out.push(letter)
+    }
+    out
+}
+
+// After: headings, links, images and typography.
+
+struct Finished {
+    html: str
+    headings: Vec<Heading>
+}
+
+/// Walks the HTML once. Text inside code, drawings and diagrams' markup is left as written.
+fn finish_html(html: str, vault: Vault) -> Finished fails { SiteError } {
+    let out = ""
+    let headings: Vec<Heading> = []
+    // Set inside a heading: where its text starts in `out`, and its level.
+    let heading_from: u64 = 0
+    let heading_depth: u64 = 0
+    let verbatim = ""
+    // The kinds of the quotes open around this point: "" for an ordinary blockquote.
+    let quotes: Vec<str> = []
+    let before: u32 = ' '
+    let i: u64 = 0
+    while i < html.len() {
+        if html.byte(i) != '<' {
+            let end = find_at(html, "<", i) ?? html.len()
+            let text = html[i..end].clone()
+            if verbatim.is_empty() { out.push(typographic(text, mut before, opens_inline(html, end))) } else { out.push(text) }
+            i = end
+            continue
+        }
+        let end = tag_end(html, i)
+        let tag = html[i..end].clone()
+        i = end
+        let name = tag_name(tag)
+        if !verbatim.is_empty() {
+            out.push(tag)
+            if tag == "</$verbatim>" { verbatim = "" }
+            continue
+        }
+        if tag == "<pre>" && std.text.matches_at(html, i, "<code") {
+            // A code block is always dark, in both themes, and can be scrolled with the keyboard.
+            let code = html[i..tag_end(html, i)].clone()
+            let close = find_at(html, "</code>", i) ?? html.len()
+            let body = html[std.num.min(i + code.len(), close)..close].clone()
+            let language = between(code, "class=\"language-", "\"") ?? "plaintext"
+            out.push("<pre class=\"astro-code\" style=\"background-color:#24292e;color:#e1e4e8; overflow-x: auto;\" tabindex=\"0\" data-language=\"$language\"><code>${after_end(body, "\n") ?? body}")
+            i = close
+            verbatim = "pre"
+            continue
+        }
+        // A caption is shown as it was written, like the code and drawings it sits with.
+        if name == "pre" || name == "figcaption" || name == "code" || name == "svg" || name == "script" || name == "style" {
+            verbatim = name
+            // What a closing quote after code should see is the code, not a space.
+            before = 'x'
+            out.push(tag)
+            continue
+        }
+        if !is_inline(name) { before = ' ' }
+        if tag.starts_with("<h") && tag.len() == 4 && std.text.is_ascii_digit(tag.byte(2)) {
+            heading_depth = (tag.byte(2) - '0').to_u64()
+            heading_from = out.len()
+            continue
+        }
+        if heading_depth > 0 && tag == "</h$heading_depth>" {
+            let inner = out[heading_from..].clone()
+            out = out[..heading_from].clone()
+            let text = unescape(strip_tags(inner)).trim()
+            let base = heading_slug(text)
+            let slug = base.clone()
+            let n: u64 = 0
+            while headings.find_index({ h => h.slug == slug }).is_some() {
+                n += 1
+                slug = "$base-$n"
+            }
+            out.push("<h$heading_depth id=\"$slug\">$inner$tag")
+            headings.push(Heading { depth: heading_depth, slug, text })
+            heading_depth = 0
+            continue
+        }
+        if tag == "<blockquote>" {
+            let kind = callout_kind(html, i)
+            out.push(if kind.is_empty() { tag } else { "<aside class=\"callout callout-$kind\">" })
+            quotes.push(kind)
+            continue
+        }
+        if tag == "</blockquote>" {
+            let kind = quotes.pop() ?? ""
+            out.push(if kind.is_empty() { tag } else { "</aside>" })
+            continue
+        }
+        if tag.starts_with("<p class=\"callout-title\"") { out.push("<p class=\"callout-title\">") }
+        else if (name == "td" || name == "th") && tag.contains(" align=\"") { out.push(tag.replace(" align=\"", " style=\"text-align: ")) }
+        else if tag == "<li>" && is_task(html, i) { out.push("<li class=\"task-list-item\">") }
+        else if tag == "<ul>" && is_task(html, html.skip_bytes(i, { b => b == '\n' }) + 4) { out.push("<ul class=\"contains-task-list\">") }
+        else if tag == "<hr />" { out.push("<hr>") }
+        else if tag == "<br />" { out.push("<br>") }
+        else if name == "a" && tag.starts_with("<a href=\"") && !tag.contains("wikilink") { out.push(note_link(tag, vault)?) }
+        else { out.push(tag) }
+    }
+    Finished { html: out, headings }
+}
+
+/// True when the list item whose contents start at `at` is a task.
+fn is_task(html: str, at: u64) -> bool {
+    if at >= html.len() { return false }
+    let start = html.skip_bytes(at, { b => b == '\n' })
+    let from = if std.text.matches_at(html, start, "<p>") { start + 3 } else { start }
+    std.text.matches_at(html, from, "<input ") && html[from..tag_end(html, from)].contains("type=\"checkbox\"")
+}
+
+/// The kind of callout a quote is, read from the title paragraph it starts with.
+fn callout_kind(html: str, at: u64) -> str {
+    let start = html.skip_bytes(at, { b => std.text.is_ascii_space(b) })
+    if !std.text.matches_at(html, start, "<p class=\"callout-title\" data-kind=\"") { return "" }
+    between(html[start..], "data-kind=\"", "\"") ?? ""
+}
+
+/// An ordinary Markdown link whose address is the name of a note links to that note.
+fn note_link(tag: str, vault: Vault) -> str fails { SiteError } {
+    let url = unescape(between(tag, "href=\"", "\"") ?? "")
+    if url.is_empty() || is_external(url) { return tag.clone() }
+    let .Some(link) = resolve_link(vault.index, url)? else { return tag.clone() }
+    "<a href=\"${esc(link.href)}\" class=\"wikilink\">"
+}
+
+/// Just past the end of the tag or comment at `at`.
+fn tag_end(html: str, at: u64) -> u64 {
+    if std.text.matches_at(html, at, "<!--") { return (find_at(html, "-->", at) ?? html.len() - 3) + 3 }
+    let quote: u8 = 0
+    for i in at..html.len() {
+        let c = html.byte(i)
+        if quote != 0 {
+            if c == quote { quote = 0 }
+        } else if c == '"' || c == '\'' { quote = c } else if c == '>' { return i + 1 }
+    }
+    html.len()
+}
+
+fn tag_name(tag: str) -> str {
+    let from: u64 = if tag.starts_with("</") { 2 } else { 1 }
+    let to = tag.skip_bytes(from, { b => std.text.is_ascii_alnum(b) })
+    tag[from..to].lower()
+}
+
+fn is_inline(name: str) -> bool { "|a|b|i|em|strong|del|mark|span|sup|sub|small|img|".contains("|$name|") }
+
+fn strip_tags(html: str) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < html.len() {
+        if html.byte(i) == '<' {
+            i = tag_end(html, i)
+            continue
+        }
+        let end = find_at(html, "<", i) ?? html.len()
+        out.push(html[i..end])
+        i = end
+    }
+    out
+}
+
+pub fn unescape(s: str) -> str {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+}
+
+/// True when an inline element such as <em> opens at `at`.
+fn opens_inline(html: str, at: u64) -> bool {
+    if at + 1 >= html.len() || html.byte(at + 1) == '/' { return false }
+    let name = html[at + 1..html.skip_bytes(at + 1, { b => std.text.is_ascii_alnum(b) })].clone()
+    name == "code" || is_inline(name)
+}
+
+/// Curls quotes and joins dashes and dots. `before` is the character before `text`; `joined` says that a word goes on
+/// right after it, in another element.
+fn typographic(text: str, mut before: u32, joined: bool) -> str {
+    let s = text.replace("&quot;", "\"").replace("&#39;", "'")
+    let out = ""
+    let i: u64 = 0
+    while i < s.len() {
+        let c = std.text.scalar_at(s, i)
+        let size = std.text.scalar_len(s.byte(i))
+        if c == '"' || c == '\'' {
+            let next: u32 = if i + 1 < s.len() { std.text.scalar_at(s, i + 1) } else if joined { 'x' } else { ' ' }
+            let opens = opens_quote(before) && !std.text.is_whitespace(std.text.Char(next)) && !(c == '\'' && next >= '0' && next <= '9')
+            out.push(if c == '"' { if opens { "“" } else { "”" } } else if opens { "‘" } else { "’" })
+            before = if opens { '(' } else { 'x' }
+            i += 1
+            continue
+        }
+        if std.text.matches_at(s, i, "---") {
+            out.push("—")
+            i += 3
+            before = '-'
+            continue
+        }
+        if std.text.matches_at(s, i, "--") {
+            out.push("–")
+            i += 2
+            before = '-'
+            continue
+        }
+        if std.text.matches_at(s, i, "...") {
+            out.push("…")
+            i += 3
+            before = '.'
+            continue
+        }
+        out.push(s[i..i + size])
+        before = c
+        i += size
+    }
+    out
+}
+
+fn opens_quote(before: u32) -> bool {
+    std.text.is_whitespace(std.text.Char(before)) || before == '(' || before == '[' || before == '{' || before == '-' || before == '/' || before == 0x2014 || before == 0x2013
+}

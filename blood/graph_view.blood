@@ -1,0 +1,176 @@
+namespace portfolio
+
+// The drawings a note brings with it: its growth stage, its cover, its place in the graph, and the card shown when a
+// link to it is pointed at.
+
+/// A note's growth stage: a small plant and its name.
+pub fn stage_mark(stage: str) -> str {
+    let (label, means, drawing) = if stage == "seedling" {
+        ("Seedling", "A rough, early idea", "<path d=\"M8 14V8\"/><path d=\"M8 8C8 5.5 6.2 4 3.5 4 3.5 6.5 5.3 8 8 8Z\"/><path d=\"M8 9.5C8 7.6 9.4 6.5 11.5 6.5 11.5 8.4 10.1 9.5 8 9.5Z\"/>")
+    } else if stage == "budding" {
+        ("Budding", "Worked through, still changing", "<path d=\"M8 14V7\"/><path d=\"M8 7C6.3 7 5.5 5.6 5.5 4.3 5.5 3 6.6 2 8 2s2.5 1 2.5 2.3C10.5 5.6 9.7 7 8 7Z\"/><path d=\"M8 11C8 9.4 6.8 8.5 5 8.5 5 10.1 6.2 11 8 11Z\"/><path d=\"M8 12.5c0-1.6 1.2-2.5 3-2.5 0 1.6-1.2 2.5-3 2.5Z\"/>")
+    } else if stage == "evergreen" {
+        ("Evergreen", "Settled and kept up to date", "<path d=\"M8 14v-2.5\"/><path d=\"M8 2 4.5 6.5h2L3.5 11.5h9L9.5 6.5h2Z\"/>")
+    } else {
+        return ""
+    }
+    plain("note-stage", """
+        <span class="stage" title="$means">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">$drawing</svg>
+          $label
+        </span>
+    """)
+}
+
+pub fn cover_svg(note: Note) -> str { "<svg viewBox=\"0 0 320 220\" aria-hidden=\"true\">${raw(note_cover(note))}</svg>" }
+
+/// Hover previews: pointing at a link to another note shows a small card saying what that note is. The cards are part
+/// of the page; the script only places them.
+pub fn note_previews(notes: Vec<Note>) -> str {
+    let cards = ""
+    for n in notes {
+        cards.push("<div class=\"peek\" data-peek=\"${note_href(n.id)}\" aria-hidden=\"true\" hidden><span class=\"g-cover\"><svg viewBox=\"0 0 320 220\">${raw(note_cover(n))}</svg></span><span class=\"g-title\">${esc(n.title)}</span><span class=\"g-desc\">${esc(n.description)}</span><span class=\"g-meta\">${stage_mark(n.stage)}<span>${n.reading_time()}</span></span></div>")
+    }
+    view("note-previews", cards)
+}
+
+/// The name shown for a note on the graph.
+fn graph_label(note: Note) -> str { if note.short.is_empty() { note.title.split(":")[0].clone() } else { note.short.clone() } }
+
+/// ` data-series="1"`, or nothing for a note drawn plain.
+fn series_attr(name: str, slots: Map<str, u64>, id: str) -> str {
+    let .Some(slot) = slots.lookup(id) else { return "" }
+    " $name=\"$slot\""
+}
+
+/// A name's lines, one under the other.
+fn name_lines(l: GraphLabel) -> str {
+    let spans = ""
+    for i in 0..l.lines.len() {
+        let last = i + 1 == l.lines.len()
+        spans.push("<tspan x=\"${num(l.x)}\" dy=\"${if i == 0 { "0" } else { "22.5" }}\">${esc(l.lines[i])}${when(!last, " ")}</tspan>")
+    }
+    spans
+}
+
+fn graph_node(n: GraphNode, vault: Vault, slots: Map<str, u64>) -> str {
+    let name = ""
+    let shown = ""
+    if n.label is .Some(l) {
+        shown = std.text.join(l.lines, " ")
+        if n.hub {
+            if l.pill is .Some(p) {
+                let height = round1(p.bottom - p.top)
+                name.push("<rect class=\"pill\" x=\"${num(p.left)}\" y=\"${num(p.top)}\" width=\"${num(round1(p.right - p.left))}\" height=\"${num(height)}\" rx=\"${num(height / 2.0)}\"/>")
+            }
+            name.push("<text x=\"${num(l.x)}\" y=\"${num(l.y)}\" text-anchor=\"${l.anchor}\" aria-hidden=\"true\">${name_lines(l)}</text>")
+        }
+    }
+    let circle = "<circle class=\"node\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(n.r)}\"/>"
+    let pin = " data-id=\"${n.id}\" data-x=\"${num(n.x)}\" data-y=\"${num(n.y)}\"${series_attr("data-series", slots, n.id)}"
+    if n.here { return "<g class=\"node-group pin hub\"$pin>$circle$name</g>" }
+    // A link starts with the name on the drawing, so voice control ("click Small worlds") finds it, then the full title.
+    let title = if vault.find(n.id) is .Some(note) { note.title.clone() } else { "" }
+    let label = if shown.is_empty() || shown == title { title } else { "$shown: $title" }
+    "<a class=\"node-group pin${when(n.hub, " hub")}\" href=\"${note_href(n.id)}\" aria-label=\"${esc(label)}\"$pin draggable=\"false\"><circle class=\"hit\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(n.hit)}\"/>$circle$name</a>"
+}
+
+fn graph_svg(name: str, g: NoteGraph, label: str, vault: Vault, zoomable: bool) -> str {
+    let slots = series_slots(vault.notes)
+    let hub = g.nodes[g.nodes.find_index({ n => n.hub }) ?? 0].clone()
+    let out = "<svg class=\"art $name${when(zoomable, " zoomable")}\" viewBox=\"0 0 ${num(g.width)} ${num(g.height)}\" role=\"group\" aria-label=\"${esc(label)}\"${series_attr("data-hub-series", slots, hub.id)}><defs><pattern id=\"graph-dots-$name\" width=\"16\" height=\"16\" patternUnits=\"userSpaceOnUse\"><circle cx=\"2\" cy=\"2\" r=\"1\" class=\"dot\"/></pattern></defs><rect class=\"ground\" width=\"${num(g.width)}\" height=\"${num(g.height)}\" fill=\"url(#graph-dots-$name)\"/>"
+    // Zooming scales this layer; every .pin is scaled back about its note, so dots and names keep their size.
+    out.push("<g class=\"world\"><g class=\"pin halos\" data-x=\"${num(hub.x)}\" data-y=\"${num(hub.y)}\"${series_attr("data-series", slots, hub.id)}>")
+    out.push("<circle class=\"halo far\" cx=\"${num(hub.x)}\" cy=\"${num(hub.y)}\" r=\"${num(hub.r * 3.4)}\"/><circle class=\"halo\" cx=\"${num(hub.x)}\" cy=\"${num(hub.y)}\" r=\"${num(hub.r * 2.2)}\"/></g>")
+    for e in g.edges { out.push("<path class=\"edge${when(e.spoke, " spoke")}\" d=\"${e.d}\" data-a=\"${g.nodes[e.a].id}\" data-b=\"${g.nodes[e.b].id}\" vector-effect=\"non-scaling-stroke\"/>") }
+    for n in g.nodes { out.push(graph_node(n, vault, slots)) }
+    // The other names sit above everything, hidden until their note is pointed at or tabbed to, or the graph is zoomed.
+    // Names of the most-linked notes (four links or more) appear first as it is zoomed.
+    out.push("<g class=\"names\" aria-hidden=\"true\">")
+    for n in g.nodes {
+        if n.hub { continue }
+        let .Some(l) = n.label else { continue }
+        out.push("<text class=\"name pin${when(n.r >= 7.5, " major")}\" data-for=\"${n.id}\" data-x=\"${num(n.x)}\" data-y=\"${num(n.y)}\"${series_attr("data-series", slots, n.id)} x=\"${num(l.x)}\" y=\"${num(l.y)}\" text-anchor=\"${l.anchor}\">${name_lines(l)}</text>")
+    }
+    "$out</g></g></svg>"
+}
+
+fn zoom_button(action: str, label: str, off: bool, path: str) -> str {
+    "<button type=\"button\" class=\"btn zbtn\" data-zoom=\"$action\" aria-label=\"$label\"${when(off, " disabled")}><svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"$path\"/></svg></button>"
+}
+
+/// The graph of notes, each a link. With `here` it is that note and the notes linked with it, for the rail beside the
+/// text. Without, it is every note, drawn once per layout of the home page so the names stay at interface size; the
+/// styles show the one that fits, and it can be zoomed.
+pub fn note_map(vault: Vault, here: Option<Note>) -> str {
+    let labels: Map<str, str> = Map.new()
+    for n in vault.notes { labels.insert(n.id.clone(), graph_label(n)) }
+    if here is .Some(note) {
+        let g = note_graph(vault.notes, note.id, labels, 320.0, 320.0, .None)
+        if g.nodes.len() < 2 { return "" }
+        let more = "<span class=\"graph-key\">and ${g.hidden} more, listed below</span>"
+        return view("note-graph", "<nav class=\"graph\" aria-label=\"Graph of linked notes\"><span class=\"eyebrow\">Graph</span><div class=\"stage\">${graph_svg("local", g, "${note.title} and its linked notes", vault, false)}</div>${when(g.hidden > 0, more)}</nav>")
+    }
+    if vault.notes.is_empty() { return "" }
+    // wide: the two-column section, 1180px and up. medium: the narrower two columns. compact: phones 348px wide or
+    // wider. narrow: the smallest phones, 320px; taller, so the names still fit.
+    let sizes: Vec<(str, f64, f64)> = [("wide", 580.0, 400.0), ("medium", 420.0, 340.0), ("compact", 300.0, 300.0), ("narrow", 272.0, 340.0)]
+    // The zoom buttons (112 by 38, 8 in from the corner) plus 6 of room round them.
+    let drawings = concat([graph_svg(s.0, note_graph(vault.notes, "", labels, s.1, s.2, .Some((126.0, 52.0))), "Every note and the links between them", vault, true) for s in sizes])
+    view("note-graph", """
+        <nav class="graph" aria-label="Graph of all notes">
+          <div class="stage zoomable">
+            $drawings
+            <div class="zoom" role="group" aria-label="Zoom the graph">
+              ${zoom_button("out", "Zoom out", true, "M3 8h10")}
+              ${zoom_button("in", "Zoom in", false, "M3 8h10M8 3v10")}
+              ${zoom_button("reset", "Show the whole graph", true, "M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4")}
+            </div>
+          </div>
+        </nav>
+    """)
+}
+
+/// The home page's print: a family of trefoil curves. Each third is a turned copy of the first.
+pub fn orbit() -> str {
+    let turn = 2.0 * std.f64.PI
+    let paths = ""
+    for i in 0..72 { paths.push(strand(i.to_f64() * turn / 72.0)) }
+    view("orbit", """
+        <svg class="orbit" viewBox="-273 -236 520 472" fill="none" aria-hidden="true">
+          <g transform="translate(-17 0) rotate(-34)">
+            <ellipse rx="263" ry="110" stroke="currentColor" stroke-width=".8" opacity=".42"/>
+            <circle cx="-263" r="4.5" fill="currentColor"/>
+            <circle cx="238.36" cy="-46.49" r="6" fill="currentColor"/>
+            <circle cx="214" cy="63.95" r="4" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/>
+          </g>
+          <g stroke="currentColor" stroke-width=".76" transform="rotate(-16) translate(0 16)">
+            <path id="trefoil" d="$paths"/>
+            <use href="#trefoil" transform="rotate(120)"/>
+            <use href="#trefoil" transform="rotate(240)"/>
+          </g>
+        </svg>
+    """)
+}
+
+fn strand(phase: f64) -> str {
+    let steps: u64 = 6
+    let step = 2.0 * std.f64.PI / 3.0 / 6.0
+    let a = 74.0 + 32.0 * std.f64.cos(phase)
+    let b = 116.0 + 34.0 * std.f64.sin(phase)
+    let d = "M${strand_point(a, b, 0.0, 0.0)}C${strand_point(a, b, 0.0, step / 3.0)}"
+    for i in 1..=steps {
+        let t = i.to_f64() * step
+        d.push("${if i == 1 { " " } else { "S" }}${strand_point(a, b, t, -step / 3.0)} ${strand_point(a, b, t, 0.0)}")
+    }
+    d
+}
+
+/// A point on the curve at `t`, moved along its tangent by `offset`.
+fn strand_point(a: f64, b: f64, t: f64, offset: f64) -> str {
+    let x = a * std.f64.sin(t) + b * std.f64.sin(2.0 * t)
+    let y = a * std.f64.cos(t) - b * std.f64.cos(2.0 * t)
+    let dx = a * std.f64.cos(t) + 2.0 * b * std.f64.cos(2.0 * t)
+    let dy = -a * std.f64.sin(t) + 2.0 * b * std.f64.sin(2.0 * t)
+    "${num(round1(x + dx * offset))} ${num(round1(y + dy * offset))}"
+}

@@ -1,0 +1,81 @@
+namespace portfolio
+
+// The site's files as they will be published, and how a page's styles and scripts get into it.
+//
+// A page links site.css and one stylesheet made of the styles of every component on it. Small scripts are written into
+// the page; larger ones, and any that import a module from scripts/lib, are linked. Linked files have a hash of their
+// content in their name, so browsers can keep them for good.
+
+/// Finished files by their path under the output folder.
+pub struct Output { files: Map<str, Vec<u8>> }
+
+/// Component styles and browser scripts, by component name. Modules shared by scripts are named "lib/<file>".
+pub struct Kit {
+    styles: Map<str, str>
+    scripts: Map<str, str>
+}
+
+const INLINE_LIMIT: u64 = 4096
+
+pub fn Output.new() -> Output { Output { files: Map.new() } }
+
+pub fn Output.text(mut out: Output, path: str, text: str) { out.files.insert(path.clone(), std.bytes.of_str(text)) }
+
+/// Adds a file under /_assets named after its content, and returns its address.
+pub fn Output.hashed(mut out: Output, name: str, ending: str, bytes: Vec<u8>) -> str {
+    let hash = std.enc.hex_32(std.crypto.sha256(bytes))
+    let path = "_assets/$name.${hash[..10]}.$ending"
+    out.files.insert(path.clone(), bytes.clone())
+    "/$path"
+}
+
+pub fn read_kit(home: str) -> Kit needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let styles: Map<str, str> = Map.new()
+    for path in walk("$home/styles")? {
+        if after_end(path, ".css") is .Some(name) { styles.insert(name, std.sys.Fs.read_text("$home/styles/$path")?) }
+    }
+    let scripts: Map<str, str> = Map.new()
+    for path in walk("$home/scripts")? {
+        if after_end(path, ".js") is .Some(name) { scripts.insert(name, std.sys.Fs.read_text("$home/scripts/$path")?) }
+    }
+    Kit { styles, scripts }
+}
+
+/// `s` without its ending, or `.None` when it ends differently.
+pub fn after_end(s: str, ending: str) -> Option<str> { if s.ends_with(ending) { .Some(s[..s.len() - ending.len()].clone()) } else { .None } }
+
+/// Turns a page's markup into its finished HTML and adds the stylesheets and scripts it links.
+pub fn Output.page(mut out: Output, kit: Kit, path: str, markup: str) {
+    let page = take_markers(markup)
+    let css = ""
+    let scripts = ""
+    for name in page.used {
+        if kit.styles.lookup(name) is .Some(source) { css.push(component_css(name, source)) }
+        if kit.scripts.lookup(name) is .Some(source) { scripts.push(out.script(kit, name, source)) }
+    }
+    let site = tighten(kit.styles.lookup("site") ?? "")
+    let links = "<link rel=\"stylesheet\" href=\"${out.hashed("site", "css", std.bytes.of_str(site))}\">"
+    if !css.is_empty() { links.push("<link rel=\"stylesheet\" href=\"${out.hashed("page", "css", std.bytes.of_str(css))}\">") }
+    let head_end = find_at(page.html, "</head>", 0) ?? 0
+    let html = "${page.html[..head_end]}$links${page.html[head_end..]}"
+    let end = std.text.rfind(html, "</body>") ?? html.len()
+    out.text(path, "<!doctype html>${html[..end]}$scripts${html[end..]}")
+}
+
+priv fn Output.script(mut out: Output, kit: Kit, name: str, source: str) -> str {
+    let linked = out.link_imports(kit, source)
+    if linked.len() <= INLINE_LIMIT && linked == source { return "<script type=\"module\">$source</script>" }
+    "<script type=\"module\" src=\"${out.hashed(name, "js", std.bytes.of_str(linked))}\"></script>"
+}
+
+/// Publishes the modules a script imports and points its imports at them.
+priv fn Output.link_imports(mut out: Output, kit: Kit, source: str) -> str {
+    let text = source.clone()
+    for module in kit.scripts.keys() {
+        let import = "'./$module.js'"
+        if !module.starts_with("lib/") || !text.contains(import) { continue }
+        let href = out.hashed(module[4..].clone(), "js", std.bytes.of_str(kit.scripts.lookup(module) ?? ""))
+        text = text.replace(import, "'$href'")
+    }
+    text
+}

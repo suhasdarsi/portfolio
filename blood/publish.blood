@@ -1,0 +1,190 @@
+namespace portfolio
+
+// The `notes` command: what Obsidian Publish's "Publish changes" window does, for this site.
+// `notes` lists every note; `notes publish` checks that the site builds, saves the changed notes to git and sends
+// them to GitHub, which updates the site. Drafts are never saved or sent.
+
+const LIVE_BRANCH: str = "main"
+const LIVE: str = "origin/main"
+const VAULT: str = "content"
+
+/// Where a note stands against the copy of the live branch this computer last fetched.
+@derive(Eq)
+enum NoteState { New, Changed, Removed, Draft, Live }
+
+struct Row {
+    state: NoteState
+    title: str
+    detail: str
+    /// Its path in the repository.
+    file: str
+}
+
+struct Status {
+    rows: Vec<Row>
+    /// Everything else in the vault that changed: pasted images, the note template, Obsidian's settings.
+    attachments: Vec<str>
+    /// Text in hidden folders, which stays on this computer.
+    kept: Vec<str>
+}
+
+pub fn say(line: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out(std.bytes.of_str("$line\n")) }
+
+/// Runs git in the repository. File names are always taken literally, never as patterns.
+fn git(root: str, args: Vec<str>) -> str needs { std.sys.Process } fails { SiteError, std.sys.IoError } {
+    let cmd = std.sys.command("git")
+    cmd.args = ["-C", root.clone(), "--literal-pathspecs"]
+    cmd.args.append_move(args.clone())
+    let output = std.sys.Process.run_status(cmd)?
+    if !(output.status is .Code { code: 0 }) { fail SiteError { message: "git ${args[0]} failed.\n${output.stderr.trim()}" } }
+    output.stdout
+}
+
+/// File names from a git command run with -z, which leaves every character in them as it is.
+fn names_in(output: str) -> Vec<str> { [n.clone() for n in output.split("\0") if !n.is_empty()] }
+
+/// A published note's title and address, or a draft's title and due date, from its text.
+fn describe(file: str, source: str, now: i64) -> (bool, str, str) fails { SiteError } {
+    let path = after(file, "$VAULT/") ?? file.clone()
+    let p = Props.read(split_front(source).0, file)?
+    let title = if p.text("title").is_empty() { file_title(path) } else { p.text("title") }
+    if is_published(p, now)? { return (true, title, note_href(note_id(path, p.text("slug"))?)) }
+    let due = p.text("dueDate")
+    (false, title, if due.is_empty() { "draft: true" } else { "goes public on ${due[..std.num.min(10u64, due.len())]}" })
+}
+
+fn read_status(root: str) -> Status needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { SiteError, std.sys.IoError, std.Malformed } {
+    let listed = git(root, ["ls-tree", "-r", "-z", "--name-only", LIVE, "--", VAULT]) catch {
+        SiteError { .. } => fail SiteError { message: "Can't find $LIVE. Run \"git fetch origin\" once, then try again." }
+        std.sys.IoError { path, .. } => fail SiteError { message: "$path could not be run." }
+    }
+    let on_live = names_in(listed)
+    let differs = names_in(git(root, ["diff", "-z", "--name-only", LIVE, "--", VAULT])?)
+    differs.append_move(names_in(git(root, ["ls-files", "-z", "--others", "--exclude-standard", "--", VAULT])?))
+    let now = now_ms()
+    let local = ["$VAULT/$p" for p in walk("$root/$VAULT")? if is_note_path(p)]
+    let rows: Vec<Row> = []
+    for file in local {
+        let (public, title, detail) = describe(file, std.sys.Fs.read_text("$root/$file")?, now)?
+        let known = on_live.contains(file)
+        if public {
+            let state = if !known { NoteState.New } else if differs.contains(file) { NoteState.Changed } else { NoteState.Live }
+            rows.push(Row { state, title, detail, file: file.clone() })
+            continue
+        }
+        // A draft stays on this computer. One that is public right now is being taken down.
+        let was_public = known && describe(file, git(root, ["show", "$LIVE:$file"])?, now)?.0
+        if was_public { rows.push(Row { state: NoteState.Removed, title, detail: "now a draft: will be taken off the site", file: file.clone() }) }
+        else { rows.push(Row { state: NoteState.Draft, title, detail, file: file.clone() }) }
+    }
+    for file in on_live {
+        if is_note_path(after(file, "$VAULT/") ?? file.clone()) && !local.contains(file) {
+            rows.push(Row { state: NoteState.Removed, title: file.clone(), detail: "deleted: will be taken off the site", file: file.clone() })
+        }
+    }
+    let notes = [r.file.clone() for r in rows]
+    let attachments: Vec<str> = []
+    let kept: Vec<str> = []
+    for file in differs {
+        if notes.contains(file) { continue }
+        // Text in a folder like _drafts isn't a note, but it is still private. Only the note templates are shared.
+        let private = file.lower().ends_with(".md") && !file.starts_with("$VAULT/_templates/") && std.sys.Fs.exists("$root/$file")?
+        if private { kept.push(file.clone()) } else { attachments.push(file.clone()) }
+    }
+    Status { rows, attachments, kept }
+}
+
+fn is_waiting(r: Row) -> bool { r.state == NoteState.New || r.state == NoteState.Changed || r.state == NoteState.Removed }
+
+fn print_status(s: Status, waiting_only: bool) needs { std.sys.Stdio } {
+    let order: Vec<(NoteState, str)> = [(NoteState.New, "new     "), (NoteState.Changed, "changed "), (NoteState.Removed, "removed "), (NoteState.Draft, "draft   "), (NoteState.Live, "live    ")]
+    for o in order {
+        for r in s.rows { if r.state == o.0 && (is_waiting(r) || !waiting_only) { say("${o.1} ${r.title}  (${r.detail})") } }
+    }
+    if !s.attachments.is_empty() { say("\n${s.attachments.len()} other vault file(s) also changed (images, template or Obsidian settings).") }
+    for file in s.kept { say("kept here  $file") }
+}
+
+const NOTHING: str = "Nothing to publish. The site matches your notes."
+
+pub fn list_notes(root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { SiteError, std.sys.IoError, std.Malformed } {
+    let s = read_status(root)?
+    print_status(s, false)
+    let count = [r.file.clone() for r in s.rows if is_waiting(r)].len()
+    if count == 0 && s.attachments.is_empty() { say("\n$NOTHING") } else { say("\n$count note(s) to publish. Add \"publish\" to this command to publish them.") }
+}
+
+/// The note with `pubDate` written into its properties, or nothing when it already has one.
+pub fn stamp_date(source: str, date: str) -> Option<str> {
+    let text = after(source, "\u{feff}") ?? source.clone()
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" }
+    let lines = text.split("\n")
+    let first: u64 = 0
+    while first < lines.len() && lines[first].trim().is_empty() { first += 1 }
+    if first < lines.len() && is_fence(lines[first]) {
+        for i in first + 1..lines.len() {
+            if lines[i].starts_with("pubDate:") { return .None }
+            if is_fence(lines[i]) {
+                return .Some("---${newline}pubDate: $date$newline${std.text.join(lines[first + 1..].to_vec(), "\n")}")
+            }
+        }
+    }
+    .Some("---${newline}pubDate: $date$newline---$newline$newline$text")
+}
+
+/// Today's date where the writer is, as YYYY-MM-DD.
+fn local_today() -> str needs { std.sys.Process } fails { SiteError, std.sys.IoError } {
+    let cmd = std.sys.command("date")
+    cmd.args = ["+%Y-%m-%d"]
+    let day = std.sys.Process.run_status(cmd)?.stdout.trim()
+    if parse_when(day).is_none() { fail SiteError { message: "This computer's date could not be read." } }
+    day
+}
+
+pub fn publish_notes(root: str, home: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } fails { SiteError, std.sys.IoError, std.Malformed } {
+    let s = read_status(root)?
+    let paths = [r.file.clone() for r in s.rows if is_waiting(r)]
+    let titles = [r.title.clone() for r in s.rows if is_waiting(r)]
+    if paths.is_empty() && s.attachments.is_empty() {
+        say(NOTHING)
+        return
+    }
+    print_status(s, true)
+    // A note's date is the day it is first published. Write it into the note so it never changes afterwards.
+    let date = local_today()?
+    for file in paths {
+        let path = "$root/$file"
+        if !std.sys.Fs.exists(path)? { continue }
+        if stamp_date(std.sys.Fs.read_text(path)?, date) is .Some(text) { std.sys.Fs.write(path, std.bytes.of_str(text))? }
+    }
+    say("\nChecking the site builds with these notes…")
+    let _ = build_site(BuildOptions { root: root.clone(), home: home.clone(), strict: true })?
+
+    // Only the notes listed above and their images. Drafts stay on this computer: the GitHub repository is public.
+    paths.append_move(s.attachments.clone())
+    // git refuses a path it has never heard of, and a note whose deletion is already staged is one.
+    let known = names_in(git(root, ["ls-files", "-z", "--", VAULT])?)
+    let add: Vec<str> = ["add", "--all", "--"]
+    for path in paths { if known.contains(path) || std.sys.Fs.exists("$root/$path")? { add.push(path.clone()) } }
+    if add.len() > 3 { git(root, add)? }
+    let compare: Vec<str> = ["diff", "--cached", "--no-renames", "-z", "--name-only", "HEAD", "--"]
+    compare.append_move(paths.clone())
+    let staged = names_in(git(root, compare)?)
+    // Nothing is staged when the notes were committed earlier and only have to be sent.
+    if !staged.is_empty() {
+        let what = if titles.is_empty() { "attachments" } else { std.text.join(titles, ", ") }
+        let commit: Vec<str> = ["commit", "-m", "Publish notes: $what", "--"]
+        commit.append_move(staged)
+        git(root, commit)?
+    }
+    let branch = git(root, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim()
+    if branch != LIVE_BRANCH {
+        say("\nSaved on the \"$branch\" branch, and not sent anywhere. The notes go live when this branch is merged into $LIVE_BRANCH.")
+        return
+    }
+    // This sends every commit on main that GitHub doesn't have yet, not only the notes.
+    git(root, ["push", "origin", LIVE_BRANCH]) catch {
+        _ => fail SiteError { message: "\nSaved, but GitHub did not accept the push. It probably has changes this computer lacks: run \"git pull --rebase\", then \"git push\"." }
+    }
+    say("\nSent to GitHub. The site updates after its checks pass, usually within a few minutes.")
+}

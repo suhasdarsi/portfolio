@@ -1,0 +1,108 @@
+namespace portfolio
+
+priv fn note_html(markdown: str) -> str needs { std.sys.Fs } fails { SiteError, std.sys.IoError, std.Malformed } {
+    std.sys.Fs.make_dir_all("v")?
+    std.sys.write_text("v/Other.md", "x")?
+    render_markdown(markdown, "Test.md", read_vault("v", 5, 5, false)?)?.html.trim()
+}
+
+test "notes' own syntax becomes HTML" {
+    provide { std.sys.MemFs } {
+        assert note_html("[[Other]] and [[Missing <x>]]")? == "<p><a href=\"/notes/other\" class=\"wikilink\">Other</a> and <span class=\"wikilink unwritten\" title=\"This note isn’t published yet\">Missing &lt;x&gt;</span></p>"
+        let callout = note_html("> [!tip]+ Go **on**\n> body\n>\n> > [!note]\n> > in")?
+        assert callout.contains("<aside class=\"callout callout-tip\">\n<p class=\"callout-title\">Go <strong>on</strong></p>\n<p>body</p>")
+        assert callout.contains("<aside class=\"callout callout-note\">\n<p class=\"callout-title\">Note</p>\n<p>in</p>")
+        assert note_html("a ==b & c== d")? == "<p>a <mark>b &amp; c</mark> d</p>"
+        assert note_html("- [x] done")?.contains("<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input")
+        assert note_html("|a|\n|-:|\n|b|")?.contains("<td style=\"text-align: right\">b</td>")
+    }
+}
+
+test "comments never reach the page" {
+    provide { std.sys.MemFs } {
+        assert note_html("a %%secret\nnote%% b")? == "<p>a  b</p>"
+        let open: Option<str> = try note_html("a %%secret")
+        assert open.is_none()
+        assert note_html("`%%kept%%`")? == "<p><code>%%kept%%</code></p>"
+    }
+}
+
+test "quotes curl in prose, and scripts and embeds are left alone" {
+    provide { std.sys.MemFs } {
+        assert note_html("\"*a*\" it's -- b")? == "<p>“<em>a</em>” it’s – b</p>"
+        assert note_html("<script>let a = \"--\" == b;</script>")? == "<script>let a = \"--\" == b;</script>"
+        assert note_html("<iframe src=\"https://e.org\"></iframe>")? == "<iframe src=\"https://e.org\"></iframe>"
+        assert note_html("\\<iframe\\>")?.contains("&lt;iframe&gt;")
+        assert note_html("```js\na \"b\"\n```")?.contains("data-language=\"js\"><code>a &quot;b&quot;</code></pre>")
+    }
+}
+
+test "a draft is never published over a small mistake" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("v")?
+        // A byte order mark, blank lines or spaces around the properties don't hide them.
+        for text in ["\u{feff}---\ndraft: true\n---\nx", "\n\n---\ndraft: true\n---\nx", "--- \r\ndraft: true\r\n--- \r\nx"] {
+            std.sys.write_text("v/A.md", text)?
+            assert read_vault("v", 5, 5, false)?.notes.is_empty()
+        }
+        for value in ["yes please", "\"true\"", "1"] {
+            std.sys.write_text("v/A.md", "---\ndraft: $value\n---\nx")?
+            let vault: Option<Vault> = try read_vault("v", 5, 5, false)
+            assert vault.is_none()
+        }
+    }
+}
+
+test "publishing writes a date into a note once" {
+    let day = "2026-01-05"
+    assert stamp_date("text", day) == .Some("---\npubDate: $day\n---\n\ntext")
+    assert stamp_date("---\ntitle: A\n---\nx", day) == .Some("---\npubDate: $day\ntitle: A\n---\nx")
+    assert stamp_date("\u{feff}---\r\n---\r\nx", day) == .Some("---\r\npubDate: $day\r\n---\r\nx")
+    assert stamp_date("---\npubDate: 2020-01-01\n---\nx", day).is_none()
+    assert stamp_date("---\ntitle: A\n---\npubDate: no", day).is_some()
+}
+
+priv fn places(a: Assets, target: str) -> str {
+    match a.find(target) {
+        .File { path } => path.clone(),
+        .Moved { to } => "to $to",
+        .Missing => "-",
+    }
+}
+
+test "pages have one address" {
+    let a = Assets.new()
+    for path in ["index.html", "404.html", "printables.html", "printables/ai.html", "a b.txt", "wallet/icon.png"] { a.put(path, []) }
+    assert places(a, "/") == "index.html"
+    assert places(a, "/index.html") == "to /"
+    assert places(a, "/printables") == "printables.html"
+    assert places(a, "/printables/") == "to /printables"
+    assert places(a, "/printables/ai.html") == "to /printables/ai"
+    assert places(a, "/a%20b.txt") == "a b.txt"
+    for path in ["", "//", "/404", "/404.html", "/404/", "/wallet", "/wallet/", "//index.html", "/../x", "/%2e%2e/x", "/%", "/%ff", "/index"] {
+        let found = places(a, path)
+        assert found == "-" || found == "to /"
+    }
+}
+
+test "titles fit the share card" {
+    provide { std.sys.Host } {
+        let face = read_faces(".")?.display
+        let long = "What Happens When Every Agent in the Organization Quietly Routes Its Requests Through a Single Vendor Gateway Nobody Audits"
+        for title in ["Hubs", "Designing Resilient AI Systems Through Network Science", long.clone(), "Supercalifragilisticexpialidociousnessnessnessness tokens"] {
+            let (size, lines) = fit_title(face, title)
+            assert lines.len() >= 1 && lines.len() <= 3
+            for line in lines { assert face.measure(line, size.to_f64(), TITLE_TRACKING) <= TITLE_WIDTH }
+        }
+        assert std.text.join(fit_title(face, "Designing Resilient AI Systems Through Network Science").1, " ") == "Designing Resilient AI Systems Through Network Science"
+        let cut = fit_title(face, long).1
+        assert cut[cut.len() - 1].ends_with("…")
+    }
+}
+
+test "a broken diagram is refused, not crashed on" {
+    for body in ["A --> --> B", "A -->", "--> A", "subgraph s\nend\n%% animate", "%% animate"] {
+        assert (try render_diagram("flowchart LR\n$body", "")).is_err()
+    }
+    assert (try render_diagram("flowchart LR\n%% animate\nsubgraph s\nend\nA --> A", "")).is_ok()
+}

@@ -1,0 +1,641 @@
+namespace portfolio
+
+// The pages of the main site.
+
+@derive(std.Json)
+pub struct DesignSystem {
+    name: str
+    owner: str
+    category: str
+    url: str
+}
+
+/// Swatchbook's data, in data/design-systems.json: the categories in the order the filters show them, and the systems.
+@derive(std.Json)
+pub struct Systems {
+    categories: Vec<str>
+    systems: Vec<DesignSystem>
+}
+
+/// A finished page.
+pub struct PageFile {
+    /// The address, without a trailing slash; "/" is the home page.
+    path: str
+    markup: str
+}
+
+fn home_page(site: Site) -> PageFile {
+    let cut = (std.text.rfind(HEADLINE, " ") ?? 0) + 1
+    let notes = site.vault.notes.clone()
+    let latest = ""
+    if !notes.is_empty() {
+        let n = notes[0].clone()
+        latest = """
+            <a class="g-latest" data-graph-link href="${note_href(n.id)}">
+              <span class="g-latest-k"><span>Latest note</span><span>${format_date(n.published, true)}</span></span>
+              <span class="g-title">${esc(n.title)}</span>
+              <span class="g-desc">${esc(n.description)}</span>
+              <span class="g-latest-more">Read the note $ARROW_ICON</span>
+            </a>
+        """
+    }
+    let cards = ""
+    // The next notes get a card with a cover; the graph beside them reaches every note.
+    for i in 1..std.num.max(1u64, std.num.min(5u64, notes.len())) {
+        let n = notes[i].clone()
+        cards.push("<a class=\"g-card\" href=\"${note_href(n.id)}\"><span class=\"g-cover\">${cover_svg(n)}</span><span class=\"g-summary\"><span class=\"g-title\">${esc(n.title)}</span><span class=\"g-desc\">${esc(n.description)}</span><span class=\"g-meta\">${stage_mark(n.stage)}<span>${format_date(n.published, true)}</span></span></span></a>")
+    }
+    let content = view("home", """
+        <section class="g-hero">
+          <div class="g-intro">
+            <h1>${HEADLINE[..cut]}<em>${HEADLINE[cut..]}</em></h1>
+            <p class="g-sub">I write long-form notes on AI security, agents, and how failures spread through connected systems.</p>
+            <div class="elsewhere">
+              <a class="btn dark" href="$BOOKING"$NEW_TAB>Book a time to talk $ARROW_ICON</a>
+              ${copy_email(true)}
+              <div class="profiles">
+                <a href="$LINKEDIN"$NEW_TAB aria-label="LinkedIn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M20.45 2H3.54C2.69 2 2 2.68 2 3.53v16.94C2 21.32 2.69 22 3.54 22h16.91c.86 0 1.55-.68 1.55-1.53V3.53C22 2.68 21.31 2 20.45 2zM7.93 19H4.96V9.46h2.97zM6.45 8.15a1.72 1.72 0 1 1 0-3.44 1.72 1.72 0 0 1 0 3.44zM19.04 19h-2.97v-4.64c0-1.11-.02-2.53-1.54-2.53-1.55 0-1.78 1.21-1.78 2.45V19H9.78V9.46h2.85v1.3h.04c.4-.75 1.37-1.54 2.82-1.54 3 0 3.55 1.97 3.55 4.55z"/></svg>
+                </a>
+                <a href="$X_URL"$NEW_TAB aria-label="X">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.9 2h3.37l-7.36 8.42L23.57 22h-6.78l-5.31-6.96L5.4 22H2.02l7.88-9.02L1.6 2h6.95l4.8 6.35L18.9 2zm-1.18 17.96h1.87L7.53 3.93H5.52z"/></svg>
+                </a>
+                <a href="/rss.xml" aria-label="RSS">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="1.2" fill="currentColor"/><path stroke-width="2.4" d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          ${orbit()}
+          $latest
+        </section>
+        <section id="writing" class="g-section">
+          <div class="g-head">
+            <h2>Notes</h2>
+            <a href="/notes">All notes <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M9 3l5 5-5 5"/></svg></a>
+          </div>
+          <div class="g-map">
+            ${note_map(site.vault, .None)}
+            <p>Every network has a hub. Every hub is a way in. These notes on AI security link to each other, so start anywhere and follow the threads.</p>
+          </div>
+          <div class="g-cards">$cards</div>
+        </section>
+        ${contact_cta()}
+    """)
+    let head = Head {
+        path: "/",
+        title: "$NAME — AI Security Notes and Micro-Apps",
+        description: "Notes on AI security, agent systems, and network risk, plus micro-apps and ways to connect with $NAME.",
+        entities: [website_json(), person_json()],
+    }
+    PageFile { path: "/", markup: site_page(site, head, "", content, note_previews(site.vault.notes)) }
+}
+
+/// The notes index, a catalogue: one line per note, newest first, grouped by month. On a wide screen the graph of every
+/// note sits beside the list, and pointing at a line lights its note there.
+fn notes_page(site: Site) -> PageFile {
+    let slots = series_slots(site.vault.notes)
+    let months: Vec<(str, u64, str)> = []
+    for n in site.vault.notes {
+        let month = format_month(n.published)
+        if months.is_empty() || months[months.len() - 1].0 != month { months.push((month, 0, "")) }
+        let last = months.len() - 1
+        months[last].1 += 1
+        months[last].2.push("<li data-note-id=\"${n.id}\"><a class=\"cat-row\" href=\"${note_href(n.id)}\" data-graph-link><time datetime=\"${iso(n.published)}\">${format_date(n.published, false)}</time><span class=\"cat-t\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i><span>${esc(n.title)}</span></span><span class=\"cat-d\">${esc(n.description)}</span></a></li>")
+    }
+    let list = concat(["<section class=\"cat-month\"><h2 class=\"eyebrow cat-mh\">${m.0}<span class=\"k\" aria-hidden=\"true\">${m.1}</span></h2><ul>${m.2}</ul></section>" for m in months])
+    let content = plain("notes", """
+        <section class="page-head">
+          <h1 class="title">Notes</h1>
+          <p class="lede">Field notes on AI security and how networks fail. ${site.vault.notes.len()} so far, each linked to others. New ones go out on <a class="tlink" href="/rss.xml">RSS</a>.</p>
+        </section>
+        <div class="cat">
+          <div class="cat-list">$list</div>
+          <div class="cat-side cat-graph">${note_map(site.vault, .None)}</div>
+        </div>
+    """)
+    let head = Head { path: "/notes", title: "Notes on AI Security and Agent Systems — $NAME", description: "Practical field notes on AI security, agent systems, and network risk." }
+    PageFile { path: "/notes", markup: site_page(site, head, "notes", content, "") }
+}
+
+/// A button that filters a list. `name` is the attribute its script reads, `value` what it holds.
+fn filter_chip(label: str, name: str, value: str, count: u64, on: bool) -> str {
+    "<button type=\"button\" class=\"chip${when(on, " on")}\" $name=\"${esc(value)}\" aria-pressed=\"$on\">${esc(label)} <span class=\"k\" aria-hidden=\"true\">$count</span></button>"
+}
+
+/// The note's contents list, at the top of the rail beside the text. Its script marks the section being read.
+fn reading_guide(note: Note) -> str {
+    let items = ""
+    for h in note.headings {
+        // The footnotes' own heading is for screen readers only.
+        if h.depth != 2 || h.slug == "footnote-label" { continue }
+        items.push("<li><a href=\"#${encode_component(h.slug)}\" data-section=\"${esc(h.slug)}\"><span class=\"tick\" aria-hidden=\"true\"></span><span class=\"label\">${esc(h.text)}</span></a></li>")
+    }
+    if items.is_empty() { return view("reading-guide", "") }
+    view("reading-guide", "<nav class=\"guide\" aria-label=\"In this note\"><span class=\"eyebrow\">On this page</span><ol>$items</ol></nav>")
+}
+
+fn copy_link(url: str) -> str {
+    view("copy-link", """
+        <button type="button" class="tool" id="copy-note-link" data-url="${esc(url)}"><span>Copy link</span></button>
+        <span id="copy-link-status" class="vh" role="status" aria-live="polite"></span>
+    """)
+}
+
+fn note_entities(note: Note, url: str, image: str) -> Vec<str> {
+    let fields: Vec<(str, str)> = [("headline", json_str(note.title)), ("description", json_str(note.description)), ("datePublished", json_str(iso(note.published)))]
+    if note.revised is .Some(ms) { fields.push(("dateModified", json_str(iso(ms)))) }
+    // The site's owner links to the shared Person; a guest author gets one of their own.
+    fields.push(("author", if note.author == NAME { id_ref(PERSON_ID) } else { obj([("@type", "\"Person\""), ("name", json_str(note.author))]) }))
+    fields.push(("image", json_str(image)))
+    fields.push(("mainEntityOfPage", obj([("@type", "\"WebPage\""), ("@id", json_str(url))])))
+    fields.push(("url", json_str(url)))
+    let trail: Vec<(str, str)> = [("Home", SITE_URL.clone()), ("Notes", absolute_url("/notes")), (note.title.clone(), url.clone())]
+    [entity("BlogPosting", move fields), breadcrumbs_json(trail)]
+}
+
+/// The note at `at` in the list of notes, newest first.
+fn note_page(site: Site, at: u64) -> PageFile {
+    let note = site.vault.notes[at].clone()
+    let path = note_href(note.id)
+    let url = absolute_url(path)
+    let title = esc(note.title)
+    let coded = encode_component(url)
+    let is_me = note.author == NAME
+    let linked: Vec<Note> = []
+    for id in note.links_to { if site.vault.find(id) is .Some(n) { linked.push(n.to_owned()) } }
+    // Backlinks read in the order the notes were written.
+    for i in 0..note.linked_from.len() {
+        let id = note.linked_from[note.linked_from.len() - 1 - i].clone()
+        if note.links_to.contains(id) { continue }
+        if site.vault.find(id) is .Some(n) { linked.push(n.to_owned()) }
+    }
+    let tended = ""
+    if note.revised is .Some(ms) {
+        // Only worth showing when it is later than the day the note was published.
+        if ms > note.published { tended = "<span>Last tended <time datetime=\"${iso(ms)}\">${format_date(ms, true)}</time></span>" }
+    }
+    let pager = ""
+    let count = site.vault.notes.len()
+    if count > 1 {
+        if at + 1 < count {
+            let older = site.vault.notes[at + 1].clone()
+            pager.push("<a class=\"linkcard\" href=\"${note_href(older.id)}\"><span class=\"k\">← Older</span><span class=\"t\">${esc(older.title)}</span></a>")
+        }
+        if at > 0 {
+            let newer = site.vault.notes[at - 1].clone()
+            pager.push("<a class=\"linkcard\" href=\"${note_href(newer.id)}\" style=\"text-align: right;\"><span class=\"k\">Newer →</span><span class=\"t\">${esc(newer.title)}</span></a>")
+        }
+    }
+    let me = "<a href=\"/about\" class=\"byline\"><span aria-hidden=\"true\" class=\"avatar\">SD</span><span style=\"display: grid;\"><span style=\"font-weight: 500;\">$NAME</span><span class=\"muted\" style=\"font-size: 15px;\">Co-founder of $COMPANY. Writes about how AI systems fail.</span></span></a>"
+    let guest = "<p class=\"byline\"><span style=\"font-weight: 500;\">${esc(note.author)}</span></p>"
+    let connected = "<nav class=\"connected\" aria-label=\"Linked notes\"><span class=\"eyebrow\">Linked notes</span>${concat(["<a href=\"${note_href(n.id)}\">${esc(n.title)}</a>" for n in linked])}</nav>"
+    let sheet = ""
+    for p in printables() {
+        if p.note != note.id { continue }
+        sheet = """
+            <p class="takeaway-hint">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>
+              <span>Comes with a <b>printable ${p.kind.lower()}</b> you can fill in or take to the meeting.</span>
+              <a href="#takeaway">Jump to it ↓</a>
+            </p>
+        """
+    }
+    let content = plain("note", """
+        <div class="reading">
+          <div>
+            <article class="article" data-reader>
+              <header style="display: grid; gap: 16px;">
+                <div class="note-nav">
+                  <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10"/></svg><span>Notes</span></a>
+                  <span>${note.reading_time()}</span>
+                </div>
+                <h1 class="title">$title</h1>
+                ${when(!note.description.is_empty(), "<p class=\"lede\">${esc(note.description)}</p>")}
+              </header>
+              ${note_banner(note)}
+              $sheet
+              <div class="prose">${raw(note.html)}</div>
+              <footer class="note-foot">
+                <p class="g-meta">
+                  ${stage_mark(note.stage)}
+                  <span>Planted <time datetime="${iso_day(note.published)}">${format_date(note.published, true)}</time></span>
+                  $tended
+                </p>
+                <div class="share" aria-label="Share this note" role="group">
+                  ${copy_link(url)}
+                  <a class="tool" href="${esc("https://twitter.com/intent/tweet?text=${encode_component(note.title)}&url=$coded")}"$NEW_TAB>Share on X</a>
+                  <a class="tool" href="https://www.linkedin.com/sharing/share-offsite/?url=$coded"$NEW_TAB aria-label="Share on LinkedIn">LinkedIn</a>
+                  <a class="tool" href="https://bsky.app/intent/compose?text=${encode_component("${note.title} $url")}"$NEW_TAB aria-label="Share on Bluesky">Bluesky</a>
+                </div>
+              </footer>
+              ${contact_cta()}
+              ${when(!pager.is_empty(), "<nav class=\"pager\" aria-label=\"More notes\">$pager</nav>")}
+              ${if is_me { me } else { guest }}
+            </article>
+          </div>
+          <aside class="rail">
+            ${reading_guide(note)}
+            ${note_map(site.vault, .Some(note.clone()))}
+            ${when(!linked.is_empty(), connected)}
+          </aside>
+        </div>
+    """)
+    let overlays = "${view("reading-progress", "<div class=\"reading-progress-container\" aria-hidden=\"true\"><div class=\"reading-progress-bar\" id=\"reading-progress\"></div></div>")}${view("copy-code", "<div class=\"copy-toast\" id=\"copy-toast\" role=\"status\" aria-live=\"polite\"></div>")}${note_previews(linked)}"
+    // Search results cut a title at about 65 characters, so a long one goes without the site's name.
+    let full = "${note.title} — $NAME"
+    let image = absolute_url("/og/${note.id}.png")
+    let entities = note_entities(note, url, image)
+    let head = Head {
+        path: path.clone(), image,
+        title: if js_length(full) <= 65 { full } else { note.title.clone() },
+        description: note.description,
+        og_type: "article",
+        author: note.author,
+        entities,
+    }
+    PageFile { path, markup: site_page(site, head, "notes", content, overlays) }
+}
+
+fn role_rows(current: bool) -> str {
+    concat(["<a class=\"mrow\" href=\"${r.url}\"$NEW_TAB><span>${r.name}</span><span class=\"l\">${r.role} ↗</span></a>" for r in roles() if r.current == current])
+}
+
+fn about_page(site: Site) -> PageFile {
+    let content = plain("about", """
+        <section class="page-head">
+          <h1 class="title">About</h1>
+          <p class="lede">$NAME is a co-founder of $COMPANY who writes about how AI systems fail and how to deploy them safely.</p>
+          <div class="bio">
+            <p><b>I’m a co-founder at <a class="tlink" href="$COMPANY_URL">$COMPANY</a></b>, where we help security teams see, understand, and control AI adoption across their organizations.</p>
+            <p>My background is in Computer Vision research at IIIT Hyderabad. These days I focus on how AI systems fail, how risk propagates through connected agents, and the controls required to deploy them safely.</p>
+            <p>This site is where I publish long-form notes on AI security, agent architecture, and the network dynamics behind systemic failures.</p>
+          </div>
+          <div class="elsewhere">
+            <a class="btn dark" href="$BOOKING"$NEW_TAB>Book a time to talk $ARROW_ICON</a>
+            ${copy_email(false)}
+            <a href="$LINKEDIN"$NEW_TAB aria-describedby="elsewhere-new-tab">LinkedIn</a>
+            <a href="$X_URL"$NEW_TAB aria-describedby="elsewhere-new-tab">X</a>
+            <span id="elsewhere-new-tab" class="vh">Opens in a new tab</span>
+          </div>
+        </section>
+        <section class="sec">
+          <div class="sec-label"><h2>Currently</h2></div>
+          <div class="rows">${role_rows(true)}</div>
+        </section>
+        <section class="sec" style="padding-bottom: 64px;">
+          <div class="sec-label"><h2>Previously</h2></div>
+          <div class="rows">${role_rows(false)}</div>
+        </section>
+    """)
+    let head = Head {
+        path: "/about", kind: "AboutPage",
+        title: "About $NAME — Founder and AI Security Writer",
+        description: "About $NAME — founder, researcher, and writer working on AI security.",
+        entities: [person_json()],
+    }
+    PageFile { path: "/about", markup: site_page(site, head, "about", content, "") }
+}
+
+/// Whether a cell of a QR code's corner square at (ox, oy) is dark; `.None` outside it.
+fn finder_cell(x: u64, y: u64, ox: u64, oy: u64) -> Option<bool> {
+    if x < ox || y < oy || x > ox + 6 || y > oy + 6 { return .None }
+    let dx = x - ox
+    let dy = y - oy
+    .Some(dx == 0 || dy == 0 || dx == 6 || dy == 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4))
+}
+
+/// A picture of a QR code for Pocket Card's thumbnail. It isn't one that scans.
+fn qr_picture() -> str {
+    let out = ""
+    // The sums run past the whole numbers a float holds exactly, and the picture depends on how they round.
+    let seed: f64 = 7.0
+    let span: f64 = 2147483648.0
+    for y in 0..21 {
+        for x in 0..21 {
+            let on = false
+            let corner = finder_cell(x, y, 0, 0)
+            if corner.is_none() { corner = finder_cell(x, y, 14, 0) }
+            if corner.is_none() { corner = finder_cell(x, y, 0, 14) }
+            if corner is .Some(dark) {
+                on = dark
+            } else {
+                let near = (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)
+                let next = seed * 1103515245.0 + 12345.0
+                seed = next - std.f64.floor(next / span) * span
+                on = !near && seed.to_u64() % 100 < 47
+            }
+            out.push("<span class=\"q${when(on, " on")}\"></span>")
+        }
+    }
+    out
+}
+
+const SPINES: [(str, u64); 6] = [("Carbon", 78), ("Primer", 92), ("GOV.UK", 70), ("Polaris", 86), ("Radix", 64), ("Fluent 2", 96)]
+
+/// Grove's thumbnail: how deep each line of an outline sits, and how wide it is.
+const OUTLINE: [(u64, u64); 7] = [(0, 46), (1, 62), (2, 38), (2, 50), (1, 56), (0, 34), (1, 48)]
+
+fn apps_page(site: Site) -> PageFile {
+    let spines = concat(["<div class=\"spine\" style=\"height: ${s.1}%;\"><span>${s.0}</span></div>" for s in SPINES])
+    let outline = concat(["<span class=\"row\" style=\"margin-left: ${o.0 * 16}px;\"><i></i><b style=\"width: ${o.1}%;\"></b></span>" for o in OUTLINE])
+    let content = plain("apps", """
+        <section class="page-head">
+          <h1 class="title">Tiny apps</h1>
+          <p class="lede">Small apps I’ve built that each do one job. Free to use, no account needed.</p>
+        </section>
+        <section class="apps-list">
+          <div class="apps">
+            <a class="app" href="/grove">
+              <div class="thumb" aria-hidden="true" data-type-drawing>
+                <div class="outline">$outline</div>
+              </div>
+              <span class="an card-title">Grove</span>
+              <span class="ad card-desc">A fast, open-source outliner for Mac. Your notes stay plain Markdown files.</span>
+            </a>
+            <a class="app" href="/pocket-card">
+              <div class="thumb" aria-hidden="true" data-type-drawing>
+                <div class="pass">
+                  <div style="display: grid; gap: 4px; min-width: 0;"><span class="pn">Your Name</span><span class="pr">Role · Company</span></div>
+                  <div class="qr">${qr_picture()}</div>
+                </div>
+              </div>
+              <span class="an card-title">Pocket Card</span>
+              <span class="ad card-desc">Make a business card for Apple Wallet. Nothing you type is saved.</span>
+            </a>
+            <a class="app" href="/swatchbook">
+              <div class="thumb" aria-hidden="true" data-type-drawing>
+                <div class="spines">$spines</div>
+              </div>
+              <span class="an card-title">Swatchbook</span>
+              <span class="ad card-desc">A directory of ${site.systems.systems.len()} public design systems, from product teams to governments.</span>
+            </a>
+          </div>
+        </section>
+    """)
+    let head = Head { path: "/apps", title: "Tiny Apps by $NAME — Small Free Web Apps", description: "Small free apps by $NAME that each do one job: Grove, Pocket Card and Swatchbook. No account needed." }
+    PageFile { path: "/apps", markup: site_page(site, head, "apps", content, "") }
+}
+
+const DIGITAL: [(str, str); 19] = [
+    ("OpenCode", "https://opencode.ai"),
+    ("Zed", "https://zed.dev"),
+    ("Claude", "https://claude.ai"),
+    ("Perplexity", "https://perplexity.ai"),
+    ("Kimi", "https://kimi.moonshot.cn"),
+    ("Akiflow", "https://akiflow.com"),
+    ("Things 3", "https://culturedcode.com/things/"),
+    ("Obsidian", "https://obsidian.md"),
+    ("Voice Notes", "https://voicenotes.com"),
+    ("Griply", "https://griply.app"),
+    ("Figma", "https://figma.com"),
+    ("Cloudflare", "https://www.cloudflare.com"),
+    ("Plane", "https://plane.so"),
+    ("Docmost", "https://docmost.com"),
+    ("NocoDB", "https://nocodb.com"),
+    ("Beeper", "https://beeper.com"),
+    ("Helium", "https://heliumbrowser.com"),
+    ("TypeWhisperer", "https://github.com/TypeWhisper/typewhisper-mac"),
+    ("Steam", "https://store.steampowered.com"),
+]
+
+const PHYSICAL: [(str, str); 11] = [
+    ("Mac Mini M4", "https://www.apple.com/mac-mini/"),
+    ("iPad Pro M4 11″", "https://www.apple.com/ipad-pro/"),
+    ("iPhone 15", "https://www.apple.com/iphone-15/"),
+    ("AirPods Pro 2", "https://www.apple.com/airpods-pro/"),
+    ("Amazfit Helio Band", "https://www.amazfit.com"),
+    ("Keychron K8 Pro", "https://www.keychron.com/products/keychron-k8-pro"),
+    ("Damoshark M3", "https://www.damoshark.com"),
+    ("HyperX SoloCast", "https://www.hyperx.com/products/hyperx-solocast-usb-microphone"),
+    ("INIU 10,000mAh 45W", "https://iniushop.com/collections/iniu-power-bank-10000mah"),
+    ("Owala FreeSip 945ml", "https://owalalife.com"),
+    ("Pakt One Travel Backpack (V3)", "https://paktbags.com/products/pakt-one-travel-backpack"),
+]
+
+fn uses_section(label: str, items: Vec<(str, str)>) -> str {
+    let links = concat(["<a class=\"uitem\" href=\"${i.1}\"$NEW_TAB><span>${i.0}</span><span class=\"h\">${hostname(i.1)} ↗</span></a>" for i in items])
+    "<section class=\"sec\"><div class=\"sec-label\"><h2>$label</h2><p>${items.len()} items</p></div><div class=\"ugrid\">$links</div></section>"
+}
+
+fn uses_page(site: Site) -> PageFile {
+    let content = plain("uses", """
+        <section class="page-head">
+          <h1 class="title">Uses</h1>
+          <p class="lede">Things I use: the digital tools and physical gear that earn their keep.</p>
+        </section>
+        ${uses_section("Digital", [i.clone() for i in DIGITAL])}
+        ${uses_section("Physical", [i.clone() for i in PHYSICAL])}
+        <p class="muted" style="padding-block: 8px 64px; font-size: 15px;">Have a recommendation? <a class="tlink" href="$X_URL"$NEW_TAB>Say hi on X</a>.</p>
+    """)
+    let head = Head { path: "/uses", title: "Uses — Tools and Gear $NAME Relies On", description: "Things I use: the digital tools and physical gear that earn their keep in my daily work, with notes on why each one stays." }
+    PageFile { path: "/uses", markup: site_page(site, head, "uses", content, "") }
+}
+
+fn missing_page(site: Site) -> PageFile {
+    let content = plain("404", """
+        <section class="page-head">
+          <span class="eyebrow">404</span>
+          <h1 class="title">This page wandered off.</h1>
+          <p class="lede">The link may be old, or the note may have moved. Try one of these, or search the notes below.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <a class="btn dark" href="/">Go home</a>
+            <a class="btn" href="/notes">Browse notes</a>
+          </div>
+          <div style="display: grid; gap: 8px; padding-top: 16px;">
+            <div class="field-wrap">
+              ${search_icon()}
+              <label for="error-search-input" class="vh">Search all notes</label>
+              <input id="error-search-input" class="field" type="search" placeholder="Try “network risk”" autocomplete="off">
+            </div>
+            <div class="rows" id="error-search-results"></div>
+            <p class="muted" id="error-search-status" role="status" style="font-size: 15px;"></p>
+          </div>
+        </section>
+    """)
+    let head = Head { path: "/404", title: "Page not found — $NAME", description: "The page you were looking for could not be found. Browse the notes or search to find what you need." }
+    PageFile { path: "/404", markup: site_page(site, head, "", content, "") }
+}
+
+fn swatchbook_page(site: Site) -> PageFile {
+    let all = site.systems.systems.clone()
+    let chips = filter_chip("All", "data-category", "All", all.len(), true)
+    for c in site.systems.categories {
+        let n: u64 = 0
+        for s in all { if s.category == c { n += 1 } }
+        chips.push(filter_chip(c, "data-category", c, n, false))
+    }
+    let items = ""
+    for s in all {
+        let words = "${s.name} ${s.owner} ${s.category}".lower()
+        items.push("<li data-system data-category=\"${esc(s.category)}\" data-search=\"${esc(words)}\"><a class=\"sys\" href=\"${esc(s.url)}\"$NEW_TAB><span class=\"n\">${esc(s.name)}</span><span class=\"c\">${esc(s.category)}</span><span class=\"o\">${esc(s.owner)} · ${esc(hostname(s.url))}</span>$OPENS_NEW_TAB</a></li>")
+    }
+    let content = plain("swatchbook", """
+        <section class="page-head">
+          <span class="eyebrow">Tiny app</span>
+          <h1 class="title">Swatchbook</h1>
+          <p class="lede">A directory of public design systems from product teams, platforms and governments. Find one to learn from, then open it on its own site.</p>
+        </section>
+        <section style="display: grid; gap: 16px; padding-bottom: 24px;">
+          <form class="field-wrap" role="search" id="system-search-form">
+            ${search_icon()}
+            <label for="system-search" class="vh">Find a design system</label>
+            <input id="system-search" class="field" type="search" placeholder="Search by name or owner" autocomplete="off" aria-controls="system-list">
+          </form>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+            <div class="chips" role="group" aria-label="Category">$chips</div>
+            <span class="faint" style="font-size: 15px;" id="system-count" role="status" aria-live="polite">${all.len()} systems</span>
+          </div>
+        </section>
+        <ul id="system-list" class="sgrid" style="padding-bottom: 64px;">$items</ul>
+        <p id="system-empty" class="muted" style="padding-bottom: 64px;" hidden>No systems match.</p>
+    """)
+    let head = Head { path: "/swatchbook", title: "Swatchbook — Design Systems — $NAME", description: "Swatchbook: a searchable collection of company and public-service design systems, with links to their official documentation." }
+    PageFile { path: "/swatchbook", markup: site_page(site, head, "apps", content, "") }
+}
+
+/// One input of the Pocket Card form. `max` comes from the field's rules in contact.blood.
+fn card_field(name: str, label: str, hint: str, kind: str, autofill: str) -> str {
+    "<label class=\"lab\" for=\"$name\">$label<input id=\"$name\" name=\"$name\" class=\"field plain\" type=\"$kind\" placeholder=\"${esc(hint)}\" maxlength=\"${field_max(name)}\" autocomplete=\"$autofill\" spellcheck=\"false\"${when(name == "name", " required")}></label>"
+}
+
+fn pocket_card_page(site: Site) -> PageFile {
+    let content = plain("pocket-card", """
+        <section class="page-head">
+          <span class="eyebrow">Tiny app</span>
+          <h1 class="title">Pocket Card</h1>
+          <p class="lede">Your business card, in Apple Wallet. Fill it in, download it, share it with a scan.</p>
+        </section>
+        <div class="app-grid" style="padding-bottom: 64px;">
+          <form id="contact-form" class="form" novalidate>
+            <fieldset class="group">
+              <legend>You</legend>
+              ${card_field("name", "Full name", "Ada Lovelace", "text", "name")}
+              <div class="two">
+                ${card_field("title", "Role", "Engineer", "text", "organization-title")}
+                ${card_field("company", "Company", "Analytical Engines", "text", "organization")}
+              </div>
+            </fieldset>
+            <fieldset class="group">
+              <legend>Reach</legend>
+              <div class="two">
+                ${card_field("phone", "Phone (+country code)", "+65 …", "tel", "tel")}
+                ${card_field("email", "Email", "you@example.com", "email", "email")}
+              </div>
+            </fieldset>
+            <fieldset class="group">
+              <legend>Links</legend>
+              ${card_field("website", "Website URL", "https://", "url", "url")}
+              <div class="two">
+                ${card_field("linkedin", "LinkedIn URL", "https://linkedin.com/in/…", "url", "off")}
+                ${card_field("twitter", "X / Twitter URL", "https://x.com/…", "url", "off")}
+              </div>
+            </fieldset>
+            <fieldset class="group">
+              <legend>Other details</legend>
+              ${card_field("note", "Anything else to show on the back", "Pronouns, timezone, a line about you", "text", "off")}
+            </fieldset>
+          </form>
+          ${raw("<style>#wallet-preview { --pass-bg: $PASS_BACKGROUND; --pass-fg: $PASS_FOREGROUND; --pass-label: $PASS_LABEL; }</style>")}
+          <aside class="preview" aria-label="Live preview">
+            <div class="pass" id="wallet-preview" data-type-drawing>
+              <div style="display: grid; gap: 8px;">
+                <span class="pk">Pocket Card</span>
+                <span class="pn" id="preview-name">Your name</span>
+                <span class="pr" id="preview-role">Role</span>
+              </div>
+              <div class="row">
+                <div><span>Phone</span><span id="preview-phone">—</span></div>
+                <div><span>Email</span><span id="preview-email">—</span></div>
+              </div>
+              <img id="contact-qr" class="qr" width="720" height="720" alt="QR code for your contact" hidden>
+              <div id="qr-placeholder" class="qr-empty">Add your name to create your QR.</div>
+            </div>
+            <p class="faint" style="font-size: 15px; text-align: center;">Live preview. Apple Wallet sets the final layout.</p>
+            <button id="save-wallet" type="button" class="btn dark" disabled><span class="btn-label">Download for Apple Wallet</span></button>
+            <div class="two actions">
+              <button id="save-qr" type="button" class="btn" disabled>Save QR</button>
+              <button id="save-contact" type="button" class="btn" disabled>Download contact</button>
+            </div>
+            <p id="contact-status" role="status" aria-live="polite"></p>
+            <p class="muted" style="font-size: 15px; line-height: 1.5;">Nothing is saved. Your details go to a signing service only to create the Wallet file, and the card works offline once added. Anyone who scans your QR can read its details. On Android, scan the QR or import the contact file instead.</p>
+            <noscript><p class="muted" style="font-size: 15px;">Enable JavaScript to create your card.</p></noscript>
+          </aside>
+        </div>
+    """)
+    let head = Head { path: "/pocket-card", title: "Pocket Card — $NAME", description: "Make a contact card for Apple Wallet and share it with a scan." }
+    PageFile { path: "/pocket-card", markup: site_page(site, head, "apps", content, "") }
+}
+
+const GROVE_REPO: str = "https://github.com/suhasdarsi/grove"
+
+/// Title, text, screenshot, and what the screenshot shows.
+const GROVE_FEATURES: [(str, str, str, str); 4] = [
+    ("Your notes stay plain files", "Every page is a Markdown file in a folder you choose, laid out the way Logseq reads it. Grove changes only the lines you edit and never rewrites a file you didn’t touch.", "today", "Today’s journal in Grove, with open tasks carried under an Action Item block"),
+    ("Links work in both directions", "Type [[ to link a page, # to tag it, (( to embed a block. Each page lists the blocks that link to it, and you can edit them where they are shown.", "references", "Linked references listed under a page in Grove"),
+    ("One box finds pages, blocks and commands", "⌘K searches every page and block and runs any command. ⌘F finds in the page, and replace takes regular expressions.", "search", "Grove’s search box listing matching pages and blocks"),
+    ("Set it up your way", "Four themes in light and dark, separate fonts for the interface and your notes, and every shortcut can be changed.", "settings", "Grove’s Appearance settings with a live preview of the chosen theme"),
+]
+
+const GROVE_SPEED: [(str, str); 3] = [
+    ("111 ms", "to open a graph of 100,000 blocks"),
+    ("1 ms", "for a keystroke and the frame it draws"),
+    ("17 ms", "to save a 100,000-block page"),
+]
+
+/// Grove's landing page: what it is, a look at it, and where to get it.
+fn grove_page(site: Site) -> PageFile {
+    let get = "<div class=\"grove-get\"><a class=\"btn dark\" href=\"$GROVE_REPO/releases/latest\">Download for Mac $ARROW_ICON</a><a class=\"btn\" href=\"$GROVE_REPO\">View on GitHub</a></div>"
+    let features = concat(["<article class=\"grove-feature\"><div class=\"grove-text\"><h2 class=\"sec-h\">${f.0}</h2><p>${f.1}</p></div><img src=\"/grove/${f.2}.webp\" width=\"1600\" height=\"1000\" loading=\"lazy\" alt=\"${esc(f.3)}\"></article>" for f in GROVE_FEATURES])
+    let speed = concat(["<div><dt class=\"sec-h\">${n.0}</dt><dd>${n.1}</dd></div>" for n in GROVE_SPEED])
+    let content = plain("grove", """
+        <section class="page-head grove-head">
+          <span class="eyebrow">Open source · macOS</span>
+          <h1 class="title">Grove</h1>
+          <p class="lede">A fast, quiet outliner for the Mac. Blocks, links and daily notes, kept as plain Markdown files on your own computer.</p>
+          $get
+          <p class="grove-note">Free, MIT licensed. Apple silicon. No account, and nothing leaves your Mac except an update check.</p>
+        </section>
+        <figure class="grove-window">
+          <img class="only-light" src="/grove/theme-moon.webp" width="1600" height="1000" alt="A page in Grove: an outline of a garden plan with nested bullets, tasks and a tag">
+          <img class="only-dark" src="/grove/theme-moon-dark.webp" width="1600" height="1000" alt="A page in Grove in the dark theme: an outline of a garden plan with nested bullets, tasks and a tag">
+        </figure>
+        <section class="grove-features" aria-label="What Grove does">$features</section>
+        <section class="grove-speed" aria-labelledby="grove-speed-title">
+          <div class="grove-text">
+            <h2 id="grove-speed-title" class="sec-h">Fast on large graphs</h2>
+            <p>Grove is written in Go and draws its own interface on the GPU, with no browser inside. Measured on an Apple M4 by the benchmarks in the repository.</p>
+          </div>
+          <dl class="grove-stats">$speed</dl>
+        </section>
+        <aside class="grove-end" aria-labelledby="grove-end-title">
+          <div class="grove-text">
+            <h2 id="grove-end-title" class="sec-h">Start your own outline</h2>
+            <p>Open a folder of Markdown, or an existing Logseq graph, and write. The installer is not notarised yet, so macOS asks you to confirm the first launch.</p>
+          </div>
+          $get
+        </aside>
+    """)
+    let head = Head { path: "/grove", title: "Grove — A Fast Outliner for Mac on Plain Markdown", description: "Grove is a free, open-source outliner for Mac: blocks, links and daily notes kept as plain Markdown files on your own computer." }
+    PageFile { path: "/grove", markup: site_page(site, head, "apps", content, "") }
+}
+
+fn printables_page(site: Site) -> PageFile {
+    let sheets = concat(["<article class=\"printable\"><a class=\"sheet-thumb\" href=\"${p.href()}\" aria-hidden=\"true\" tabindex=\"-1\">${mini_sheet(p.rows)}</a><a class=\"pn card-title\" href=\"${p.href()}\">${esc(p.title)}</a><p class=\"pd card-desc\">${esc(p.description)}</p><a class=\"pl\" href=\"${note_href(p.note)}\">Read the note it goes with →</a></article>" for p in printables()])
+    let content = plain("printables", """
+        <section class="page-head">
+          <h1 class="title">Printables</h1>
+          <p class="lede">One-page sheets that go with the notes. Fill them in on screen and they save in your browser, or print them for the meeting.</p>
+        </section>
+        <section class="printables-list"><div class="printables">$sheets</div></section>
+    """)
+    let head = Head { path: "/printables", title: "Printables by $NAME — One-Page Sheets to Print or Fill In", description: "One-page sheets that go with the notes: scorecards and checklists you can fill in on screen or print for the meeting." }
+    PageFile { path: "/printables", markup: site_page(site, head, "printables", content, "") }
+}
+
+/// Every page of the site.
+pub fn all_pages(site: Site) -> Vec<PageFile> {
+    let pages = [home_page(site), notes_page(site), about_page(site), apps_page(site), uses_page(site), missing_page(site), swatchbook_page(site), grove_page(site), printables_page(site), pocket_card_page(site)]
+    for i in 0..site.vault.notes.len() { pages.push(note_page(site, i)) }
+    pages
+}

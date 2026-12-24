@@ -1,6 +1,6 @@
 # Suhas Darsi — AI Security Notes
 
-A focused collection of practical writing about AI security, agent systems, and network risk, built with Astro and Bun.
+A focused collection of practical writing about AI security, agent systems, and network risk, written twice over: an Astro version, and the [Blood](https://blood-lang.org/) version in `blood/` that is published.
 
 ## 🚀 Project Structure
 
@@ -10,7 +10,8 @@ and the code behind them is grouped by feature — `src/site` (identity, URLs, s
 
 ## 🛠️ Technologies Used
 
-- [Astro](https://astro.build) — Static site builder
+- [Blood](https://blood-lang.org/) — Builds the published site (see [blood/README.md](blood/README.md))
+- [Astro](https://astro.build) — Static site builder for the reference version and local development
 - [Bun](https://bun.sh) — Fast JavaScript runtime & package manager
 - [TypeScript](https://www.typescriptlang.org) — Type safety
 - [Vite](https://vitejs.dev) — Build tool (via Astro)
@@ -27,6 +28,8 @@ All commands run from the project root:
 | `bun install`    | Install dependencies                           |
 | `bun dev`        | Start dev server at `localhost:4321`           |
 | `bun build`      | Build production site to `./dist/`             |
+| `bun run build:blood` | Build the published site to `./blood/dist/` (needs Blood 0.0.21) |
+| `bun run deploy` | Build it and publish to Cloudflare |
 | `bun preview`    | Preview production build locally               |
 | `bun astro`      | Run Astro CLI commands                         |
 | `bun run test`   | Run unit and build tests                       |
@@ -62,16 +65,11 @@ Set `draft: true` to exclude a note from generated pages, listings, search, and 
 
 ## 🌐 Deployment
 
-This static site is deployed with [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) and can be built automatically on pushes to the main branch.
+This static site is deployed with [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/). The GitHub workflow builds it with Blood, tests it and publishes it (see [Quality checks and publishing](#quality-checks-and-publishing)); `bun run deploy` does the same by hand, without the tests.
 
-**Build settings:**
+Cloudflare's own Git build can't build this version, because its image has neither Blood nor Clang. Keep it disconnected.
 
-- Build command: `bun run build`
-- Build output directory: `dist`
-- Deploy command: `bunx wrangler deploy`
-- Root directory: `/`
-
-`wrangler.jsonc` declares `dist` as static assets. Keep Astro in static mode; the Cloudflare Astro adapter is only needed for server-rendered routes.
+`wrangler.jsonc` declares `blood/dist` as static assets, with the Worker in `worker/` answering `/api/*`. Keep Astro in static mode; the Cloudflare Astro adapter is only needed for server-rendered routes.
 
 Can also be deployed to any static host: Vercel, Netlify, GitHub Pages, etc.
 
@@ -99,7 +97,7 @@ _Built with ❤️ by Suhas Darsi_
 - `bun run test:browser` builds the site and tests desktop and mobile Chromium, keyboard search, URL history, storage failures, preview images, viewport overflow, and accessibility in light and dark themes.
 - `bun run check` runs the complete suite. Automated accessibility checks supplement manual keyboard and screen-reader review.
 
-The `Quality and publishing` GitHub Actions workflow checks pull requests and main-branch pushes. After checks pass on main, it deploys the exact tested `dist` artifact to Cloudflare. It also rebuilds and publishes daily at 00:17 UTC (05:47 India time), so due drafts are published on the next successful run. GitHub schedules can run late; they are not exact-time publishing guarantees.
+The `Quality and publishing` GitHub Actions workflow checks pull requests and main-branch pushes. After checks pass on main, it deploys the exact tested `blood/dist` artifact to Cloudflare. It also rebuilds and publishes daily at 00:17 UTC (05:47 India time), so due drafts are published on the next successful run. GitHub schedules can run late; they are not exact-time publishing guarantees.
 
 To activate publishing, commit the workflow to the default branch and configure repository secrets `CLOUDFLARE_API_TOKEN` (scoped to deploying this Worker) and `CLOUDFLARE_ACCOUNT_ID`. Avoid a second automatic production deploy in Cloudflare that bypasses these checks. In GitHub branch protection, require the workflow's `checks` job before merging. Manual runs are available through Actions → Quality and publishing → Run workflow.
 

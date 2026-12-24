@@ -1,0 +1,425 @@
+namespace portfolio
+
+// The notes: which files in the vault are notes, their properties and addresses, and how they link to each other.
+// The vault is the content/ folder, written in Obsidian. Every Markdown file in it is a note, except in folders whose
+// name starts with "_" or ".". A note's file name is its title and gives its address.
+
+/// The build can't go on: something in the content is wrong, and `message` says what and where.
+@derive(Show)
+pub struct SiteError { message: str }
+
+pub struct Heading {
+    depth: u64
+    slug: str
+    text: str
+}
+
+pub struct Note {
+    /// The last part of its address.
+    id: str
+    title: str
+    description: str
+    published: i64
+    /// The latest revision; `.None` if it was never revised.
+    revised: Option<i64>
+    author: str
+    topics: Vec<str>
+    /// seedling, budding, evergreen or "".
+    stage: str
+    /// A name of a few words for the graph.
+    short: str
+    /// The thread of notes this one belongs to, or "". The graph colours each series.
+    series: str
+    /// The Markdown after the properties.
+    body: str
+    /// Its path inside the vault.
+    file: str
+    html: str = ""
+    headings: Vec<Heading> = []
+    /// Notes this one links to, in the order they first appear.
+    links_to: Vec<str> = []
+    /// Notes linking to this one, newest first.
+    linked_from: Vec<str> = []
+}
+
+pub fn note_href(id: str) -> str { "/notes/$id" }
+
+/// What the [[wikilink]] resolver needs to know about a published note.
+pub struct Target {
+    id: str
+    title: str
+}
+
+pub struct Vault {
+    /// Published notes, newest first.
+    notes: Vec<Note>
+    /// Lower-case names, titles, paths and aliases of published notes.
+    index: Map<str, Target>
+    /// Every file in the vault outside dot folders, by path.
+    files: Vec<str>
+    /// The text of every .svg in the vault, by path, for inlining.
+    drawings: Map<str, str>
+}
+
+/// Which of the three series colours (--series-1 to 3 in site.css) each note takes, by note id. The biggest series comes
+/// first, so the main thread keeps the site's blue; ties go by name. Notes in a fourth series, or in none, aren't listed.
+pub fn series_slots(notes: Vec<Note>) -> Map<str, u64> {
+    let series: Vec<(str, u64)> = []
+    for n in notes {
+        if n.series.is_empty() { continue }
+        if series.find_index({ s => s.0 == n.series }) is .Some(i) { series[i].1 += 1 } else { series.push((n.series.clone(), 1)) }
+    }
+    series.sort_by { a, b => if a.1 != b.1 { b.1.cmp(a.1) } else { a.0.lower().cmp(b.0.lower()) } }
+    let slots: Map<str, u64> = Map.new()
+    for n in notes {
+        if series.find_index({ s => s.0 == n.series }) is .Some(i) { if i < 3 { slots.insert(n.id.clone(), i + 1) } }
+    }
+    slots
+}
+
+const STAGES: str = "|seedling|budding|evergreen|"
+const TOPICS: str = "|AI Security|Building with AI|"
+
+/// Splits a Markdown file into its properties (between `---` lines) and the text after them.
+pub fn split_front(source: str) -> (str, str) {
+    let text = (after(source, "\u{feff}") ?? source.clone()).replace("\r\n", "\n")
+    let lines = text.split("\n")
+    let first: u64 = 0
+    while first < lines.len() && lines[first].trim().is_empty() { first += 1 }
+    if first == lines.len() || !is_fence(lines[first]) { return ("", text.clone()) }
+    for i in first + 1..lines.len() {
+        if is_fence(lines[i]) { return (std.text.join(lines[first + 1..i].to_vec(), "\n"), std.text.join(lines[i + 1..].to_vec(), "\n")) }
+    }
+    ("", text.clone())
+}
+
+/// A line of three dashes, which starts and ends a note's properties.
+pub fn is_fence(line: str) -> bool { line.trim_end() == "---" }
+
+/// A file's properties, with typed getters that name the file when a value is wrong.
+pub struct Props {
+    doc: yaml.Doc
+    file: str
+}
+
+pub fn Props.read(front: str, file: str) -> Props fails { SiteError } {
+    let doc = yaml.Doc.parse(if front.trim().is_empty() { "{}" } else { front }) catch {
+        _ => fail SiteError { message: "$file: the properties between the --- lines are not valid YAML." }
+    }
+    Props { doc, file: file.clone() }
+}
+
+priv fn Props.node(p: Props, key: str) -> Option<yaml.NodeId> {
+    let .Some(root) = p.doc.root_id() else { return .None }
+    let .Some(id) = p.doc.get(root, key) else { return .None }
+    if p.doc.is_null(id) { .None } else { .Some(id) }
+}
+
+/// The value as text, trimmed; "" when it is missing.
+pub fn Props.text(p: Props, key: str) -> str {
+    let .Some(id) = p.node(key) else { return "" }
+    (p.doc.as_str(id) ?? "").trim()
+}
+
+/// A yes-or-no property. Anything but true or false is refused: a draft must never go public over a typing mistake.
+pub fn Props.flag(p: Props, key: str) -> bool fails { SiteError } {
+    let .Some(id) = p.node(key) else { return false }
+    let .Some(on) = p.doc.as_bool(id) else { fail SiteError { message: "${p.file}: \"$key\" must be true or false." } }
+    on
+}
+
+pub fn Props.date(p: Props, key: str) -> Option<i64> fails { SiteError } {
+    let value = p.text(key)
+    if value.is_empty() { return .None }
+    let ms = parse_when(value)
+    if ms.is_none() { fail SiteError { message: "${p.file}: \"$key\" is not a date (YYYY-MM-DD): $value" } }
+    ms
+}
+
+/// A list of text values; a single value counts as a list of one.
+pub fn Props.list(p: Props, key: str) -> Vec<str> {
+    let .Some(id) = p.node(key) else { return [] }
+    if p.doc.kind(id) is .Scalar { return [p.text(key)] }
+    let out: Vec<str> = []
+    for i in 0..p.doc.child_count(id) {
+        if p.doc.at(id, i) is .Some(item) {
+            if p.doc.as_str(item) is .Some(text) { out.push(text.trim()) }
+        }
+    }
+    out
+}
+
+/// The dates of a note's `revisions` list; each entry needs a date and a summary.
+priv fn Props.revisions(p: Props) -> Vec<i64> fails { SiteError } {
+    let .Some(id) = p.node("revisions") else { return [] }
+    let out: Vec<i64> = []
+    for i in 0..p.doc.child_count(id) {
+        let .Some(item) = p.doc.at(id, i) else { continue }
+        let date = if p.doc.get(item, "date") is .Some(d) { p.doc.as_str(d) ?? "" } else { "" }
+        let summary = if p.doc.get(item, "summary") is .Some(s) { p.doc.as_str(s) ?? "" } else { "" }
+        let .Some(ms) = parse_when(date.trim()) else { fail SiteError { message: "${p.file}: a revision needs a date (YYYY-MM-DD)." } }
+        if summary.trim().is_empty() { fail SiteError { message: "${p.file}: a revision needs a summary." } }
+        out.push(ms)
+    }
+    out
+}
+
+/// A path without its folders and ".md".
+pub fn file_title(path: str) -> str {
+    let name = path.split("/")
+    without_md(name[name.len() - 1])
+}
+
+pub fn without_md(path: str) -> str {
+    if path.lower().ends_with(".md") { path[..path.len() - 3].clone() } else { path.clone() }
+}
+
+/// A note's address from its path, or from a `slug` property, which lets a note be renamed without breaking links.
+pub fn note_id(path: str, pinned: str) -> str fails { SiteError } {
+    let id = if pinned.is_empty() { std.text.join([slugify(part) for part in without_md(path).split("/")], "/") } else { slugify(pinned) }
+    if id.is_empty() || id.split("/").contains("") {
+        fail SiteError { message: "\"${if pinned.is_empty() { path } else { pinned }}\" has no letters or digits (a–z, 0–9) to make an address from. Rename the file." }
+    }
+    id
+}
+
+/// A note is public unless it's a draft; a draft becomes public on its due date.
+pub fn is_published(p: Props, now: i64) -> bool fails { SiteError } {
+    if !p.flag("draft")? { return true }
+    if p.date("dueDate")? is .Some(due) { due <= now } else { false }
+}
+
+/// Every file under `dir`, as paths relative to it. Dot folders and files are skipped.
+pub fn walk(dir: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    let queue: Vec<str> = [""]
+    while (try queue.pop()).ok() is .Some(at) {
+        for entry in std.sys.Fs.list(if at.is_empty() { dir.clone() } else { "$dir/$at" })? {
+            if entry.name.starts_with(".") { continue }
+            let path = if at.is_empty() { entry.name.clone() } else { "$at/${entry.name}" }
+            if entry.kind is .Dir { queue.push(path) } else { out.push(path) }
+        }
+    }
+    out.sort()
+    out
+}
+
+/// True for a Markdown file that isn't in a hidden folder.
+pub fn is_note_path(path: str) -> bool {
+    if !path.lower().ends_with(".md") { return false }
+    let parts = path.split("/")
+    for i in 0..parts.len() - 1 {
+        if parts[i].starts_with("_") { return false }
+    }
+    true
+}
+
+/// Reads one note. `.None` when it isn't public yet.
+priv fn read_note(root: str, path: str, now: i64, today: i64, strict: bool, mut index: Map<str, Target>) -> Option<Note> needs { std.sys.Fs } fails { SiteError, std.sys.IoError, std.Malformed } {
+    let (front, body) = split_front(std.sys.Fs.read_text("$root/$path")?)
+    let p = Props.read(front, path)?
+    if !is_published(p, now)? { return .None }
+    let id = note_id(path, p.text("slug"))?
+    let given = p.text("title")
+    let title = if given.is_empty() { file_title(path) } else { given }
+
+    let stage = p.text("stage")
+    if !stage.is_empty() && !STAGES.contains("|$stage|") { fail SiteError { message: "$path: \"stage\" must be seedling, budding or evergreen, not \"$stage\"." } }
+    let topics = p.list("topics")
+    for topic in topics {
+        if !TOPICS.contains("|$topic|") { fail SiteError { message: "$path: unknown topic \"$topic\". Known topics: AI Security, Building with AI." } }
+    }
+    let dated = p.date("pubDate")?
+    if dated.is_none() && strict { fail SiteError { message: "$path has no pubDate. Publish notes with \"notes publish\", which adds it." } }
+    let published = dated ?? today
+
+    let names: Vec<str> = [id.clone(), without_md(path), file_title(path), title.clone(), slugify(title)]
+    names.append_move(p.list("aliases"))
+    for name in names {
+        let key = target_key(name)
+        if key.is_empty() { continue }
+        if index.lookup(key) is .Some(known) {
+            if known.id != id { fail SiteError { message: "Ambiguous wikilink target \"$name\" matches both ${note_href(known.id)} and ${note_href(id)}." } }
+        }
+        index.insert(key, Target { id: id.clone(), title: title.clone() })
+    }
+
+    let dates = p.revisions()?
+    if p.date("updatedDate")? is .Some(ms) { dates.push(ms) }
+    let revised: Option<i64> = .None
+    for ms in dates { revised = .Some(std.num.max(std.num.max(revised ?? ms, ms), published)) }
+    let author = p.text("author")
+    .Some(Note {
+        id, title, published, revised, topics, stage, body,
+        description: p.text("description"),
+        author: if author.is_empty() { NAME.clone() } else { author },
+        short: p.text("short"),
+        series: p.text("series"),
+        file: path.clone(),
+    })
+}
+
+/// Reads the whole vault. `strict` refuses a published note without a date: on a build server "today" would change
+/// with every deploy.
+pub fn read_vault(root: str, now: i64, today: i64, strict: bool) -> Vault needs { std.sys.Fs } fails { SiteError, std.sys.IoError, std.Malformed } {
+    let files = walk(root)?
+    let notes: Vec<Note> = []
+    let index: Map<str, Target> = Map.new()
+    let drawings: Map<str, str> = Map.new()
+    for path in files {
+        if path.lower().ends_with(".svg") { drawings.insert(path.clone(), std.sys.Fs.read_text("$root/$path")?) }
+        if !is_note_path(path) { continue }
+        if read_note(root, path, now, today, strict, mut index)? is .Some(note) {
+            for other in notes {
+                if other.id == note.id { fail SiteError { message: "$path and ${other.file} would both be published at ${note_href(note.id)}. Rename one." } }
+            }
+            notes.push(note)
+        }
+    }
+    notes.sort_by { a, b => b.published.cmp(a.published) }
+    let vault = Vault { notes, index, files, drawings }
+    link_notes(mut vault)?
+    vault
+}
+
+/// Fills in which notes link to which. Links to a note itself don't count.
+priv fn link_notes(mut vault: Vault) fails { SiteError } {
+    let out: Vec<Vec<str>> = []
+    for note in vault.notes {
+        let to: Vec<str> = []
+        for target in wikilink_targets(note.body) {
+            let .Some(found) = resolve_link(vault.index, target) catch {
+                e => fail SiteError { message: "${note.file}: ${e.message}" }
+            } else { continue }
+            if found.id != note.id && !to.contains(found.id) { to.push(found.id.clone()) }
+        }
+        out.push(to)
+    }
+    for i in 0..out.len() {
+        for id in out[i] {
+            let from = vault.notes[i].id.clone()
+            for j in 0..vault.notes.len() {
+                if vault.notes[j].id == id { vault.notes[j].linked_from.push(from.clone()) }
+            }
+        }
+        vault.notes[i].links_to = out[i].clone()
+    }
+}
+
+// Wikilinks.
+
+/// A name as the index stores it.
+pub fn target_key(name: str) -> str { without_md(name.trim().replace("\\", "/")).lower() }
+
+pub struct Link {
+    id: str
+    title: str
+    href: str
+}
+
+/// Finds the published note a [[target]] names, with its #Heading. `.None` when there is no such note yet.
+pub fn resolve_link(index: Map<str, Target>, target: str) -> Option<Link> fails { SiteError } {
+    let decoded = safe_decode(target)
+    let hash = find_at(decoded, "#", 0)
+    let name = decoded[..hash ?? decoded.len()].clone()
+    let fragment = if hash is .Some(at) { decoded[at + 1..].clone() } else { "" }
+    if fragment.starts_with("^") { fail SiteError { message: "Block-reference wikilinks are not supported yet: \"$decoded\"." } }
+    let .Some(found) = index.lookup(target_key(name)) else { return .None }
+    let href = note_href(found.id)
+    .Some(Link { id: found.id, title: found.title, href: if fragment.is_empty() { href } else { "$href#${link_fragment(fragment)}" } })
+}
+
+/// The target of every [[wikilink]] in a note, leaving out ![[embeds]] and private comments.
+pub fn wikilink_targets(markdown: str) -> Vec<str> {
+    let text = strip_comments(markdown)
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while find_at(text, "[[", at) is .Some(open) {
+        at = open + 2
+        let .Some(close) = find_at(text, "]]", at) else { break }
+        let inner = text[at..close].clone()
+        if inner.contains("[") || inner.contains("]") || (open > 0 && text.byte(open - 1) == '!') { continue }
+        let target = inner.split("|")[0].trim()
+        if !target.is_empty() { out.push(target) }
+        at = close + 2
+    }
+    out
+}
+
+/// Markdown without `%%comments%%`. Code fences are left alone: `%%` means something else in a diagram.
+pub fn strip_comments(markdown: str) -> str {
+    let out = ""
+    let prose = ""
+    let in_fence = false
+    let lines = markdown.split("\n")
+    for i in 0..lines.len() {
+        let line = lines[i].clone()
+        let fence = line.starts_with("```")
+        if fence && !in_fence {
+            out.push(drop_comments(prose))
+            prose = ""
+        }
+        let ending = if i + 1 < lines.len() { "\n" } else { "" }
+        if fence || in_fence { out.push("$line$ending") } else { prose.push("$line$ending") }
+        if fence { in_fence = !in_fence }
+    }
+    out.push(drop_comments(prose))
+    out
+}
+
+pub fn drop_comments(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while find_at(text, "%%", at) is .Some(open) {
+        let .Some(close) = find_at(text, "%%", open + 2) else { break }
+        out.push(text[at..open])
+        at = close + 2
+    }
+    out.push(text[at..])
+    out
+}
+
+/// Markdown without ```mermaid fences.
+priv fn strip_diagrams(markdown: str) -> str {
+    let out: Vec<str> = []
+    let fence = ""
+    for line in markdown.split("\n") {
+        if fence.is_empty() {
+            let ticks = line.skip_bytes(0, { b => b == '`' || b == '~' })
+            if ticks >= 3 && line[ticks..].starts_with("mermaid") {
+                fence = line[..ticks].clone()
+                out.push("")
+                continue
+            }
+            out.push(line.clone())
+        } else if line.trim_end() == fence {
+            fence = ""
+        }
+    }
+    std.text.join(out, "\n")
+}
+
+/// What a reader reads and search matches: the note's Markdown without diagram source or private comments.
+pub fn Note.reading_text(note: Note) -> str { strip_comments(strip_diagrams(note.body)).trim() }
+
+/// 150 words a minute: a careful pace for technical notes with figures to read.
+pub fn Note.reading_time(note: Note) -> str {
+    let words = note.reading_text().split_whitespace().len()
+    if words == 0 { "" } else { "${(words + 149) / 150} min read" }
+}
+
+/// Notes linked with this one in either direction, without repeats.
+pub fn Note.neighbours(note: Note) -> Vec<str> {
+    let all = note.links_to.clone()
+    for id in note.linked_from {
+        if !all.contains(id) { all.push(id.clone()) }
+    }
+    all
+}
+
+pub fn Vault.find(vault: Vault, id: str) -> Option<view Note> from { vault } {
+    for i in 0..vault.notes.len() {
+        if vault.notes[i].id == id { return vault.notes.get_view(i) }
+    }
+    .None
+}

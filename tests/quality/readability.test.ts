@@ -33,7 +33,7 @@ const LIST_ITEM_MAX = 60; // words
 const HEADINGS_REQUIRED_OVER = 300; // words; longer bodies need headings to be skimmable
 
 const ROOT = process.cwd();
-const DIST_NOTES = join(ROOT, 'dist/notes');
+const DIST_NOTES = join(ROOT, process.env.SITE_DIST ?? 'dist', 'notes');
 
 if (!existsSync(DIST_NOTES)) {
   throw new Error('dist/ is missing. Run `bun run build` before running the readability verifier.');

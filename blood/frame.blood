@@ -1,0 +1,235 @@
+namespace portfolio
+
+// What every page is set in: the document head, the site's top bar, search and footer.
+
+pub struct Head {
+    /// The page's address: "/about".
+    path: str
+    title: str
+    description: str
+    kind: str = "WebPage"
+    og_type: str = "website"
+    /// The preview image; "" uses the site's card.
+    image: str = ""
+    author: str = NAME
+    /// More schema.org entities, as JSON, beside the WebPage one every indexed page gets.
+    entities: Vec<str> = []
+}
+
+pub fn site_head(head: Head, theme_init: str) -> str {
+    let url = absolute_url(head.path)
+    let title = esc(head.title)
+    let about = esc(if head.description.is_empty() { "$NAME — practical writing about AI security, agent systems, and network risk." } else { head.description.clone() })
+    let image = if head.image.is_empty() { "$SITE_URL/og/site.png" } else { head.image.clone() }
+    let indexed = is_indexed(head.path)
+    let entities: Vec<str> = []
+    if indexed {
+        entities.push(web_page_json(url, head.title, head.description, head.kind))
+        for e in head.entities { entities.push(e.clone()) }
+    }
+    let policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';"
+    plain("head", """
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+        <meta name="generator" content="Blood">
+        <meta name="description" content="$about">
+        <meta name="author" content="${esc(head.author)}">
+        ${when(!indexed, "<meta name=\"robots\" content=\"noindex, nofollow\">")}
+        <link rel="canonical" href="${esc(url)}">
+        <meta property="og:title" content="$title">
+        <meta property="og:description" content="$about">
+        <meta property="og:type" content="${head.og_type}">
+        <meta property="og:url" content="${esc(url)}">
+        <meta property="og:site_name" content="$NAME">
+        <meta property="og:image" content="${esc(image)}">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="$title">
+        <meta name="twitter:image" content="${esc(image)}">
+        <meta name="twitter:image:alt" content="$title">
+        <meta name="twitter:title" content="$title">
+        <meta name="twitter:description" content="$about">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:site" content="$X_HANDLE">
+        <meta name="twitter:creator" content="$X_HANDLE">
+        <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+        <link rel="sitemap" href="/sitemap-index.xml">
+        <link rel="alternate" type="application/rss+xml" title="$NAME — Notes" href="/rss.xml">
+        <meta http-equiv="Content-Security-Policy" content="$policy">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+        <title>$title</title>
+        ${each(entities, { e => raw("<script type=\"application/ld+json\">${script_json(e)}</script>") })}
+        ${raw("<script>$theme_init</script>")}
+    """)
+}
+
+const SEARCH_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"M20 20l-3.5-3.5\"></path></svg>"
+/// The arrow in the "Book a time to talk" button.
+pub const ARROW_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3 8h10M9 4l4 4-4 4\"/></svg>"
+/// The attributes of a link that leaves the site.
+pub const NEW_TAB: str = " target=\"_blank\" rel=\"noopener noreferrer\""
+pub const OPENS_NEW_TAB: str = "<span class=\"vh\"> (opens in a new tab)</span>"
+
+pub fn search_icon() -> str { SEARCH_ICON.clone() }
+
+/// ` aria-current="page"` for the link to the page being shown.
+pub fn current_page(on: bool) -> str { when(on, " aria-current=\"page\"") }
+
+pub fn theme_button() -> str {
+    plain("theme-button", """
+        <button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Switch to dark mode">
+          <svg class="ic i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+          <svg class="ic i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+        </button>
+    """)
+}
+
+/// `current` is the key of the section in the navigation, or "".
+fn site_header(current: str) -> str {
+    let nav = concat(["<a class=\"navlink${when(n.0 == current, " on")}\" href=\"${n.2}\"${current_page(n.0 == current)}>${n.1}</a>" for n in NAV])
+    let mark = concat(["<ellipse cx=\"18\" cy=\"18\" rx=\"7\" ry=\"16.5\" transform=\"rotate(${i * 30} 18 18)\"/>" for i in 0..6])
+    plain("site-header", """
+        <header class="topbar">
+          <a class="brand" href="/">
+            <svg class="brand-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">$mark</svg>
+            $NAME
+          </a>
+          <div class="top-group">
+            <nav aria-label="Main" class="nav">$nav</nav>
+            <div class="top-icons">
+              <button type="button" class="icon-btn" data-search-open aria-label="Search" aria-controls="search-overlay">$SEARCH_ICON</button>
+              ${theme_button()}
+            </div>
+          </div>
+        </header>
+    """)
+}
+
+fn site_footer(year: i64) -> str {
+    let links = "<a href=\"/notes\">Notes</a>"
+    for s in site_pages() { links.push("<a href=\"${s.href}\">${s.title}</a>") }
+    for s in apps() { links.push("<a href=\"${s.href}\">${s.title}</a>") }
+    plain("site-footer", """
+        <footer class="foot">
+          <span>© $year $NAME</span>
+          <nav aria-label="Footer">$links<a href="/rss.xml">RSS</a></nav>
+        </footer>
+    """)
+}
+
+/// One thing search can find.
+pub struct Entry {
+    kind: str
+    title: str
+    meta: str
+    href: str
+    description: str
+    /// The full text; "" when there is none.
+    body: str = ""
+}
+
+pub fn note_entries(vault: Vault) -> Vec<Entry> {
+    [Entry { kind: "Note", title: n.title.clone(), meta: format_date(n.published, false), href: note_href(n.id), description: n.description.clone(), body: n.reading_text() } for n in vault.notes]
+}
+
+pub fn entry_json(e: Entry, with_body: bool) -> str {
+    let fields: Vec<(str, str)> = [("kind", json_str(e.kind)), ("title", json_str(e.title)), ("meta", json_str(e.meta)), ("href", json_str(e.href)), ("description", json_str(e.description))]
+    if with_body { fields.push(("body", json_str(e.body))) }
+    obj(fields)
+}
+
+/// Site search: the notes, apps and pages, opened by the button in the top bar or Cmd/Ctrl+K.
+fn search_overlay(vault: Vault) -> str {
+    let entries = note_entries(vault)
+    for sections in [apps(), site_pages()] {
+        for s in sections { entries.push(Entry { kind: s.kind.clone(), title: s.title.clone(), meta: s.meta.clone(), href: s.href.clone(), description: s.keywords.clone() }) }
+    }
+    let shown = ""
+    for i in 0..std.num.min(8u64, entries.len()) {
+        let r = entries[i].clone()
+        shown.push("<a class=\"result\" href=\"${r.href}\"><span class=\"rk\">${r.kind}</span><span class=\"rt\">${esc(r.title)}</span><span class=\"rm\">${esc(r.meta)}</span></a>")
+    }
+    let index = script_json(list_json([entry_json(e, false) for e in entries]))
+    view("search-overlay", """
+        <div class="overlay" id="search-overlay" hidden data-search-overlay>
+          <div class="dialog" role="dialog" aria-modal="true" aria-label="Search">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px;">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--faint);"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+              <label for="site-q" class="vh">Search notes and apps</label>
+              <input id="site-q" type="search" placeholder="Search notes and apps" autocomplete="off" style="flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; outline: none;">
+              <button type="button" class="icon-btn" data-search-close aria-label="Close search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+            <div data-search-results>$shown</div>
+            <p data-search-empty hidden style="padding: 24px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px;"></p>
+            <p class="vh" role="status" data-search-status></p>
+            <div style="display: flex; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 15px; color: var(--faint);">
+              <span style="margin-left: auto;"><span class="kbd">Esc</span> close</span>
+            </div>
+          </div>
+          ${raw("<script type=\"application/json\" data-search-index>$index</script>")}
+        </div>
+    """)
+}
+
+/// Everything the pages are made from.
+pub struct Site {
+    vault: Vault
+    systems: Systems
+    kit: Kit
+    year: i64
+}
+
+priv fn document(site: Site, head: Head, body: str) -> str {
+    plain("document", """
+        <html lang="en">
+          <head>${site_head(head, site.kit.scripts.lookup("theme-init") ?? "")}</head>
+          <body class="sd">
+            <a href="#main-content" class="skip-link">Skip to main content</a>
+            $body
+          </body>
+        </html>
+    """)
+}
+
+/// A main-site page: one centred column with the top bar and footer, and search. `overlays` go after the column.
+pub fn site_page(site: Site, head: Head, current: str, content: str, overlays: str) -> str {
+    document(site, head, """
+        <div class="page">
+          ${site_header(current)}
+          <main id="main-content">$content</main>
+          ${site_footer(site.year)}
+        </div>
+        ${search_overlay(site.vault)}
+        $overlays
+    """)
+}
+
+/// The button that copies the email address.
+pub fn copy_email(icon: bool) -> str {
+    let picture = "<svg class=\"ic copy-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" style=\"width: 14px; height: 14px;\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"></rect><path d=\"M5 15V5a1 1 0 0 1 1-1h9\"></path></svg>"
+    view("copy-email", """
+        <button type="button" class="copy" data-copy-email="$EMAIL" aria-label="Copy email address $EMAIL">
+          <span>$EMAIL</span>
+          <span class="copied" role="status" hidden>copied</span>
+          ${when(icon, picture)}
+        </button>
+    """)
+}
+
+/// The site's one ask: get in touch about a project. It closes the home page and every note.
+pub fn contact_cta() -> str {
+    view("contact-cta", """
+        <aside class="cta" aria-labelledby="cta-title">
+          <div class="cta-text">
+            <h2 id="cta-title" class="sec-h">Working through an AI security problem?</h2>
+            <p class="card-desc">I’m happy to talk it through. Book a time, or write to me.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn dark" href="$BOOKING"$NEW_TAB>Book a time to talk $ARROW_ICON</a>
+            ${copy_email(true)}
+          </div>
+        </aside>
+    """)
+}

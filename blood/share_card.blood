@@ -1,0 +1,286 @@
+namespace portfolio
+
+// The pictures the site makes for itself: the 1200x630 share card (og:image) of each note and of the site, and the
+// Pocket Card artwork Apple Wallet needs. Each is written as SVG and turned into a PNG by the svg and image packages.
+//
+// The svg package reads presentation attributes but not style sheets, text or dashes, so text is drawn as glyph
+// outlines, colours go on each element, and dashes are cut by hand.
+
+pub struct Faces {
+    /// Titles, in Paper Mono 500.
+    display: Font
+    mono: Font
+    bold: Font
+    /// Only for the S on the owner's Wallet pass.
+    serif: Font
+}
+
+pub fn read_faces(home: str) -> Faces needs { std.sys.Fs } fails { std.sys.IoError } {
+    Faces {
+        serif: Font.read(std.sys.Fs.read("$home/fonts/GeistSerif-Regular.ttf")?),
+        display: Font.read(std.sys.Fs.read("$home/fonts/PaperMono-500.ttf")?),
+        mono: Font.read(std.sys.Fs.read("$home/fonts/PaperMono-450.ttf")?),
+        bold: Font.read(std.sys.Fs.read("$home/fonts/PaperMono-600.ttf")?),
+    }
+}
+
+/// An SVG document as a PNG.
+pub fn render_png(markup: str, width: u64, height: u64) -> Vec<u8> fails { SiteError } {
+    let surface = svg.render(std.bytes.of_str(markup), width, height) catch {
+        _ => fail SiteError { message: "A drawing could not be rendered." }
+    }
+    image.png_encode(image.Image { w: surface.width.to_u32(), h: surface.height.to_u32(), pixels: move surface.pixels }) catch {
+        _ => fail SiteError { message: "A drawing could not be saved as a PNG." }
+    }
+}
+
+// The title: Paper Mono in a box 560 wide, at the largest size that fits it in three lines.
+const TITLE_WIDTH: f64 = 560.0
+const TITLE_LINES: u64 = 3
+const TITLE_LARGEST: u64 = 80
+const TITLE_SMALLEST: u64 = 44
+const TITLE_LEADING: f64 = 1.1
+const TITLE_TRACKING: f64 = -0.035
+
+/// `words` in lines no wider than `width`, filling each before starting the next.
+fn wrap_title(face: Font, words: Vec<str>, size: f64, width: f64) -> Vec<str> {
+    let lines: Vec<str> = []
+    for word in words {
+        if !lines.is_empty() {
+            let last = lines.len() - 1
+            let joined = "${lines[last]} $word"
+            if face.measure(joined, size, TITLE_TRACKING) <= width {
+                lines[last] = joined
+                continue
+            }
+        }
+        lines.push(word.clone())
+    }
+    lines
+}
+
+/// The size and lines a title is set in. A title too long even at the smallest size keeps three lines and ends with an
+/// ellipsis.
+pub fn fit_title(face: Font, title: str) -> (u64, Vec<str>) {
+    let words = title.split_whitespace()
+    let size = TITLE_LARGEST
+    while size >= TITLE_SMALLEST {
+        let px = size.to_f64()
+        let lines = wrap_title(face, words, px, TITLE_WIDTH)
+        let fits = lines.len() <= TITLE_LINES
+        for l in lines { if face.measure(l, px, TITLE_TRACKING) > TITLE_WIDTH { fits = false } }
+        if fits {
+            // Narrow the box until one more step would add a line, so the last line isn't left short.
+            let narrow = TITLE_WIDTH
+            while narrow > 200.0 && wrap_title(face, words, px, narrow - 8.0).len() == lines.len() { narrow -= 8.0 }
+            return (size, wrap_title(face, words, px, narrow))
+        }
+        size -= 2
+    }
+    let px = TITLE_SMALLEST.to_f64()
+    let all = wrap_title(face, words, px, TITLE_WIDTH)
+    let lines: Vec<str> = []
+    for i in 0..std.num.min(TITLE_LINES, all.len()) {
+        let cut = i + 1 == TITLE_LINES && all.len() > TITLE_LINES
+        lines.push(if !cut && title_fits(face, all[i]) { all[i].clone() } else { shorten(face, all[i]) })
+    }
+    (TITLE_SMALLEST, lines)
+}
+
+priv fn title_fits(face: Font, line: str) -> bool { face.measure(line, TITLE_SMALLEST.to_f64(), TITLE_TRACKING) <= TITLE_WIDTH }
+
+/// A line with words, then letters, dropped from its end until it and its ellipsis fit.
+priv fn shorten(face: Font, line: str) -> str {
+    let text = line.clone()
+    while !title_fits(face, "$text…") {
+        let space = (try std.text.rfind(text, " ")).ok()
+        if space is .Some(at) {
+            text = text[..at].clone()
+            continue
+        }
+        let chars = [c for c in text.chars()]
+        if chars.is_empty() { break }
+        let kept = ""
+        for i in 0..chars.len() - 1 { kept.push_scalar(chars[i]) }
+        text = kept
+    }
+    "${text.trim_end()}…"
+}
+
+// The light theme's colours, from site.css.
+const CARD_BG: str = "#faf9f6"
+const CARD_SOFT: str = "#f0efeb"
+const CARD_LINE: str = "#e2e1dc"
+const CARD_INK: str = "#191a1d"
+const CARD_MUTED: str = "#5a5b60"
+const CARD_ACCENT: str = "#244bd5"
+const CARD_ALERT: str = "#b42318"
+
+/// A drawing and the part of its own coordinates to show.
+pub struct Figure {
+    markup: str
+    x: f64
+    y: f64
+    width: f64
+    height: f64
+}
+
+pub fn share_card(faces: Faces, title: str, kicker: str, figure: Figure) -> str {
+    let (size, lines) = fit_title(faces.display, title)
+    let px = size.to_f64()
+    let step = px * TITLE_LEADING
+    // The title block, cap height to last baseline, is centred between the kicker and the byline.
+    let cap = px * 0.7
+    let block = cap + step * (lines.len() - 1).to_f64()
+    let first = js_round(150.0 + (320.0 - block) / 2.0 + cap)
+    let words = ""
+    for i in 0..lines.len() { words.push(faces.display.draw(lines[i], 80.0, js_round(first + i.to_f64() * step), px, CARD_INK, TITLE_TRACKING)) }
+    // The drawing goes in a 432x502 panel, as large as fits inside its padding, centred.
+    let scale = std.f64.min(376.0 / figure.width, 446.0 / figure.height)
+    let left = 732.0 + (376.0 - figure.width * scale) / 2.0 - figure.x * scale
+    let top = 92.0 + (446.0 - figure.height * scale) / 2.0 - figure.y * scale
+    concat([
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1200\" height=\"630\" viewBox=\"0 0 1200 630\">",
+        "<rect width=\"1200\" height=\"630\" fill=\"$CARD_BG\"/>",
+        "<rect x=\"704\" y=\"64\" width=\"432\" height=\"502\" rx=\"24\" fill=\"$CARD_SOFT\" stroke=\"$CARD_LINE\" stroke-width=\"2\"/>",
+        "<g transform=\"translate(${num(left)} ${num(top)}) scale(${num(scale)})\">${colour_figure(figure.markup)}</g>",
+        "<circle cx=\"87\" cy=\"96\" r=\"7\" fill=\"$CARD_ACCENT\"/>",
+        faces.bold.draw(kicker, 106.0, 105.0, 24.0, CARD_MUTED, 0.01),
+        words,
+        faces.bold.draw(NAME, 80.0, 528.0, 28.0, CARD_INK, 0.0),
+        faces.mono.draw(SITE_HOST, 80.0, 564.0, 24.0, CARD_MUTED, 0.0),
+        "</svg>",
+    ])
+}
+
+/// The number in a tag's attribute.
+priv fn tag_number(tag: str, name: str) -> f64 {
+    let at = find_at(tag, " $name=\"", 0) ?? return 0.0
+    let start = at + name.len() + 3
+    let end = find_at(tag, "\"", start) ?? tag.len()
+    (try std.num.parse_f64(tag[start..end])).ok() ?? 0.0
+}
+
+/// A cover drawing with its colours written on each element, from the classes it uses (see cover.blood).
+fn colour_figure(markup: str) -> str {
+    let out = ""
+    let parts = markup.split("<")
+    for i in 1..parts.len() {
+        let tag = "<${parts[i]}"
+        let classes = " ${between(tag, "class=\"", "\"") ?? ""} "
+        let bad = classes.contains(" bad ")
+        let zone = classes.contains(" zone ")
+        if tag.starts_with("<line") {
+            let ink = if bad { "stroke=\"$CARD_ALERT\" stroke-width=\"2.8\"" } else { "stroke=\"$CARD_INK\" stroke-width=\"2\" stroke-opacity=\".6\"" }
+            if classes.contains(" cut ") {
+                let ends: Vec<Pt> = [pt(tag_number(tag, "x1"), tag_number(tag, "y1")), pt(tag_number(tag, "x2"), tag_number(tag, "y2"))]
+                out.push("<path fill=\"none\" $ink stroke-linecap=\"round\" d=\"${dashes(ends, 3.0, 4.0)}\"/>")
+            } else {
+                out.push(tag.replace("<line", "<line $ink stroke-linecap=\"round\""))
+            }
+        } else if zone {
+            let edge = if tag.starts_with("<rect") {
+                rounded_edge(tag_number(tag, "x"), tag_number(tag, "y"), tag_number(tag, "width"), tag_number(tag, "height"), tag_number(tag, "rx"))
+            } else {
+                arc_points(pt(tag_number(tag, "cx"), tag_number(tag, "cy")), tag_number(tag, "r"), 0.0, 2.0 * std.f64.PI)
+            }
+            out.push("<path fill=\"none\" stroke=\"$CARD_INK\" stroke-width=\"1.6\" stroke-opacity=\".6\" d=\"${dashes(edge, 4.0, 5.0)}\"/>")
+        } else if classes.contains(" gate ") {
+            out.push(tag.replace("<rect", "<rect fill=\"$CARD_INK\""))
+        } else {
+            let paint = if bad { "fill=\"$CARD_ALERT\" stroke=\"$CARD_ALERT\"" } else if classes.contains(" hub ") { "fill=\"$CARD_ACCENT\" stroke=\"$CARD_ACCENT\"" } else { "fill=\"#fffefa\" stroke=\"$CARD_INK\"" }
+            let shape = if tag.starts_with("<rect") { "<rect" } else { "<circle" }
+            out.push(tag.replace(shape, "$shape $paint stroke-width=\"2.2\""))
+        }
+    }
+    out
+}
+
+/// Points along an arc, close enough together to look round.
+fn arc_points(c: Pt, r: f64, from: f64, to: f64) -> Vec<Pt> {
+    let steps = std.f64.ceil(std.f64.abs(to - from) * std.f64.max(r, 4.0)).to_u64() + 1
+    [pt(c.x + r * std.f64.cos(from + (to - from) * i.to_f64() / steps.to_f64()), c.y + r * std.f64.sin(from + (to - from) * i.to_f64() / steps.to_f64())) for i in 0..=steps]
+}
+
+/// The outline of a rounded rectangle, clockwise from its top edge, where SVG starts its dashes.
+fn rounded_edge(x: f64, y: f64, w: f64, h: f64, r: f64) -> Vec<Pt> {
+    let half = std.f64.PI / 2.0
+    let out = [pt(x + r, y)]
+    out.append_move(arc_points(pt(x + w - r, y + r), r, -half, 0.0))
+    out.append_move(arc_points(pt(x + w - r, y + h - r), r, 0.0, half))
+    out.append_move(arc_points(pt(x + r, y + h - r), r, half, 2.0 * half))
+    out.append_move(arc_points(pt(x + r, y + r), r, 2.0 * half, 3.0 * half))
+    out
+}
+
+/// A line through `points` cut into dashes: path data that draws `on`, skips `off`, and so on.
+fn dashes(points: Vec<Pt>, on: f64, off: f64) -> str {
+    let d = ""
+    let drawing = true
+    let left = on
+    d.push("M${fixed(points[0].x, 2)} ${fixed(points[0].y, 2)}")
+    for i in 1..points.len() {
+        let a = points[i - 1]
+        let b = points[i]
+        let length = std.f64.hypot(b.x - a.x, b.y - a.y)
+        let done = 0.0
+        while length - done > left {
+            done += left
+            let x = a.x + (b.x - a.x) * done / length
+            let y = a.y + (b.y - a.y) * done / length
+            d.push("${if drawing { "L" } else { "M" }}${fixed(x, 2)} ${fixed(y, 2)}")
+            drawing = !drawing
+            left = if drawing { on } else { off }
+        }
+        left -= length - done
+        if drawing { d.push("L${fixed(b.x, 2)} ${fixed(b.y, 2)}") }
+    }
+    d
+}
+
+/// The graph of every note, without names, for the site's own card.
+fn site_figure(vault: Vault) -> Figure {
+    let g = note_graph(vault.notes, "", Map.new(), 360.0, 360.0, .None)
+    let markup = concat([seg(pt(g.nodes[e.a].x, g.nodes[e.a].y), pt(g.nodes[e.b].x, g.nodes[e.b].y), "") for e in g.edges])
+    for n in g.nodes { markup.push("<circle class=\"n${when(n.hub, " hub")}\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(n.r * 1.6)}\"/>") }
+    Figure { markup, x: 0.0, y: 0.0, width: 360.0, height: 360.0 }
+}
+
+/// Every share card, under og/.
+pub fn add_share_cards(mut out: Output, vault: Vault, faces: Faces) fails { SiteError } {
+    out.files.insert("og/site.png", render_png(share_card(faces, HEADLINE, "Notes on AI security", site_figure(vault)), 1200, 630)?)
+    for n in vault.notes {
+        let time = n.reading_time()
+        let kicker = if time.is_empty() { "Note" } else { "Note · $time" }
+        // Covers have a little room round the drawing; the card shows the drawing, not the room.
+        let figure = Figure { markup: note_cover(n), x: 30.0, y: 20.0, width: 260.0, height: 180.0 }
+        out.files.insert("og/${n.id}.png", render_png(share_card(faces, n.title, kicker, figure), 1200, 630)?)
+    }
+}
+
+// The Pocket Card mark: a pocket's hem with a dashed U of stitching under it.
+
+fn pocket_mark(color: str, size: u64, weight: f64, background: str) -> str {
+    let stitch: Vec<Pt> = [pt(9.0, 12.0)]
+    stitch.append_move(arc_points(pt(16.0, 17.0), 7.0, std.f64.PI, 0.0))
+    stitch.push(pt(23.0, 12.0))
+    // The dashes follow the weight of the line, so the stitch reads the same at every size.
+    let d = dashes(stitch, weight * 1.15, weight * 1.35)
+    let ground = if background.is_empty() { "" } else { "<rect width=\"32\" height=\"32\" fill=\"$background\"/>" }
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$size\" height=\"$size\" viewBox=\"0 0 32 32\">$ground<g fill=\"none\" stroke=\"$color\" stroke-width=\"${num(weight)}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8H27\"/><path d=\"$d\"/></g></svg>"
+}
+
+/// The nine PNGs a Wallet pass needs, by file name. Sizes are in points; @2x and @3x cover retina screens.
+pub fn pocket_art() -> Vec<(str, Vec<u8>)> fails { SiteError } {
+    // The lock-screen icon, on the card's own colour; the logo beside "Pocket Card"; the thumbnail beside the name.
+    let art: Vec<(str, u64, str, f64, str)> = [("icon", 29, PASS_FOREGROUND, 2.0, PASS_BACKGROUND), ("logo", 32, "#8a857e", 2.0, ""), ("thumbnail", 90, "#c4beb5", 1.25, "")]
+    let out: Vec<(str, Vec<u8>)> = []
+    for a in art {
+        for scale in 1..=3 {
+            let size = a.1 * scale
+            let name = "${a.0}${if scale == 1 { "" } else { "@${scale}x" }}.png"
+            out.push((name, render_png(pocket_mark(a.2, size, a.3, a.4), size, size)?))
+        }
+    }
+    out
+}

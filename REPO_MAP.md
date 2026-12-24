@@ -1,4 +1,4 @@
-<!-- commit: eca89869 -->
+<!-- commit: d5b439f7 -->
 # suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Grove's landing page
 
 ## Stack
@@ -14,6 +14,7 @@ mermaid plugins. Tests: Vitest (unit + build) and Playwright (desktop + Pixel 7)
 - typecheck: `bun run typecheck` · lint: `bun run lint` · dead code: `bun run deadcode` (knip)
 - test: `bun run test` (Vitest; builds the site twice; `vitest.config.ts` runs `tests/build.test.ts` first because the `tests/quality` verifiers read the `dist/` it writes) · browser: `bun run test:browser` (builds, serves on 4322)
 - verifiers (need `dist/`): `bun run verify` · everything: `bun run check`
+- Blood version (published; needs Blood 0.0.21, and `blood pkg fetch` in `blood/` once): `bun run build:blood` → `blood/dist/` · in `blood/`: `blood check`, `blood test` · test it: `SITE_DIST=blood/dist bun run test` / `bun run test:browser` (behind `wrangler dev`) · publish: `bun run deploy`
 - Wallet art: `bun scripts/build-pocket-art.ts` · local pass: `bun scripts/build-wallet-pass.ts` · Wallet preview: `bun scripts/preview-wallet.ts`
 
 ## Layout
@@ -25,6 +26,7 @@ mermaid plugins. Tests: Vitest (unit + build) and Playwright (desktop + Pixel 7)
 - `src/swatchbook/design-systems.ts` — Swatchbook data.
 - `src/components/` (`site/`), `src/layouts/` (`SiteLayout`).
 - `content/` — the Obsidian vault and the only place notes live (inlined note illustrations in `content/illustrations/`; `[^1]` footnotes render natively, styled in `.prose` in `site.css`): every `.md` at any depth is a note, except in folders starting with `_` or `.` (`_templates/note.md`, `.obsidian/`); pasted images go to `attachments/`.
+- `blood/` — the same site in Blood, and the one Cloudflare serves (own README and tests). Reads `content/` and `public/`; its `data/`, `styles/`, `scripts/` are copies of what `src/` holds, so a change to `src/` has to be made there too.
 - `worker/` — `index.ts` routes `/api/wallet`; `json-post.ts` is the shared same-origin/JSON/rate-limit/8 KB gate.
 - `scripts/` — local Wallet tooling (`wallet-credentials.ts`, `dist-assets.ts`), `notes.ts` (the `notes` command), `git-hooks/pre-commit`.
 - `tests/` — unit/build tests; `tests/browser/` Playwright; `tests/quality/` SEO/AEO/readability/styling verifiers over `dist/`.
@@ -35,7 +37,7 @@ mermaid plugins. Tests: Vitest (unit + build) and Playwright (desktop + Pixel 7)
 - Forms: Pocket Card → `POST /api/wallet` (signs a pkpass).
 
 ## Conventions & gotchas
-- Covers: every published note needs its own drawing in `drawn` in `src/notes/cover.ts` (card, banner, og:image). No fallback: the build throws for a published note without one (`NOTES_ALLOW_MISSING_COVER=1` is for test fixtures only). Drafts need none until published.
+- Covers: every published note needs its own drawing in `drawn` in `src/notes/cover.ts` and again in `blood/cover.blood` (card, banner, og:image). No fallback: the build throws for a published note without one (`NOTES_ALLOW_MISSING_COVER=1` is for test fixtures only). Drafts need none until published.
 - Notes are written in Obsidian (vault = `content/`, `NOTES_DIRECTORY`). The file name is the title (`noteTitle`; a `title` property overrides it) and the address (`noteId`: "My Note.md" → `/notes/my-note`; a `slug` property pins it). `author` defaults to the site owner; `pubDate` is written by `bun run notes publish` on first publish, is today in local previews, and a published note without one fails the build on CI (`withNoteDefaults`). Tests read notes through `tests/note-files.ts`, never by file name. A `[[link]]` to a draft or unwritten note renders as plain text, not an error. `draft: true` keeps a note off the site; `%%comments%%` are stripped from pages, search, RSS and llms.txt.
 - Garden features on note pages: `NoteStage.astro` (growth stage from the optional `stage` frontmatter: seedling/budding/evergreen; "Planted" = `pubDate`, "Last tended" = `lastRevised()`), `NoteGraph.astro` (one graph component, every note named by its `short` frontmatter (else the title): with `here`, the note and its direct neighbours, 320×320 in the rail; without, every note, drawn once per home layout (580×400 from 1180px, 420×340 from 901px, 300×300 from 348px, 272×340 below, for 320px phones; CSS shows one so names stay 15px); only the hub's name is always drawn, every other note's name sits in the `.names` layer and shows while that note is pointed at or focused (so it scales with any number of notes); each name is placed clear of the hub's name and clamped inside the frame, and may overlap other names since only one shows at a time; notes are coloured by their `series` frontmatter (`--series-1..3` in `site.css`, biggest series first, no key under the drawing; no series = ink); the home graph zooms (pinch, ⌘/Ctrl+scroll, Safari gesture events, or the − + ⛶ bar overlaid in the drawing's bottom-right corner, which `noteGraph`'s `reserve` option keeps clear of notes and names by trying mirrored/turned layouts and off-centre fits) and pans by drag once zoomed: `.world` takes the transform and every `.pin` is scaled back about its note so dots and names stay at size; names fade in (most-linked from 1.5×, all from 2.2×) and are re-placed client-side like map labels (own spot, then right/left/below/above; a name with no free spot waits as `.crowded`); link lines use `--graph-line` for 3:1; the hub (most-linked note, or `here`) is solid with rings; node targets ≥44px; hover lighting is mouse/keyboard only so a tap opens the note; layout and label placement from `noteGraph` in `src/notes/graph.ts`, a d3-force simulation run at build time), `NotePreviews.astro` (hover cards for `.prose a.wikilink` and graph nodes, which open beside, above or below the drawing and stay closed when none fits; built with the page, mouse and keyboard only).
 - After changing the note schema in `src/content.config.ts`, the dev server can serve stale note data: stop it, delete `.astro/data-store.json` and `node_modules/.astro/data-store.json`, start again.
