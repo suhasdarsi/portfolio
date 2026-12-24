@@ -1,0 +1,569 @@
+namespace portfolio
+
+// The graph of notes, laid out the way Obsidian lays its graph out: a force simulation where linked notes pull together
+// and every note pushes the others away. It runs when the site is built, so the page gets a finished drawing and needs
+// no script to show it.
+//
+// The drawing shows what the notes are about: one note is the hub (the most-linked note, or the note being read), drawn
+// solid with rings around it; the rest are open circles sized by how many links they have. With labels on, the hub's name
+// is always drawn and every other name shows when its note is pointed at. Each name sits where it covers the fewest
+// circles and lines, and never the hub's name; since only one shows at a time, names may overlap each other.
+
+@derive(Copy)
+struct Rect {
+    left: f64
+    top: f64
+    right: f64
+    bottom: f64
+}
+
+pub struct GraphLabel {
+    lines: Vec<str>
+    /// Where the first line's baseline starts (or centres, or ends: see `anchor`).
+    x: f64
+    y: f64
+    anchor: str
+    /// The hub's name sits on a rounded tag so lines crossing behind it can't cut through it.
+    pill: Option<Rect>
+}
+
+pub struct GraphNode {
+    id: str
+    x: f64
+    y: f64
+    r: f64
+    /// Radius of the invisible target round the circle: at least 24 when the notes are named, so a finger gets 44px or more.
+    hit: f64
+    here: bool
+    hub: bool
+    label: Option<GraphLabel>
+}
+
+pub struct GraphEdge {
+    a: u64
+    b: u64
+    /// A gentle curve, bowed away from the middle of the drawing.
+    d: str
+    spoke: bool
+}
+
+pub struct NoteGraph {
+    width: f64
+    height: f64
+    nodes: Vec<GraphNode>
+    edges: Vec<GraphEdge>
+    /// Linked notes left out because the drawing would be too crowded.
+    hidden: u64
+}
+
+const MOST_NEIGHBOURS: u64 = 16 // more than this and the nodes touch at rail width
+const PADDING: f64 = 20.0
+const MIN_HIT: f64 = 24.0 // 48px across at full size, still over 44px when a narrow phone shrinks it a little
+// Label metrics: Paper Mono at 15px, line height 1.5. Widths are estimated, not measured; the estimate leans wide so labels
+// never collide in practice.
+const LABEL_LINE: f64 = 22.5
+const CHAR: f64 = 9.1
+const LABEL_CHARS: u64 = 16
+const LABEL_GAP: f64 = 8.0
+
+/// Splits a short name into at most two lines of about `most` characters.
+pub fn label_lines(text: str, most: u64) -> Vec<str> {
+    let lines = wrap_words(text, most)
+    if lines.len() <= 2 { return lines }
+    let rest = std.text.join([l.clone() for l in lines[1..]], " ")
+    let cut = ""
+    let n: u64 = 0
+    for c in rest.chars() {
+        n += 1
+        if n < most { cut.push_scalar(c) }
+    }
+    [lines[0].clone(), "${cut.trim_end()}…"]
+}
+
+fn overlap(a: Rect, b: Rect) -> f64 {
+    std.f64.max(0.0, std.f64.min(a.right, b.right) - std.f64.max(a.left, b.left)) * std.f64.max(0.0, std.f64.min(a.bottom, b.bottom) - std.f64.max(a.top, b.top))
+}
+
+fn grown(b: Rect, by: f64) -> Rect { Rect { left: b.left - by, top: b.top - by, right: b.right + by, bottom: b.bottom + by } }
+
+fn holds(b: Rect, p: Pt) -> bool { p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom }
+
+struct Curve {
+    d: str
+    /// Points along the curve, for checking where labels would cover a line.
+    points: Vec<Pt>
+}
+
+fn curve_between(a: GraphNode, b: GraphNode, cx: f64, cy: f64) -> Curve {
+    let mx = (a.x + b.x) / 2.0
+    let my = (a.y + b.y) / 2.0
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let length = std.f64.hypot(dx, dy)
+    if length == 0.0 { length = 1.0 }
+    let nx = -dy / length
+    let ny = dx / length
+    if (mx - cx) * nx + (my - cy) * ny < 0.0 {
+        nx = -nx
+        ny = -ny
+    }
+    let bow = length * 0.08
+    let qx = mx + nx * bow
+    let qy = my + ny * bow
+    let points: Vec<Pt> = []
+    for i in 1..12 {
+        let t = i.to_f64() / 12.0
+        let u = 1.0 - t
+        points.push(Pt { x: u * u * a.x + 2.0 * u * t * qx + t * t * b.x, y: u * u * a.y + 2.0 * u * t * qy + t * t * b.y })
+    }
+    Curve { d: "M${num(a.x)} ${num(a.y)}Q${num(js_round(qx))} ${num(js_round(qy))} ${num(b.x)} ${num(b.y)}", points }
+}
+
+struct LabelItem {
+    node: u64
+    pill: bool
+    lines: Vec<str>
+    w: f64
+    h: f64
+    spots: Vec<Rect>
+    at: Option<u64>
+}
+
+/// Candidate spots for a w by h label round a circle: below, above, right, left and the four corners, then the corners
+/// slid level with the circle, close to it and a little further out.
+fn label_spots(n: GraphNode, w: f64, h: f64) -> Vec<Rect> {
+    let spots: Vec<Rect> = []
+    let distances: [f64; 2] = [n.r + LABEL_GAP, n.r + LABEL_GAP + 14.0]
+    for d in distances {
+        let c = d * 0.7
+        let corners: Vec<(f64, f64)> = [
+            (n.x - w / 2.0, n.y + d), (n.x - w / 2.0, n.y - d - h), (n.x + d, n.y - h / 2.0), (n.x - d - w, n.y - h / 2.0),
+            (n.x + c, n.y + c), (n.x - c - w, n.y + c), (n.x + c, n.y - c - h), (n.x - c - w, n.y - c - h),
+            (n.x - w + d, n.y + d), (n.x - d, n.y + d), (n.x - w + d, n.y - d - h), (n.x - d, n.y - d - h),
+        ]
+        for p in corners { spots.push(Rect { left: p.0, top: p.1, right: p.0 + w, bottom: p.1 + h }) }
+    }
+    spots
+}
+
+struct Crowd {
+    circles: Vec<Rect>
+    /// Each tap target as roughly the square inside its circle, so a name may sit by the circle's corner.
+    targets: Vec<Rect>
+    curves: Vec<Curve>
+    width: f64
+    height: f64
+    /// The corner kept clear for the zoom buttons.
+    corner: Option<Rect>
+}
+
+/// How much a label at spot `spot` covers.
+fn label_cost(items: Vec<LabelItem>, me: u64, spot: u64, crowd: Crowd) -> f64 {
+    let item = items.get_view(me) ?? items[0]
+    let b = item.spots[spot]
+    let cost: f64 = 0.0
+    for i in 0..items.len() {
+        if i == me { continue }
+        // Only the hub's name is always on show, so a name only has to keep clear of that one.
+        if !items[i].pill { continue }
+        if items[i].at is .Some(at) { cost += overlap(grown(b, 3.0), items[i].spots[at]) * 60.0 }
+    }
+    for i in 0..crowd.circles.len() {
+        if i != item.node { cost += overlap(b, crowd.circles[i]) * 20.0 }
+    }
+    // A name under the zoom buttons couldn't be read.
+    if crowd.corner is .Some(corner) { cost += overlap(grown(b, 2.0), corner) * 40.0 }
+    // Another note's tap target over a name would open that note when the name is tapped.
+    for i in 0..crowd.targets.len() {
+        if i != item.node { cost += overlap(b, crowd.targets[i]) * 4.0 }
+    }
+    // A line through a name is worse than a little crowding; under the hub's tag a line just disappears.
+    for c in crowd.curves {
+        for p in c.points {
+            if holds(b, p) { cost += if item.pill { 150.0 } else { 300.0 } }
+        }
+    }
+    let out = std.f64.max(0.0, 4.0 - b.left) + std.f64.max(0.0, b.right - (crowd.width - 4.0)) + std.f64.max(0.0, 4.0 - b.top) + std.f64.max(0.0, b.bottom - (crowd.height - 4.0))
+    // Spots further out cost a little, so a label stays by its circle when there's room.
+    cost + out * item.h * 50.0 + (if spot >= 12 { 40.0 } else { 0.0 })
+}
+
+/// Places every label at whichever spot round its circle covers the least. A first pass goes hub first, then the busiest
+/// notes; two more passes move each label again now that all the others are known. Returns how much is still covered, so
+/// callers can compare layouts.
+fn place_labels(mut nodes: Vec<GraphNode>, curves: Vec<Curve>, texts: Map<str, str>, width: f64, height: f64, corner: Option<Rect>) -> f64 {
+    let circles = [Rect { left: n.x - n.r - 3.0, top: n.y - n.r - 3.0, right: n.x + n.r + 3.0, bottom: n.y + n.r + 3.0 } for n in nodes]
+    let targets = [grown(Rect { left: n.x, top: n.y, right: n.x, bottom: n.y }, n.hit * 0.75) for n in nodes]
+    let crowd = Crowd { circles, targets, curves: curves.clone(), width, height, corner }
+
+    let order: Vec<(bool, f64, u64)> = [(nodes[i].hub, nodes[i].r, i) for i in 0..nodes.len()]
+    order.sort_by { a, b => if a.0 != b.0 { if a.0 { .Less } else { .Greater } } else if a.1 != b.1 { if a.1 > b.1 { .Less } else { .Greater } } else { a.2.cmp(b.2) } }
+    let items: Vec<LabelItem> = []
+    for o in order {
+        let n = nodes[o.2].clone()
+        let .Some(text) = texts.lookup(n.id) else { continue }
+        // The hub's tag takes a longer line: a tag split in two reads as two things.
+        let lines = label_lines(text, if n.hub { 24 } else { LABEL_CHARS })
+        let longest: u64 = 0
+        for l in lines { longest = std.num.max(longest, js_length(l)) }
+        let text_w = longest.to_f64() * CHAR
+        let tall = lines.len().to_f64() * LABEL_LINE
+        let w = if n.hub { text_w + 28.0 } else { text_w }
+        let h = if n.hub { tall + 7.5 } else { tall }
+        items.push(LabelItem { node: o.2, pill: n.hub, lines, w, h, spots: label_spots(n, w, h), at: .None })
+    }
+
+    let total: f64 = 0.0
+    for _pass in 0..3 {
+        total = 0.0
+        for i in 0..items.len() {
+            items[i].at = .None
+            let best: u64 = 0
+            let best_cost = std.f64.INFINITY
+            for spot in 0..items[i].spots.len() {
+                let c = label_cost(items, i, spot, crowd)
+                if c < best_cost {
+                    best = spot
+                    best_cost = c
+                }
+            }
+            items[i].at = .Some(best)
+            total += best_cost
+        }
+    }
+
+    for item in items {
+        // A name that still runs off the drawing is slid back inside it, with 1px of slack so rounding can't push it out.
+        let spot = item.spots[item.at ?? 0]
+        let dx = std.f64.max(0.0, 1.0 - spot.left) - std.f64.max(0.0, spot.right - (width - 1.0))
+        let dy = std.f64.max(0.0, 1.0 - spot.top) - std.f64.max(0.0, spot.bottom - (height - 1.0))
+        let b = Rect { left: spot.left + dx, top: spot.top + dy, right: spot.right + dx, bottom: spot.bottom + dy }
+        let x = nodes[item.node].x
+        let r = nodes[item.node].r
+        let middle = js_round(b.left + item.w / 2.0)
+        nodes[item.node].label = .Some(if item.pill {
+            let left = js_round(b.left)
+            let top = js_round(b.top)
+            GraphLabel { lines: item.lines.clone(), x: middle, y: js_round(b.top + 20.0), anchor: "middle", pill: .Some(Rect { left, top, right: left + js_round(item.w), bottom: top + item.h }) }
+        } else if b.right <= x - r {
+            GraphLabel { lines: item.lines.clone(), x: js_round(b.right), y: js_round(b.top + 16.0), anchor: "end", pill: .None }
+        } else if b.left >= x + r {
+            GraphLabel { lines: item.lines.clone(), x: js_round(b.left), y: js_round(b.top + 16.0), anchor: "start", pill: .None }
+        } else {
+            GraphLabel { lines: item.lines.clone(), x: middle, y: js_round(b.top + 16.0), anchor: "middle", pill: .None }
+        })
+    }
+    total
+}
+
+struct Spread {
+    xs: Vec<f64>
+    ys: Vec<f64>
+}
+
+fn span(v: Vec<f64>) -> f64 { most_of(v) - least_of(v) }
+
+/// How much of the notes, with a little room round each, sits in the kept-clear corner.
+fn crowding(at: Spread, nodes: Vec<GraphNode>, corner: Rect) -> f64 {
+    let sum: f64 = 0.0
+    for i in 0..nodes.len() { sum += overlap(grown(Rect { left: at.xs[i], top: at.ys[i], right: at.xs[i], bottom: at.ys[i] }, nodes[i].r + 6.0), corner) }
+    sum
+}
+
+/// `at` fitted the plain way: centred, with PADDING all round.
+fn placed(at: Spread, width: f64, height: f64) -> Spread {
+    let left = least_of(at.xs)
+    let top = least_of(at.ys)
+    let span_x = span(at.xs)
+    let span_y = span(at.ys)
+    let scale = std.f64.min((width - PADDING * 2.0) / std.f64.max(span_x, 1.0), (height - PADDING * 2.0) / std.f64.max(span_y, 1.0))
+    Spread { xs: [(width - span_x * scale) / 2.0 + (x - left) * scale for x in at.xs], ys: [(height - span_y * scale) / 2.0 + (y - top) * scale for y in at.ys] }
+}
+
+/// A force layout has no up or down, so turn it to whichever angle lets it fill the frame best. With a corner to keep
+/// clear it has no left or right either: try it mirrored and turned all the way round, and of the turns that fill the
+/// frame nearly as well as the best, keep the one that leaves the corner emptiest.
+fn best_turn(bodies: Vec<Body>, nodes: Vec<GraphNode>, width: f64, height: f64, corner: Option<Rect>) -> Spread {
+    let turns: Vec<(f64, Spread)> = []
+    let mirrors: Vec<f64> = if corner.is_some() { [1.0, -1.0] } else { [1.0] }
+    let steps: u64 = if corner.is_some() { 24 } else { 12 }
+    for mirror in mirrors {
+        for step in 0..steps {
+            let a = (step * 15).to_f64() * std.f64.PI / 180.0
+            let cos = std.f64.cos(a)
+            let sin = std.f64.sin(a)
+            let turned = Spread { xs: [b.x * mirror * cos - b.y * sin for b in bodies], ys: [b.x * mirror * sin + b.y * cos for b in bodies] }
+            let fill = std.f64.min(width / std.f64.max(span(turned.xs), 1.0), height / std.f64.max(span(turned.ys), 1.0))
+            turns.push((fill, turned))
+        }
+    }
+    let best: u64 = 0
+    for i in 0..turns.len() { if turns[i].0 > turns[best].0 + 0.000000001 { best = i } }
+    if corner is .Some(box) {
+        let enough = turns[best].0 * 0.9
+        let least = std.f64.INFINITY
+        for i in 0..turns.len() {
+            if turns[i].0 < enough { continue }
+            let c = crowding(placed(turns[i].1, width, height), nodes, box)
+            if c < least - 0.000000001 {
+                least = c
+                best = i
+            }
+        }
+    }
+    turns[best].1.clone()
+}
+
+/// The margins a drawing is fitted with. `along` places it in the room they leave: 0.5 centres it, 0 pushes it to the
+/// left or top, away from the kept-clear corner.
+@derive(Copy)
+struct Fit {
+    x: f64
+    y: f64
+    along_x: f64 = 0.5
+    along_y: f64 = 0.5
+}
+
+/// Moves the nodes to the finished layout, scaled into the frame, and draws the links. Also returns how far `along` moved
+/// the drawing from the middle.
+fn fit_frame(mut nodes: Vec<GraphNode>, at: Spread, pairs: Vec<(u64, u64)>, width: f64, height: f64, fit: Fit, most: f64) -> (Vec<Curve>, f64) {
+    let left = least_of(at.xs)
+    let top = least_of(at.ys)
+    let span_x = span(at.xs)
+    let span_y = span(at.ys)
+    let scale = std.f64.min(std.f64.min((width - fit.x * 2.0) / std.f64.max(span_x, 1.0), (height - fit.y * 2.0) / std.f64.max(span_y, 1.0)), most)
+    let room_x = width - fit.x * 2.0 - span_x * scale
+    let room_y = height - fit.y * 2.0 - span_y * scale
+    let x0 = fit.x + room_x * fit.along_x
+    let y0 = fit.y + room_y * fit.along_y
+    for i in 0..nodes.len() {
+        nodes[i].x = js_round(x0 + (at.xs[i] - left) * scale)
+        nodes[i].y = js_round(y0 + (at.ys[i] - top) * scale)
+    }
+    let shift = std.f64.abs(room_x * (0.5 - fit.along_x)) + std.f64.abs(room_y * (0.5 - fit.along_y))
+    ([curve_between(nodes[p.0], nodes[p.1], width / 2.0, height / 2.0) for p in pairs], shift)
+}
+
+/// A note in the kept-clear corner would sit under the buttons, so it costs far more than any crowding; a line through it
+/// a little.
+fn corner_cost(nodes: Vec<GraphNode>, curves: Vec<Curve>, corner: Option<Rect>) -> f64 {
+    let .Some(box) = corner else { return 0.0 }
+    let through: f64 = 0.0
+    for c in curves { for p in c.points { if holds(box, p) { through += 30.0 } } }
+    crowding(Spread { xs: [n.x for n in nodes], ys: [n.y for n in nodes] }, nodes, box) * 200.0 + through
+}
+
+/// In a small drawing the hidden names can otherwise squeeze the dots into a cluster. This keeps each dot clear of its
+/// neighbours' tap targets.
+fn overlap_cost(nodes: Vec<GraphNode>) -> f64 {
+    let cost: f64 = 0.0
+    for i in 0..nodes.len() {
+        for j in 0..i {
+            let clear = std.f64.max(nodes[i].hit + nodes[j].r, nodes[j].hit + nodes[i].r) + 2.0
+            let short = std.f64.max(0.0, clear - std.f64.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y))
+            cost += short * short
+        }
+    }
+    cost * 500.0
+}
+
+fn clearance(a: GraphNode, b: GraphNode) -> f64 { std.f64.max(a.hit + b.r, b.hit + a.r) + 2.0 }
+
+fn is_crowded(nodes: Vec<GraphNode>) -> bool {
+    for i in 0..nodes.len() {
+        for j in 0..i { if std.f64.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y) < clearance(nodes[i], nodes[j]) { return true } }
+    }
+    false
+}
+
+/// The curves and names for where the notes now are.
+fn redraw(mut nodes: Vec<GraphNode>, pairs: Vec<(u64, u64)>, labels: Map<str, str>, width: f64, height: f64, corner: Option<Rect>) -> Vec<Curve> {
+    let curves = [curve_between(nodes[p.0], nodes[p.1], width / 2.0, height / 2.0) for p in pairs]
+    let _ = place_labels(mut nodes, curves, labels, width, height, corner)
+    curves
+}
+
+fn hub_tag(nodes: Vec<GraphNode>) -> Option<Rect> {
+    for n in nodes {
+        if n.hub && n.label is .Some(label) { return label.pill }
+    }
+    .None
+}
+
+fn is_under(n: GraphNode, tag: Option<Rect>) -> bool {
+    if tag is .Some(t) { return !n.hub && n.x + n.r > t.left && n.x - n.r < t.right && n.y + n.r > t.top && n.y - n.r < t.bottom }
+    false
+}
+
+fn any_under(nodes: Vec<GraphNode>, tag: Option<Rect>) -> bool {
+    for n in nodes { if is_under(n, tag) { return true } }
+    false
+}
+
+/// Moves a note out from under the hub's tag by the shortest way that still leaves it inside the frame.
+fn move_out(mut n: GraphNode, t: Rect, width: f64, height: f64) {
+    let ways = [Pt { x: t.left - n.r - 2.0, y: n.y }, Pt { x: t.right + n.r + 2.0, y: n.y }, Pt { x: n.x, y: t.top - n.r - 2.0 }, Pt { x: n.x, y: t.bottom + n.r + 2.0 }]
+    let from = Pt { x: n.x, y: n.y }
+    let shortest = std.f64.INFINITY
+    for way in ways {
+        if way.x < PADDING || way.x > width - PADDING || way.y < PADDING || way.y > height - PADDING { continue }
+        let d = std.f64.abs(way.x - from.x) + std.f64.abs(way.y - from.y)
+        if d < shortest {
+            shortest = d
+            n.x = way.x
+            n.y = way.y
+        }
+    }
+}
+
+/// Nudges apart what no margin could keep clear, so a tap on a dot always opens that dot's note. Only crowded notes move,
+/// and they stay inside the frame and out of the kept-clear corner. The hub's tag is always on show and opens the hub, so
+/// given the tag, notes move out from under it while the hub stays put. Returns whether anything moved.
+fn separate(mut nodes: Vec<GraphNode>, width: f64, height: f64, corner: Option<Rect>, tag: Option<Rect>) -> bool {
+    let moved = false
+    for _ in 0..300 {
+        if !is_crowded(nodes) && !any_under(nodes, tag) { break }
+        moved = true
+        for i in 0..nodes.len() {
+            for j in 0..i {
+                let dx = nodes[i].x - nodes[j].x
+                let dy = nodes[i].y - nodes[j].y
+                let distance = std.f64.hypot(dx, dy)
+                // 2 more than needed, so rounding can't undo it.
+                let push = (clearance(nodes[i], nodes[j]) + 2.0 - distance) / 2.0
+                if push <= 1.0 { continue }
+                let ux = if distance > 0.0 { dx / distance } else { 1.0 }
+                let uy = if distance > 0.0 { dy / distance } else { 0.0 }
+                let for_i = if tag.is_some() && nodes[i].hub { 0.0 } else if tag.is_some() && nodes[j].hub { push * 2.0 } else { push }
+                let for_j = push * 2.0 - for_i
+                nodes[i].x += ux * for_i
+                nodes[i].y += uy * for_i
+                nodes[j].x -= ux * for_j
+                nodes[j].y -= uy * for_j
+            }
+        }
+        for i in 0..nodes.len() {
+            if tag is .Some(t) && is_under(nodes[i], tag) { move_out(mut nodes[i], t, width, height) }
+            nodes[i].x = std.f64.min(width - PADDING, std.f64.max(PADDING, nodes[i].x))
+            nodes[i].y = std.f64.min(height - PADDING, std.f64.max(PADDING, nodes[i].y))
+            if corner is .Some(box) {
+                let left = nodes[i].x + nodes[i].r + 6.0 - box.left
+                let up = nodes[i].y + nodes[i].r + 6.0 - box.top
+                if left > 0.0 && up > 0.0 { if left < up { nodes[i].x -= left } else { nodes[i].y -= up } }
+            }
+        }
+        for i in 0..nodes.len() {
+            nodes[i].x = js_round(nodes[i].x)
+            nodes[i].y = js_round(nodes[i].y)
+        }
+    }
+    moved
+}
+
+/// With `here` (a note's id), the drawing is that note and only the notes linked with it, with only its own links.
+/// With "" it is every note and every link. `labels` holds short names by note id; empty, nothing is named.
+/// `reserve` is the size of a box in the bottom-right corner kept clear for the zoom buttons.
+pub fn note_graph(notes: Vec<Note>, here: str, labels: Map<str, str>, width: f64, height: f64, reserve: Option<(f64, f64)>) -> NoteGraph {
+    let corner: Option<Rect> = if reserve is .Some(r) { .Some(Rect { left: width - r.0, top: height - r.1, right: width, bottom: height }) } else { .None }
+    // Sorted, so the drawing doesn't depend on the order the notes were loaded in.
+    let around: Vec<str> = []
+    let degree: Map<str, u64> = Map.new()
+    let links: Map<str, Vec<str>> = Map.new()
+    for note in notes {
+        let near = note.neighbours()
+        degree.insert(note.id.clone(), near.len())
+        let to = note.links_to.clone()
+        to.sort()
+        links.insert(note.id.clone(), to)
+        if here.is_empty() { around.push(note.id.clone()) } else if note.id == here { around = near }
+    }
+    around.sort()
+    let shown: Vec<str> = if here.is_empty() { [] } else { [here.clone()] }
+    for i in 0..around.len() {
+        if here.is_empty() || i < MOST_NEIGHBOURS { shown.push(around[i].clone()) }
+    }
+    if shown.is_empty() { return NoteGraph { width, height, nodes: [], edges: [], hidden: 0 } }
+    let hidden = if here.is_empty() { 0 } else { around.len() + 1 - shown.len() }
+    let hub_id = shown[0].clone()
+    if here.is_empty() {
+        for id in shown {
+            let d = degree.lookup(id) ?? 0
+            let best = degree.lookup(hub_id) ?? 0
+            if d > best || (d == best && id < hub_id) { hub_id = id.clone() }
+        }
+    }
+
+    let nodes: Vec<GraphNode> = []
+    let bodies: Vec<Body> = []
+    for i in 0..shown.len() {
+        let id = shown[i].clone()
+        let hub = id == hub_id
+        // Bigger for each link, up to a limit so a very well-linked note doesn't swallow its neighbours.
+        let r = if hub { 10.0 } else { std.f64.min(3.0 + (degree.lookup(id) ?? 0).to_f64() * 1.2, 9.0) }
+        let angle = i.to_f64() / shown.len().to_f64() * std.f64.PI * 2.0
+        bodies.push(Body { x: std.f64.cos(angle) * 40.0, y: std.f64.sin(angle) * 40.0, r: r + 6.0 })
+        nodes.push(GraphNode { here: id == here, hub, r, hit: if labels.is_empty() { r + 8.0 } else { std.f64.max(r + 10.0, MIN_HIT) }, x: 0.0, y: 0.0, label: .None, id })
+    }
+
+    let pairs: Vec<(u64, u64)> = []
+    for a in 0..nodes.len() {
+        for id in links.lookup(nodes[a].id) ?? [] {
+            let .Some(b) = shown.find_index({ s => s == id }) else { continue }
+            if a == b || pairs.contains((a, b)) || pairs.contains((b, a)) || (!here.is_empty() && !nodes[a].here && !nodes[b].here) { continue }
+            pairs.push((a, b))
+        }
+    }
+
+    // Pulled to the middle less along the frame's long side, so the drawing spreads to the frame's shape.
+    let forces = Forces { distance: 60.0, charge: -220.0, pull_x: 0.08 * std.f64.sqrt(height / width), pull_y: 0.08 * std.f64.sqrt(width / height) }
+    simulate(mut bodies, pairs, forces, 300)
+    let at = best_turn(bodies, nodes, width, height, corner)
+
+    // A link is drawn no longer than half the frame, so two or three notes don't stretch corner to corner.
+    let mean_link: f64 = 60.0
+    if !pairs.is_empty() { mean_link = mean([std.f64.hypot(at.xs[p.0] - at.xs[p.1], at.ys[p.0] - at.ys[p.1]) for p in pairs]) }
+    let most = if labels.is_empty() { 2.5 } else { std.f64.min(width, height) * 0.5 / std.f64.max(mean_link, 1.0) }
+    let (curves, _) = fit_frame(mut nodes, at, pairs, width, height, Fit { x: PADDING, y: PADDING }, most)
+    if !labels.is_empty() {
+        let kept = Fit { x: PADDING, y: PADDING }
+        // Try a range of side and top margins (names are wide and short, so the two differ) and keep the pair whose names
+        // cover the least: more margin leaves room for names at the edges, less keeps the drawing large.
+        let best = std.f64.INFINITY
+        let sides: [f64; 6] = [28.0, 44.0, 60.0, 76.0, 92.0, 108.0]
+        let tops: [f64; 5] = [24.0, 36.0, 48.0, 60.0, 72.0]
+        let alongs: Vec<f64> = if corner.is_some() { [0.5, 0.25, 0.0] } else { [0.5] }
+        for x in sides {
+            for y in tops {
+                for along_x in alongs {
+                    for along_y in alongs {
+                        let fit = Fit { x, y, along_x, along_y }
+                        let (curves, shift) = fit_frame(mut nodes, at, pairs, width, height, fit, most)
+                        // Each pixel of margin costs about as much as a little crowding, so a few notes spread out.
+                        // Off-centre costs like margin does, so the drawing only moves aside when the corner needs it.
+                        let cost = place_labels(mut nodes, curves, labels, width, height, corner) + (x + y + shift) * 25.0 + corner_cost(nodes, curves, corner) + overlap_cost(nodes)
+                        if cost < best {
+                            best = cost
+                            kept = fit
+                        }
+                    }
+                }
+            }
+        }
+        let (fitted, _) = fit_frame(mut nodes, at, pairs, width, height, kept, most)
+        curves = fitted
+        let _ = separate(mut nodes, width, height, corner, .None)
+        curves = redraw(mut nodes, pairs, labels, width, height, corner)
+        // Moving notes can change where the tag fits best, so look again until it covers nothing.
+        for _ in 0..10 {
+            let tag = hub_tag(nodes)
+            if !separate(mut nodes, width, height, corner, tag) { break }
+            curves = redraw(mut nodes, pairs, labels, width, height, corner)
+        }
+    }
+    let edges: Vec<GraphEdge> = []
+    for i in 0..pairs.len() {
+        let (a, b) = pairs[i]
+        edges.push(GraphEdge { a, b, d: curves[i].d.clone(), spoke: nodes[a].hub || nodes[b].hub })
+    }
+    NoteGraph { width, height, nodes, edges, hidden }
+}

@@ -1,0 +1,10 @@
+/* @global */
+.sdot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 999px; background: var(--c, var(--ink)); }
+[data-series="1"] { --c: var(--series-1); }
+[data-series="2"] { --c: var(--series-2); }
+[data-series="3"] { --c: var(--series-3); }
+/* The graph column is as wide as the drawing shown at each width (580, then 420; see NoteGraph), so names stay 15px. */
+.cat-t { display: flex; gap: 12px; align-items: baseline; }
+.cat-t .sdot { translate: 0 -2px; }
+.cat-row:hover .cat-t span, .cat-row:focus-visible .cat-t span, .cat-row.lit .cat-t span { color: var(--accent-text); }
+@media (max-width: 900px) { .cat-d { padding-left: 22px; } }

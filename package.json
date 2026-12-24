@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "deploy": "bun run build && bunx wrangler deploy",
+    "build:blood": "cd blood && blood run -- build",
+    "deploy": "bun run build:blood && bunx wrangler deploy",
     "preview": "astro preview",
     "astro": "astro",
     "test": "vitest run",

@@ -1,0 +1,187 @@
+namespace portfolio
+
+// Text helpers shared by every module: escaping, slugs, JavaScript-style numbers, JSON and URL encoding.
+
+/// Escapes text for HTML content and double-quoted attributes. The two marker bytes the template engine
+/// uses (see html.blood) are dropped, so content can never forge one.
+pub fn esc(s: str) -> str {
+    let out = std.text.Builder.with_capacity(s.len() + 16)
+    let from: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let entity = if c == '&' { "&amp;" } else if c == '<' { "&lt;" } else if c == '>' { "&gt;" } else if c == '"' { "&quot;" } else { "" }
+        let marker: bool = c > 0 && c < 5
+        if entity.is_empty() && !marker { continue }
+        out.push_str_range(s, from, i - from)
+        out.push_str(entity)
+        from = i + 1
+    }
+    out.push_str_range(s, from, s.len() - from)
+    out.finish()
+}
+
+/// ` name="value"` with the value escaped.
+pub fn attr(name: str, value: str) -> str { " $name=\"${esc(value)}\"" }
+
+/// `text` when `on`, otherwise nothing.
+pub fn when(on: bool, text: str) -> str { if on { text.clone() } else { "" } }
+
+pub fn concat(parts: Vec<str>) -> str { std.text.join(parts, "") }
+
+/// Rounds half up, as JavaScript's Math.round does.
+pub fn js_round(x: f64) -> f64 { std.f64.floor(x + 0.5) }
+
+/// Rounded to one decimal place.
+pub fn round1(x: f64) -> f64 { js_round(x * 10.0) / 10.0 }
+
+/// A number as JavaScript prints it: 3, not 3.0.
+pub fn num(x: f64) -> str {
+    if x == 0.0 { return "0" }
+    let whole = std.f64.floor(x)
+    if whole == x && std.f64.abs(x) < 1000000000000000.0 { return "${x.to_i64()}" }
+    let s = ""
+    s.push_f64_shortest(x)
+    s
+}
+
+/// A number with a fixed count of decimals.
+pub fn fixed(x: f64, places: u64) -> str { std.text.fmt_f64_fixed(x, places) }
+
+// Latin letters with a mark, and the plain letter each decomposes to. Slugs keep a-z and 0-9 only, so this is
+// all of Unicode's NFKD that can change one for the languages the site is written in.
+const PLAIN: [(str, str); 27] = [
+    ("àáâãäåāăąǎ", "a"), ("ÀÁÂÃÄÅĀĂĄǍ", "A"), ("çćĉċč", "c"), ("ÇĆĈĊČ", "C"), ("ďḍ", "d"), ("ĎḌ", "D"),
+    ("èéêëēĕėęě", "e"), ("ÈÉÊËĒĔĖĘĚ", "E"), ("ĝğġģ", "g"), ("ĜĞĠĢ", "G"), ("ìíîïĩīĭį", "i"), ("ÌÍÎÏĨĪĬĮİ", "I"),
+    ("ñńņňṇ", "n"), ("ÑŃŅŇṆ", "N"), ("òóôõöōŏő", "o"), ("ÒÓÔÕÖŌŎŐ", "O"), ("ŕŗřṛ", "r"), ("ŔŖŘṚ", "R"),
+    ("śŝşšșṣ", "s"), ("ŚŜŞŠȘṢ", "S"), ("ţťțṭ", "t"), ("ŢŤȚṬ", "T"), ("ùúûüũūŭůűų", "u"), ("ÙÚÛÜŨŪŬŮŰŲ", "U"),
+    ("ýÿŷ", "y"), ("źżž", "z"), ("ŹŻŽ", "Z"),
+]
+
+/// Letters without their accents: "Café" becomes "Cafe".
+pub fn unaccent(s: str) -> str {
+    if s.is_ascii() { return s.clone() }
+    let out = ""
+    for c in s.chars() {
+        // Combining marks go; the letter before one stays.
+        if c >= 0x300 && c <= 0x36f { continue }
+        let letter = std.text.from_scalar(c)
+        let plain = ""
+        for i in 0..PLAIN.len() {
+            if PLAIN[i].0.contains(letter) { plain = PLAIN[i].1.clone() }
+        }
+        out.push(if plain.is_empty() { letter } else { plain })
+    }
+    out
+}
+
+/// URL slug for a name: "HashiCorp Vault" becomes "hashicorp-vault", "Detection & response" becomes
+/// "detection-and-response".
+pub fn slugify(value: str) -> str {
+    let plain = unaccent(value).lower().replace("&", " and ")
+    let out = ""
+    let gap = false
+    for i in 0..plain.len() {
+        let c = plain.byte(i)
+        if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+            if gap && !out.is_empty() { out.push("-") }
+            gap = false
+            out.push_byte(c)
+        } else {
+            gap = true
+        }
+    }
+    out
+}
+
+/// The id a Markdown heading gets, as GitHub makes them: lower case, punctuation dropped, spaces to hyphens.
+pub fn heading_slug(text: str) -> str {
+    let out = ""
+    for c in text.lower().chars() {
+        if c == ' ' { out.push("-") } else if c == '-' || c == '_' || std.text.is_alphanumeric(std.text.Char(c)) { out.push_scalar(c) }
+    }
+    out
+}
+
+/// The heading part of a [[note#Heading]] link: unlike `heading_slug`, runs of spaces make one hyphen.
+pub fn link_fragment(text: str) -> str {
+    let kept = ""
+    for c in unaccent(text).lower().chars() {
+        let space = std.text.is_whitespace(std.text.Char(c))
+        if space { kept.push(" ") } else if c == '-' || std.text.is_alphanumeric(std.text.Char(c)) { kept.push_scalar(c) }
+    }
+    std.text.join(kept.split_whitespace(), "-")
+}
+
+/// Percent-encodes everything encodeURIComponent does.
+pub fn encode_component(s: str) -> str { percent(s, "-_.!~*'()") }
+
+/// Percent-encodes what encodeURI does, leaving the characters that shape an address.
+pub fn encode_uri(s: str) -> str { percent(s, "-_.!~*'();/?:@&=+$$,#") }
+
+priv fn percent(s: str, keep: str) -> str {
+    let out = ""
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if std.text.is_ascii_alnum(c) || (c < 128 && keep.contains(std.text.from_scalar(c.to_u32()))) {
+            out.push_byte(c)
+        } else {
+            out.push("%")
+            out.push_hex_u64_upper(c.to_u64(), 2)
+        }
+    }
+    out
+}
+
+/// Percent-decoded text; text that isn't validly encoded comes back as it was.
+pub fn safe_decode(s: str) -> str {
+    if !s.contains("%") { return s.clone() }
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) == '%' {
+            if i + 2 >= s.len() { return s.clone() }
+            let a = hex_digit(s.byte(i + 1))
+            let b = hex_digit(s.byte(i + 2))
+            if a > 15 || b > 15 { return s.clone() }
+            out.push(a * 16 + b)
+            i += 3
+        } else {
+            out.push(s.byte(i))
+            i += 1
+        }
+    }
+    out.to_str() ?? s.clone()
+}
+
+/// The value of a hex digit, or 255.
+priv fn hex_digit(c: u8) -> u8 {
+    if c >= '0' && c <= '9' { return c - '0' }
+    if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
+    if c >= 'A' && c <= 'F' { return c - 'A' + 10 }
+    255
+}
+
+/// A JSON string literal, quotes included.
+pub fn json_str(s: str) -> str { std.json.encode(s) }
+
+/// JSON safe inside an inline script: "<" is escaped so content can never close the tag.
+pub fn script_json(json: str) -> str { json.replace("<", "\\u003c") }
+
+/// How many UTF-16 units JavaScript would count, for limits measured with `.length`.
+pub fn js_length(s: str) -> u64 {
+    let n: u64 = 0
+    for c in s.chars() { n += if c > 0xffff { 2 } else { 1 } }
+    n
+}
+
+/// Words joined by single spaces.
+pub fn collapse(s: str) -> str { std.text.join(s.split_whitespace(), " ") }
+
+/// The byte position of `needle` at or after `at`, or `.None`.
+pub fn find_at(s: str, needle: str, at: u64) -> Option<u64> {
+    if at > s.len() { return .None }
+    (try s.find_from(needle, at)).ok()
+}
+
+/// Everything after `prefix`, or `.None` when `s` doesn't start with it.
+pub fn after(s: str, prefix: str) -> Option<str> { (try s.strip_prefix(prefix)).ok() }

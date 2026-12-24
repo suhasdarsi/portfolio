@@ -1,0 +1,130 @@
+namespace portfolio
+
+// Contact details on a Pocket Card: the fields, how they are checked, and the vCard the QR and the pass carry.
+// scripts/lib/contact.js holds the form's copy of these rules; change both together.
+
+/// What the person filling in a form is told when a value is refused.
+@derive(Show)
+pub struct Refused { message: str }
+
+pub struct ContactField {
+    name: str
+    /// Its label on the back of the pass.
+    label: str
+    /// The longest allowed value, counted as the browser counts.
+    max: u64
+}
+
+pub fn contact_fields() -> Vec<ContactField> {
+    let names: Vec<(str, str, u64)> = [("name", "Name", 160), ("title", "Role", 160), ("company", "Company", 160), ("phone", "Phone", 160), ("email", "Email", 160), ("website", "Website", 160), ("linkedin", "LinkedIn", 160), ("twitter", "X", 160), ("note", "Notes", 240)]
+    [ContactField { name: n.0.clone(), label: n.1.clone(), max: n.2 } for n in names]
+}
+
+pub fn field_max(name: str) -> u64 {
+    for f in contact_fields() { if f.name == name { return f.max } }
+    160
+}
+
+/// Checked details by field name; "" for a field left empty.
+pub struct Contact { values: Map<str, str> }
+
+pub fn Contact.get(c: Contact, name: str) -> str { c.values.lookup(name) ?? "" }
+
+pub fn normalize_phone(value: str) -> str fails { Refused } {
+    let phone = value.trim()
+    if phone.is_empty() { return "" }
+    let digits = ""
+    for i in 0..phone.len() {
+        let c = phone.byte(i)
+        let digit = c >= '0' && c <= '9'
+        if digit { digits.push_byte(c) }
+        let known = digit || c == ' ' || c == '(' || c == ')' || c == '-' || (c == '+' && i == 0)
+        if !known || !phone.starts_with("+") || phone.len() < 2 {
+            fail Refused { message: "Use an international number beginning with + and your country code." }
+        }
+    }
+    if digits.len() < 7 || digits.len() > 15 || digits.starts_with("0") { fail Refused { message: "Enter a valid international number (7–15 digits)." } }
+    "+$digits"
+}
+
+/// True when `s` has a control character, line breaks included.
+pub fn has_controls(s: str) -> bool {
+    for i in 0..s.len() { if s.byte(i) < 32 { return true } }
+    false
+}
+
+/// One "@", with a dot inside the part after it, and no spaces.
+priv fn is_email(s: str) -> bool {
+    if s.split_whitespace().len() != 1 { return false }
+    let parts = s.split("@")
+    if parts.len() != 2 || parts[0].is_empty() { return false }
+    let host = parts[1].clone()
+    for i in 1..std.num.max(1u64, host.len()) { if host.byte(i) == '.' && i + 1 < host.len() { return true } }
+    false
+}
+
+/// The text at `key` as it was sent; "" when it isn't text.
+pub fn text_of(data: std.json.Value, key: str) -> str {
+    if data.get_view(key) is .Some(v) { if v.as_str_view() is .Some(s) { return s.to_owned() } }
+    ""
+}
+
+/// A value from JSON trimmed: `.None` when it is there but isn't text.
+pub fn text_field(data: std.json.Value, key: str) -> Option<str> {
+    let .Some(v) = data.get_view(key) else { return .Some("") }
+    if v.as_str_view() is .Some(s) { .Some(s.trim()) } else { .None }
+}
+
+pub fn validate_contact(data: std.json.Value) -> Contact fails { Refused } {
+    if !data.is_object() { fail Refused { message: "Enter your contact details." } }
+    let values: Map<str, str> = Map.new()
+    for f in contact_fields() {
+        let .Some(value) = text_field(data, f.name) else { fail Refused { message: "Invalid contact details." } }
+        if js_length(value) > f.max || has_controls(value) { fail Refused { message: "Keep each field short and on one line." } }
+        values.insert(f.name.clone(), move value)
+    }
+    let c = Contact { values }
+    if c.get("name").is_empty() { fail Refused { message: "Enter your name." } }
+    c.values.insert("phone", normalize_phone(c.get("phone"))?)
+    if !c.get("email").is_empty() && !is_email(c.get("email")) { fail Refused { message: "Enter a valid email address." } }
+    for name in ["website", "linkedin", "twitter"] {
+        if c.get(name).is_empty() { continue }
+        let good = if parse_web_address(c.get(name)) is .Some(a) { !a.credentials } else { false }
+        if !good { fail Refused { message: "Use a full http:// or https:// address for links." } }
+    }
+    c
+}
+
+priv fn vcard_text(s: str) -> str { s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,") }
+
+pub fn vcard(c: Contact) -> str {
+    let name = vcard_text(c.get("name"))
+    let out = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:$name\r\nN:$name;;;;\r\n"
+    let rows: Vec<(str, str)> = [("TEL;TYPE=CELL", "phone"), ("EMAIL;TYPE=INTERNET", "email"), ("ORG", "company"), ("TITLE", "title"), ("URL", "website"), ("URL;TYPE=LinkedIn", "linkedin"), ("URL;TYPE=X", "twitter"), ("NOTE", "note")]
+    for r in rows { if !c.get(r.1).is_empty() { out.push("${r.0}:${vcard_text(c.get(r.1))}\r\n") } }
+    "${out}END:VCARD\r\n"
+}
+
+/// The line under the name on the front of the card, "Role · Company", and its label.
+pub fn role_line(title: str, company: str) -> (str, str) {
+    let parts = [p.clone() for p in [title.clone(), company.clone()] if !p.is_empty()]
+    (if title.is_empty() { "Company" } else { "Role" }, std.text.join(parts, " · "))
+}
+
+/// The site owner's own card, for the `wallet pass` command.
+pub fn owner_vcard(phone: str) -> str fails { Refused } {
+    let number = normalize_phone(phone)?
+    let names = NAME.split(" ")
+    let tel = if number.is_empty() { "" } else { "TEL;TYPE=CELL:$number\r\n" }
+    "BEGIN:VCARD\r\nVERSION:3.0\r\nN:${names[1]};${names[0]};;;\r\nFN:$NAME\r\nORG:$COMPANY\r\nTITLE:Co-founder\r\nEMAIL;TYPE=INTERNET,WORK:$EMAIL\r\nURL:$SITE_URL/\r\n${tel}END:VCARD\r\n"
+}
+
+// The pass type both the server and the command sign with.
+pub const PASS_TYPE: str = "pass.com.suhasdarsi.contact"
+pub const PASS_TEAM: str = "Q24Y9Q3T67"
+pub const PASS_ORGANIZATION: str = "PureML Inc."
+
+// The one Pocket Card look, shared by the signed pass, the page's preview and the artwork.
+pub const PASS_BACKGROUND: str = "rgb(232, 229, 224)"
+pub const PASS_FOREGROUND: str = "rgb(43, 40, 37)"
+pub const PASS_LABEL: str = "rgb(105, 100, 94)"

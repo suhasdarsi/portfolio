@@ -1,0 +1,439 @@
+/* Paper Mono Reading keeps the site's single-storey a and narrow space.
+   ss02 opens M/W and ss05 narrows stems and punctuation for four reading widths.
+   Graph labels, code and controls keep the original metrics. */
+@font-face { font-family: "Paper Mono"; src: url("/fonts/paper-mono-reading.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
+
+html, body { margin: 0; }
+body { font-size: 15px; }
+
+.sd { --accent:#244bd5; --bg:#faf9f6; --surface:#fffefa; --soft:#f0efeb; --ink:#191a1d; --body:#424348; --muted:#5a5b60; --faint:#68696e; --line:#e2e1dc; --line-strong:#cccbc7; --alert:#b42318; --accent-text:var(--accent); --focus:var(--accent); --control:#747883; --graph-line:#868a94; --series-1:var(--accent-text); --series-2:#95560a; --series-3:#2b6e4f;
+  background:var(--bg); color:var(--ink); font-family: "Paper Mono", monospace; font-size: 15px; line-height:1.5; -webkit-font-smoothing:antialiased; min-height:100vh; }
+.sd.dark, .dark .sd { --bg:#131417; --surface:#1a1c20; --soft:#22242a; --ink:#f3f2ec; --body:#d0d1d4; --muted:#b2b3bc; --faint:#9c9da7; --line:#303238; --line-strong:#494b54; --alert:#ff7b6b; --accent-text:#91acff; --focus:var(--accent-text); --control:#7d818c; --graph-line:#747883; --series-2:#e0a35a; --series-3:#6fc49b; color-scheme:dark; }
+.sd ::selection { background:color-mix(in srgb,var(--focus) 28%,transparent); color:var(--ink); }
+.sd { caret-color:var(--focus); scrollbar-color:var(--line-strong) transparent; }
+.sd *, .sd *::before, .sd *::after { box-sizing:border-box; }
+.sd a { color:inherit; text-decoration:none; }
+.sd h1, .sd h2, .sd h3, .sd p, .sd ul, .sd ol, .sd figure { margin:0; }
+.sd h1, .sd h2, .sd h3 { text-wrap:balance; }
+.sd [hidden] { display:none !important; } /* !important: [hidden] must beat the display any component class sets */
+.vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+/* Page frame */
+.page { max-width:1180px; margin:0 auto; padding-left:max(24px,env(safe-area-inset-left,0px)); padding-right:max(24px,env(safe-area-inset-right,0px)); }
+.top-group { display:flex; align-items:center; }
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:22px; border-bottom:1px solid var(--line); }
+.brand { display:inline-flex; align-items:center; gap:10px; min-height:44px; font-weight:600; font-size:18px; letter-spacing:-.02em; }
+.brand-mark { width:32px; height:32px; color:var(--accent-text); }
+.brand:hover .brand-mark { rotate:15deg; }
+.topbar .top-group { gap:24px; }
+.topbar .navlink { display:inline-flex; align-items:center; min-height:44px; }
+.topbar .navlink:is(:hover, .on), .foot a:hover { color:var(--accent-text); }
+.top-icons::before { content:""; height:18px; width:1px; background:var(--line-strong); margin-right:12px; align-self:center; }
+.nav { display:flex; gap:24px; }
+.navlink { display:inline-block; font-size: 15px; color:var(--muted); padding:8px 2px; }
+.navlink:hover, .navlink.on { color:var(--ink); }
+.icon-btn { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:999px; border:0; background:transparent; color:var(--muted); cursor:pointer; }
+.icon-btn:hover { color:var(--ink); background:var(--soft); }
+/* Align the last 20px glyph inside its 44px tap target with the page edge. */
+.top-icons { display:flex; gap:0; margin-right:-12px; }
+.top-icons .icon-btn { width:44px; height:44px; color:var(--ink); }
+.top-icons .ic { width:20px; height:20px; }
+.ic { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.sd a:focus-visible, .sd button:focus-visible, .sd input:focus-visible, .sd textarea:focus-visible, .sd select:focus-visible { outline:2px solid var(--focus); outline-offset:3px; border-radius:6px; }
+
+/* Headings and running text share the reading alternates. */
+h1, h2, h3, .lede, .g-sub, .g-map p, .bio, .article .prose, .g-title, .g-desc,
+.card-title, .card-desc, .cat-t, .cat-d, .takeaway-title, .linkcard .t, .connected a {
+  font-feature-settings: "ss02", "ss05";
+}
+.eyebrow, .fig, .ill, .graph, .takeaway, .callout, pre, code, kbd, samp, svg {
+  font-feature-settings: normal;
+}
+pre, code, kbd, samp { font-family: "Paper Mono", monospace; }
+
+.title { font-size:48px; line-height:1.12; letter-spacing:-.035em; font-weight:500; overflow-wrap:anywhere; }
+/* The intro under a page title: one treatment on every page. */
+.lede { font-family: "Paper Mono", monospace; font-size:20px; line-height:1.5; color:var(--body); max-width:34em; text-wrap:pretty; }
+.eyebrow { font-family: "Paper Mono", monospace; font-size: 15px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
+.sd .tlink { color:var(--ink); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:4px; text-decoration-thickness:1px; }
+.sd .tlink:hover { text-decoration-color:var(--accent-text); color:var(--accent-text); }
+/* Bold is one weight everywhere (the browser default is 700), and figures that sit in columns or change keep one width. */
+.sd b, .sd strong { font-weight:600; }
+.sd time, .sd table, .g-count, .chip .k, .bar .c { font-variant-numeric:tabular-nums; }
+.muted { color:var(--muted); }
+.faint { color:var(--faint); }
+
+/* Sections with a label gutter */
+.sec { display:grid; grid-template-columns:200px minmax(0,1fr); gap:16px 48px; padding-block:48px; border-top:1px solid var(--line); }
+.sec-label { display:grid; gap:8px; align-content:start; }
+.sec-label h2, .sd h2.sec-h, .g-title, .card-title, .prose .takeaway-title {
+  font-family: "Paper Mono", monospace; font-size:22px; line-height:1.3; font-weight:550; letter-spacing:-.02em; color:var(--ink);
+}
+.card-desc, .g-desc, .cat-d { font-family:"Paper Mono", monospace; font-size:16px; line-height:1.5; color:var(--muted); }
+.sec-label p { font-size: 15px; line-height:1.5; color:var(--faint); }
+
+/* Rows */
+.rows { display:grid; }
+.mrow { display:flex; justify-content:space-between; gap:16px; padding-block:12px; border-bottom:1px solid var(--line); font-size: 15px; }
+.mrow .l { color:var(--faint); font-size: 15px; white-space:nowrap; }
+/* Mono runs wide: on phones the right-hand label may wrap rather than push the row past the screen. */
+@media (max-width:760px) { .mrow .l { white-space:normal; text-align:right; } }
+.mrow:hover > span:first-child { color:var(--accent-text); }
+
+
+/* Chips, fields, buttons */
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--muted); font:inherit; font-size: 15px; cursor:pointer; }
+.chip:hover { border-color:var(--line-strong); color:var(--ink); }
+.chip.on { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+.chip .k { font-size: 15px; color:var(--faint); }
+.chip.on .k { color:inherit; opacity:.75; }
+.field-wrap { position:relative; display:flex; }
+.field-wrap .ic { position:absolute; left:14px; top:13px; color:var(--faint); }
+.field { flex:1; min-width:0; height:44px; border:1px solid var(--control); border-radius:10px; background:var(--surface); color:var(--ink); padding:0 12px 0 48px; font:inherit; font-size: 15px; }
+.field.plain { padding-left:12px; }
+.field:hover { border-color:var(--line-strong); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 16px; border-radius:10px; font:inherit; font-weight:500; font-size: 15px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); cursor:pointer; }
+.btn:hover { border-color:var(--ink); }
+.btn.dark { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+.btn.dark:hover { background:var(--accent-text); border-color:var(--accent-text); }
+.btn .ic { width:16px; height:16px; }
+.btn:hover .ic { translate: 3px 0; }
+.badge { font-family: "Paper Mono", monospace; font-size: 15px; letter-spacing:.06em; text-transform:uppercase; border:1px solid var(--line-strong); border-radius:999px; padding:1px 8px; color:var(--muted); font-weight:500; white-space:nowrap; }
+.kbd { font-family: "Paper Mono", monospace; font-size: 15px; border:1px solid var(--line); border-radius:5px; padding:1px 4px; color:var(--faint); }
+
+/* Prose for notes and long pages */
+.prose { font-family: "Paper Mono", monospace; font-size:15px; line-height:1.6; color:var(--body); max-width:52ch; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; } /* minmax(0,1fr): a wide table or long word must not widen the column */
+.prose h2 { font-family: "Paper Mono", monospace; font-size: 22px; line-height:1.3; font-weight:400; color:var(--ink); margin-top:16px; margin-bottom:-4px; scroll-margin-top:24px; }
+.prose b, .prose strong { color:var(--ink); font-weight:600; }
+/* A table wider than the column scrolls inside itself, so the page never scrolls sideways. */
+.prose table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; }
+.prose th, .prose td { text-align:left; vertical-align:top; padding:10px 16px 10px 0; border-bottom:1px solid var(--line); min-width:9em; }
+.prose th { color:var(--ink); border-bottom-color:var(--line-strong); }
+.prose ul { padding-left:16px; display:grid; gap:8px; }
+.prose a { color:var(--ink); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:4px; }
+.prose a:hover { color:var(--accent-text); text-decoration-color:var(--accent-text); }
+/* Footnote markers follow the interface. References use the smaller reading size. */
+.prose hr { width:100%; border:0; border-top:1px solid var(--line); margin:0; }
+.prose sup { font-family: "Paper Mono", monospace; font-size:15px; line-height:1.5; font-weight:500; vertical-align:baseline; position:relative; top:-.45em; margin-left:2px; }
+.prose sup a { color:var(--accent-text); text-decoration:none; }
+.prose sup a:hover { text-decoration:underline; }
+.prose .footnotes .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.prose section.footnotes ol { font-family: "Paper Mono", monospace; font-size:16px; line-height:1.6; display:grid; gap:12px; overflow-wrap:anywhere; }
+.prose .footnotes li:target { background:var(--soft); border-radius:6px; }
+.prose .footnotes [data-footnote-backref] { text-decoration:none; color:var(--muted); }
+
+/* Note cards: cover, title, description and date. */
+/* No box around the card: the cover is the only frame, and the text sits on the page beneath it. */
+.g-card { display: flex; flex-direction: column; }
+.g-title { text-wrap:balance; }
+.g-desc { margin-top: 8px; text-wrap:pretty; }
+.g-meta { font-size: 15px; color: var(--faint); }
+.g-card .g-meta { padding-top: 14px; margin-top: auto; }
+.g-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+.stage { display:inline-flex; align-items:center; gap:4px; color:var(--accent-text); white-space:nowrap; }
+.stage svg { flex:none; }
+.g-card:hover .g-title { color: var(--accent-text); }
+
+/* Note cover diagrams (src/notes/cover.ts): on the home cards and at the top of each note. */
+.g-cover { display: block; aspect-ratio: 16 / 11; background: radial-gradient(circle, var(--line) .8px, transparent 1px) center / 14px 14px, var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; transition: border-color .18s ease; }
+.g-cover svg { display: block; width: 100%; height: 100%; }
+.g-cover line { stroke: var(--ink); stroke-width: 1.2; opacity: .5; }
+.g-cover .n { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.g-cover .hub { fill: var(--accent-text); stroke: var(--accent-text); }
+.g-cover .n.bad { fill: var(--alert); stroke: var(--alert); }
+.g-cover line.bad { stroke: var(--alert); stroke-width: 2; opacity: 1; }
+.g-cover line.cut { stroke-dasharray: 3 4; }
+.g-cover .zone { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: .6; }
+.g-cover .gate { fill: var(--ink); }
+.g-cover.banner { aspect-ratio: 8 / 3; margin-bottom: 0; border-radius: 12px; }
+.g-cover.banner.has-lanes { aspect-ratio: 16 / 7; }
+/* A note's own drawing in place of its banner cover (noteBanner in cover.ts): two lanes, an open gate and a closed one. */
+.g-cover .lanes text { font-family: "Paper Mono", monospace; font-size: 15px; fill: var(--ink); }
+.g-cover .lanes .h { font-weight: 500; }
+.g-cover .lanes .m { fill: var(--muted); }
+.g-cover .lanes .w { fill: var(--alert); font-weight: 500; }
+.g-cover .lanes .c { text-anchor: middle; }
+.g-cover .lanes line.track { stroke: var(--line-strong); stroke-width: 1.4; stroke-dasharray: 3 5; opacity: 1; }
+.g-cover .lanes line.open { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 4; opacity: .6; }
+.g-cover .lanes line.shut { stroke: var(--alert); stroke-width: 4; stroke-linecap: round; opacity: 1; animation: lane-shut 4s ease-out infinite; }
+.lanes .dot { fill: var(--accent-text); animation: lane-go 4s ease-in-out infinite; } /* rests where it ends, so reduced motion shows the outcome */
+.lanes .dot.stop { fill: var(--alert); animation-name: lane-stop; }
+.lanes-wide .go { --from: 0 -140px; } .lanes-wide .stop { --from: 0 -64px; } .lanes-tall .go { --from: -270px 0; } .lanes-tall .stop { --from: -158px 0; }
+.g-cover .lanes-tall { display: none; }
+/* The route banner (your-prompt-has-more-hops-than-your-contract): one solid box, three dashed hops, a copy left at each. */
+.g-cover .lanes .own { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.g-cover .lanes .hop { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 5 5; opacity: .7; }
+.g-cover .lanes path.brace { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.g-cover .route line.track { stroke-dasharray: none; opacity: .5; }
+.route .dot.walk { animation: route-walk 6s ease-in-out infinite; }
+.route .copy { fill: var(--accent-text); opacity: .45; } /* static: every copy shown, as reduced motion leaves it */
+.route .c1 { animation: route-c1 6s ease-out infinite; } .route .c2 { animation: route-c2 6s ease-out infinite; } .route .c3 { animation: route-c3 6s ease-out infinite; }
+.route-wide { --s0: -480px 0; --s1: -320px 0; --s2: -160px 0; --split: 0 -17px; } .route-tall { --s0: 0 -216px; --s1: 0 -144px; --s2: 0 -72px; --split: 20px 0; }
+@keyframes route-walk { 0% { translate: var(--s0); opacity: 0; } 5%, 10% { translate: var(--s0); opacity: 1; } 22%, 30% { translate: var(--s1); } 42%, 50% { translate: var(--s2); } 62%, 85% { translate: 0 0; opacity: 1; } 95%, 100% { translate: 0 0; opacity: 0; } }
+@keyframes route-c1 { 0%, 22% { opacity: 0; translate: var(--split); } 27%, 52% { opacity: .45; translate: 0 0; } 66%, 100% { opacity: 0; translate: 0 0; } }
+@keyframes route-c2 { 0%, 42% { opacity: 0; translate: var(--split); } 47%, 72% { opacity: .45; translate: 0 0; } 86%, 100% { opacity: 0; translate: 0 0; } }
+@keyframes route-c3 { 0%, 62% { opacity: 0; translate: var(--split); } 67%, 88% { opacity: .45; translate: 0 0; } 98%, 100% { opacity: 0; translate: 0 0; } }
+@keyframes lane-go { 0% { translate: var(--from); opacity: 0; } 8% { opacity: 1; } 70%, 85% { translate: 0 0; opacity: 1; } 100% { translate: 0 0; opacity: 0; } }
+@keyframes lane-stop { 0% { translate: var(--from); opacity: 0; } 8% { opacity: 1; } 40% { translate: 0 0; opacity: 1; } 46%, 58% { opacity: .2; } 52%, 64% { opacity: 1; } 85%, 100% { translate: 0 0; opacity: 0; } }
+@keyframes lane-shut { 0%, 40% { opacity: 1; } 46%, 58% { opacity: .4; } 52%, 64%, 100% { opacity: 1; } }
+
+/* Figures drawn from boxes, not images */
+/* Obsidian syntax in notes (src/notes/obsidian.mjs): callouts, highlights, images, quotes, links to unwritten notes. */
+.prose .callout { border:1px solid var(--line); border-left:3px solid var(--accent-text); border-radius:12px; background:var(--surface); padding:16px 24px; display:grid; gap:8px; font-family: "Paper Mono", monospace; font-size:15px; line-height:1.6; }
+.prose .callout-title { font-weight:600; color:var(--ink); }
+.prose .callout-warning, .prose .callout-danger, .prose .callout-caution, .prose .callout-bug, .prose .callout-failure { border-left-color:var(--alert); }
+.prose blockquote { border-left:3px solid var(--line-strong); padding-left:24px; color:var(--muted); display:grid; gap:16px; }
+.prose mark { background:color-mix(in srgb, var(--accent) 16%, transparent); color:inherit; padding:0 2px; border-radius:2px; }
+.prose img { max-width:100%; height:auto; border-radius:12px; }
+.prose .unwritten { color:var(--muted); border-bottom:1px dashed var(--line-strong); cursor:help; }
+.fig { border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:24px; display:grid; gap:16px; font-family: "Paper Mono", monospace; }
+.fig-panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+.panel { border:1px dashed var(--line-strong); border-radius:10px; padding:12px; display:grid; gap:12px; align-content:start; }
+.panel-t { font-size: 15px; font-family: "Paper Mono", monospace; color:var(--faint); text-transform:uppercase; letter-spacing:.06em; }
+.flow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.nd { display:inline-flex; align-items:center; min-height:30px; padding:0 12px; border-radius:8px; border:1px solid var(--line-strong); background:var(--bg); color:var(--ink); font-size: 15px; }
+.nd.hub { border-radius:999px; background:var(--accent); border-color:var(--accent); color:#ffffff; font-weight:500; }
+.nd.alert { border-color:var(--alert); color:var(--alert); background:color-mix(in srgb,var(--alert) 8%,var(--bg)); }
+.nd.faded { color:var(--muted); border-style:dashed; } /* muted, not translucent: the label keeps 4.5:1 contrast */
+.to { color:var(--faint); font-size: 15px; }
+.caption { font-size: 15px; color:var(--muted); line-height:1.5; }
+.hubfig { display:block; width:100%; max-width:420px; height:auto; margin:0 auto; overflow:visible; }
+.hubfig text { font-family: "Paper Mono", monospace; font-size: 15px; fill:var(--ink); }
+.hubfig .hf-hub-t { fill:var(--accent-text); font-weight:500; }
+.hf-hub { fill:var(--accent-text); }
+.hf-node { fill:var(--bg); stroke:var(--line-strong); }
+.hf-dot { fill:var(--accent-text); }
+/* An illustration, not a UI response: its loops run longer than the 300ms motion limit, and only on note figures.
+   Reduced motion stops them (the rule at the end of Motion) and hides the travelling dots, which are SMIL, not CSS. */
+.hf-link { fill:none; stroke:var(--accent-text); stroke-width:1.4; stroke-dasharray:3 5; opacity:.7; animation:hf-flow 1.3s linear infinite; }
+.hf-pulse { fill:var(--accent-text); transform-box:fill-box; transform-origin:center; opacity:0; animation:hf-pulse 2.4s ease-out infinite; }
+@keyframes hf-flow { to { stroke-dashoffset:-16px; } }
+@keyframes hf-pulse { 0% { scale:1; opacity:.28; } 70%, 100% { scale:1.6; opacity:0; } }
+@keyframes hf-rise { from { opacity:0; translate:0 8px; } }
+/* Company boxes rise in as they scroll into view. The timeline sits in its own rule so the minifier can't fold it
+   into the shorthand, which browsers then drop. */
+.hf-co { --i:0; } /* its place in the list, set on each box; staggers the rise below */
+@supports (animation-timeline: view()) { .hf-co { animation:hf-rise linear both; } .hubfig .hf-co { animation-timeline:view(); animation-range:entry calc(10% + var(--i) * 8%) entry calc(60% + var(--i) * 8%); } }
+@media (prefers-reduced-motion:reduce) { .hf-dot { display:none; } }
+/* Animated network figures (netfig.mjs): the hub figure's links, dots, pulse and rise, plus a red wave for alerts. */
+.gf { display:block; max-width:100%; height:auto; margin:0 auto; overflow:visible; }
+.gf-panels { display:flex; flex-wrap:wrap; gap:16px; }
+.gf-panels > .panel { flex-grow:1; flex-shrink:1; min-width:0; }
+.gf text { font-family: "Paper Mono", monospace; font-size: 15px; fill:var(--ink); }
+.gf .gf-t.hub, .gf .gf-t.alert, .gf .gf-in.hub, .gf .gf-in.alert { font-weight:500; }
+.gf .gf-t.hub { fill:var(--accent-text); }
+.gf .gf-t.alert { fill:var(--alert); }
+.gf .gf-in.hub, .gf .gf-in.alert { fill:var(--bg); }
+.gf .gf-el { fill:var(--muted); paint-order:stroke; stroke:var(--surface); stroke-width:5px; stroke-linejoin:round; }
+.gf-c, .gf-b { fill:var(--bg); stroke:var(--line-strong); }
+.gf-c.hub { fill:var(--accent-text); stroke:none; }
+.gf-c.alert { fill:var(--alert); stroke:none; }
+.gf-b.hub { fill:color-mix(in srgb,var(--accent-text) 10%,var(--bg)); stroke:var(--accent-text); }
+.gf-b.alert { fill:color-mix(in srgb,var(--alert) 8%,var(--bg)); stroke:var(--alert); }
+.gf .gf-b.alert + .gf-t { fill:var(--alert); }
+.gf .gf-b.hub + .gf-t { fill:var(--accent-text); font-weight:500; }
+.gf-n:has(.faded) text { fill:var(--muted); } /* muted, not translucent: the label keeps 4.5:1 contrast */
+.gf-c.faded, .gf-b.faded { stroke-dasharray:4 3; }
+.gf-link { fill:none; stroke:var(--accent-text); stroke-width:1.4; stroke-dasharray:3 5; opacity:.7; animation:hf-flow 1.3s linear infinite; }
+.gf-link.wave { stroke:var(--alert); }
+.gf-link.dead { stroke:var(--line-strong); stroke-dasharray:2 4; opacity:1; animation:none; }
+.gf-arrow { fill:none; stroke:var(--accent-text); stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; opacity:.8; }
+.gf-arrow.wave { stroke:var(--alert); }
+.gf-arrow.dead { stroke:var(--line-strong); }
+.gf-dot { fill:var(--accent-text); }
+.gf-dot.wave { fill:var(--alert); }
+.gf-hit { fill:none; stroke:var(--accent-text); stroke-width:2; }
+.gf-hit.wave { fill:color-mix(in srgb,var(--alert) 14%,transparent); stroke:var(--alert); }
+.gf-pulse { fill:var(--accent-text); transform-box:fill-box; transform-origin:center; opacity:0; animation:hf-pulse 2.4s ease-out infinite; }
+.gf-pulse.alert { fill:var(--alert); }
+.gf-n { --i:0; } /* its rank, set on each node; staggers the rise below */
+@supports (animation-timeline: view()) { .gf-n { animation:hf-rise linear both; } .gf .gf-n { animation-timeline:view(); animation-range:entry calc(10% + var(--i) * 8%) entry calc(60% + var(--i) * 8%); } }
+@media (prefers-reduced-motion:reduce) { .gf-dot, .gf-hit { display:none; } }
+/* Hand-drawn note illustrations (an SVG file in content/ placed with ![alt](file.svg), inlined by obsidian.mjs).
+   Drawn at 1:1 in a phone-width box like .hubfig. Motion is CSS only, so reduced motion leaves the finished drawing. */
+.ill { display:block; width:100%; max-width:360px; height:auto; margin:0 auto; overflow:visible; }
+.ill text { font-family: "Paper Mono", monospace; font-size: 15px; fill:var(--ink); }
+.ill .h { font-weight:500; }
+.ill .m { fill:var(--muted); }
+.ill .w { fill:var(--alert); }
+.ill .c { text-anchor:middle; }
+.ill-track { fill:var(--soft); }
+.ill-bar { transform-box:fill-box; transform-origin:left center; animation:ill-atk 9s ease-in-out infinite; }
+.ill-bar.atk { fill:var(--alert); }
+.ill-bar.res { fill:var(--accent-text); animation-name:ill-res; }
+.ill-gap { stroke:var(--ink); stroke-width:1.4; stroke-dasharray:3 5; animation:hf-flow 1.3s linear infinite; }
+.ill-path { stroke:var(--line-strong); stroke-width:1.4; stroke-dasharray:3 5; }
+.ill-node { fill:var(--bg); stroke:var(--line-strong); }
+.ill-ring { fill:none; stroke:var(--alert); stroke-width:1.6; opacity:.5; transform-box:fill-box; transform-origin:center; animation:ill-ring 3.6s ease-out infinite both; }
+.ill-ring.r2 { animation-delay:1.2s; }
+.ill-ring.r3 { animation-delay:2.4s; }
+.ill-dot { fill:var(--accent-text); animation:ill-walk 9s linear infinite; }
+@keyframes ill-atk { 0% { scale:0 1; } 8%, 90% { scale:1 1; } 100% { scale:0 1; } }
+@keyframes ill-res { 0%, 8% { scale:0 1; } 70%, 90% { scale:1 1; } 100% { scale:0 1; } }
+@keyframes ill-ring { 0% { opacity:.8; scale:1; } 70%, 100% { opacity:0; scale:1.25; } }
+@keyframes ill-walk { 0% { translate:0 0; } 5%, 35% { translate:0 70px; } 40%, 50% { translate:0 140px; } 55%, 90% { translate:0 210px; } 95%, 100% { translate:0 280px; } }
+.ill-ring.r4 { animation-delay:.6s; stroke-width:2.2; opacity:.8; }
+.ill-dot.long { animation:ill-walk6 10.5s linear infinite; } /* refusal-loop.svg: one more stop, at the model */
+@keyframes ill-walk6 { 0% { translate:0 0; } 4%, 22% { translate:0 70px; } 26%, 40% { translate:0 140px; } 44%, 58% { translate:0 210px; } 62%, 86% { translate:0 280px; } 90%, 100% { translate:0 350px; } }
+@media (prefers-reduced-motion:reduce) { .ill-dot { display:none; } }
+.barchart { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; align-items:end; height:170px; }
+.bc { display:grid; gap:8px; align-items:end; height:100%; grid-template-rows:1fr auto; }
+.bc-bar { background:var(--line-strong); border-radius:4px 4px 0 0; align-self:end; }
+.bc-bar.top { background:var(--accent); }
+.bc-l { font-family: "Paper Mono", monospace; font-size: 15px; color:var(--faint); text-align:center; }
+
+/* Search overlay */
+.overlay { position:fixed; inset:0; z-index:50; background:color-mix(in srgb,var(--ink) 30%,transparent); backdrop-filter:blur(4px); display:flex; justify-content:center; align-items:flex-start; padding:96px 24px 24px; }
+.dialog { width:100%; max-width:560px; border-radius:16px; border:1px solid var(--line); background:var(--surface); overflow:hidden; box-shadow:0 24px 60px -24px rgba(0,0,0,.35); }
+.result { display:grid; grid-template-columns:62px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 16px; border-top:1px solid var(--line); }
+.result:hover { background:var(--soft); }
+.rk { font-family: "Paper Mono", monospace; font-size: 15px; text-transform:uppercase; letter-spacing:.06em; color:var(--faint); }
+.rt { font-size: 15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rm { font-size: 15px; color:var(--faint); white-space:nowrap; }
+
+/* Contact links under an intro: email, profiles, booking. */
+.elsewhere { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; font-size: 15px; color:var(--muted); }
+/* Each item is padded for an easy tap, with the padding pulled back by a margin so the visible gaps between the words are all 24px. */
+.elsewhere a, .elsewhere .copy { display:inline-flex; align-items:center; justify-content:center; min-width:24px; padding:8px 6px; margin-inline:-6px; }
+.elsewhere a:not(.btn):hover { color:var(--accent-text); }
+.elsewhere a.btn, .cta-actions a.btn { border-radius:999px; min-height:46px; padding:0 20px; gap:12px; margin:0; }
+
+/* Footer */
+.foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size: 15px; color:var(--faint); padding-block:24px 64px; border-top:1px solid var(--line); }
+.foot nav { display:flex; flex-wrap:wrap; gap:0 20px; }
+.foot a { display:inline-flex; align-items:center; min-height:44px; }
+.foot > span { padding-block:11px; }
+
+/* Motion: small, quick responses to pointing and pressing, on every page. Two curves: --ease-out settles,
+   --ease-spring overshoots a little. Nothing runs longer than 300ms, and reduced motion switches all of it off (below).
+   Every link and button animates these properties, so a component only has to set the hover or pressed value. */
+.sd { --ease-out:cubic-bezier(.23,1,.32,1); --ease-spring:cubic-bezier(.34,1.36,.64,1); }
+.sd a, .sd button { transition: color .18s ease, background-color .18s ease, border-color .18s ease, text-decoration-color .18s ease, box-shadow .24s ease, translate .24s var(--ease-spring), scale .12s ease; }
+.sd a *, .sd button * { transition: color .18s ease, translate .24s var(--ease-out), scale .24s var(--ease-spring), rotate .24s var(--ease-spring); }
+.sd button:active, .linkcard:active { scale: .98; }
+/* Header: a line draws in under the link being pointed at; icons grow a touch and dip when pressed. */
+.navlink { position: relative; }
+.navlink::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 4px; height: 1px; background: currentColor; scale: 0 1; transform-origin: left; transition: scale .24s var(--ease-out); }
+.navlink:hover::after, .navlink.on::after { scale: 1 1; }
+.icon-btn:hover .ic { scale: 1.12; }
+.sd .icon-btn:active { scale: .9; }
+/* Cards: the cover's border darkens, its diagram eases forward and the stage sprout leans. */
+.g-card:hover .g-cover { border-color: color-mix(in srgb, var(--accent-text) 45%, var(--line)); }
+.g-card:hover .g-cover svg { scale: 1.04; }
+.stage svg { transform-origin: 50% 100%; }
+.g-card:hover .stage svg { rotate: -10deg; }
+/* Rows and arrows move toward where they lead. */
+.mrow:hover > span:first-child { translate: 4px 0; }
+/* App pages: thumbnails and directory cards lift like the note cards. */
+.app:hover .thumb { translate: 0 -3px; }
+.ccard:hover, .cell:hover, .cap:hover { translate: 0 -2px; }
+.back-link:hover svg, .pager a.linkcard:first-child:hover .k { translate: -4px 0; }
+.pager a.linkcard:last-child:not(:first-child):hover .k { translate: 4px 0; }
+
+@media (prefers-reduced-motion:reduce) { .sd * { animation:none !important; transition:none !important; } } /* !important: must beat every component rule so reduced-motion users never get motion */
+@media (max-width:760px) {
+  .title { font-size:34px; }
+  .lede { font-size: 18px; }
+  .g-cover.banner { aspect-ratio: 16 / 9; }
+  .g-cover.banner.has-lanes { aspect-ratio: auto; }
+  .g-cover .lanes-wide { display: none; }
+  .g-cover .lanes-tall { display: block; height: auto; }
+  .sec { grid-template-columns:minmax(0,1fr); padding-block:48px; }
+  .hide-sm { display:none !important; } /* !important: utility must win over display set by component classes */
+}
+
+/* Controls take the page font and size, not the browser default. */
+button, input, textarea, select { font: inherit; }
+/* Phones zoom the page when a field's text is under 16px, so fields are the one place 16px stays. */
+.sd input, .sd textarea, .sd select { font-size: 16px; }
+
+h1, h2, h3, .title { font-family: "Paper Mono", monospace; }
+
+.dialog:focus-within { border-color: var(--focus); }
+/* Phones: name and icons on the first row, the nav on its own row below, scrolling sideways if it must. */
+@media (max-width:760px) {
+  .topbar { flex-wrap:wrap; row-gap:4px; padding-block:12px; }
+  .top-group { display:contents; }
+  .top-icons::before { display:none; }
+  .topbar { padding-bottom:6px; }
+  .topbar .nav { justify-content:space-between; gap:8px; }
+  .nav { order:3; width:100%; gap:16px; overflow-x:auto; scrollbar-width:none; }
+  .navlink { position:relative; white-space:nowrap; }
+  /* The nav row starts the second line: pull it out by the links' 2px side padding so the first label sits on the text line. */
+  .nav { margin-inline:-2px; width:calc(100% + 4px); }
+  /* Words a phone drops from a label; screen readers still hear them. */
+  .vh-sm { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+}
+
+@media (max-width:380px) {
+  .topbar .nav { gap:4px; }
+  .topbar .navlink { padding-inline:0; }
+}
+
+/* Page header: title, lede and any actions, same rhythm on every page. */
+.page-head { display:grid; gap:16px; padding-block:clamp(36px, 6vw, 72px) 48px; }
+
+/* Skip link: hidden until focused. */
+/* .sd .skip-link: must beat .sd a { color:inherit }, or the text matches its dark box. */
+.sd .skip-link { position:absolute; left:8px; top:-64px; z-index:60; padding:8px 12px; border-radius:8px; background:var(--ink); color:var(--bg); font-size:15px; }
+.sd .skip-link:focus { top:8px; }
+
+/* The catalogue list on /notes: one line per item under an ink-ruled label, with a column beside the list
+   on a wide screen (580px, or 420px below 1180px). Below 901px the column goes and each line shows its description. */
+.cat { display: grid; grid-template-columns: minmax(0, 1fr) 580px; gap: 48px; padding-bottom: 80px; align-items: start; }
+.cat-month + .cat-month { margin-top: 32px; }
+.cat-mh { display: flex; justify-content: space-between; font-weight: 500; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
+.cat-list ul { list-style: none; margin: 0; padding: 0; }
+.cat-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 12px 8px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.5; }
+.cat-row time { color: var(--faint); font-variant-numeric: tabular-nums; }
+.cat-t { font-family: "Paper Mono", monospace; font-size:18px; font-weight:500; line-height:1.5; letter-spacing:-.01em; }
+.cat-d { display: none; }
+.cat-row:hover, .cat-row:focus-visible, .cat-row.lit { background: var(--soft); }
+.cat-side { position: sticky; top: 24px; }
+@media (max-width: 1179px) { .cat { grid-template-columns: minmax(0, 1fr) 420px; } }
+@media (max-width: 900px) {
+  .cat { grid-template-columns: minmax(0, 1fr); }
+  .cat-side { display: none; }
+  .cat-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .cat-d { display: block; color: var(--muted); }
+}
+
+/* Printables: the mini sheet drawing (printables page and note cards), and the takeaway card in notes. */
+.sheet-thumb { display: block; margin-bottom: 16px; height: 220px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); overflow: hidden; position: relative; transition: border-color .18s; }
+.printable:hover .sheet-thumb, .takeaway:hover .sheet-thumb { border-color: var(--line-strong); }
+.mini { position: absolute; left: 50%; top: 22px; width: 62%; height: 260px; transform: translateX(-50%) rotate(-2deg); background: #fdfcf9; border-radius: 4px; box-shadow: 0 10px 28px -12px rgba(30, 28, 22, .35); padding: 12px 12px 0; display: grid; align-content: start; gap: 4px; transition: transform .35s var(--ease-spring, ease); }
+.printable:hover .mini, .takeaway:hover .mini { transform: translateX(-50%) translateY(-6px) rotate(0deg); }
+.mini-eyebrow { width: 34%; height: 3px; border-radius: 2px; background: #d9d5cd; }
+.mini-title { width: 72%; height: 7px; border-radius: 2px; background: #2b2b28; }
+.mini-rule { height: 1px; background: #2b2b28; margin: 3px 0 2px; }
+.mini-q { display: grid; grid-template-columns: 12px 1fr; gap: 4px; padding: 3px 0; border-top: 1px solid #e4e1dc; }
+.mini-n { font: 400 7px/1 "Paper Mono", monospace; color: #2f3e9e; }
+.mini-body { display: grid; gap: 3px; }
+.mini-h { width: 80%; height: 3px; border-radius: 2px; background: #45443f; }
+.mini-guide { display: grid; grid-template-columns: repeat(3, 1fr); height: 7px; border-top: 1px solid #2b2b28; }
+.mini-guide i { border-left: 1px solid #e4e1dc; } .mini-guide i:first-child { border-left: 0; }
+.mini-line { height: 6px; border-bottom: 1px solid #d9d5cd; }
+@media (prefers-reduced-motion: reduce) { .mini { transition: none; } }
+.prose .takeaway { line-height: 1.5; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: center; margin: 8px 0; padding: 20px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); font-family: "Paper Mono", monospace; scroll-margin-top: 96px; }
+.prose .takeaway .sheet-thumb { margin: 0; height: 200px; }
+.prose .takeaway .mini { width: 70%; top: 20px; }
+.takeaway-text { display: grid; gap: 8px; min-width: 0; }
+.takeaway-kicker { font-size: 15px; line-height: 1.5; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.prose .takeaway-title { text-decoration:none; }
+.prose .takeaway-title:hover { color: var(--accent-text); }
+.prose .takeaway p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.takeaway-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 6px; }
+.prose .takeaway-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none; transition: transform .18s var(--ease-out, ease); }
+.prose .takeaway-btn::after { content: "→"; transition: transform .18s var(--ease-out, ease); }
+.prose .takeaway-btn:hover { transform: translateY(-1px); }
+.prose .takeaway-btn:hover::after { transform: translateX(3px); }
+.prose .takeaway-more { font-size: 15px; color: var(--muted); }
+.takeaway-hint { display: flex; align-items: center; gap: 10px; margin: -8px 0 4px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; font-size: 15px; color: var(--body); }
+.takeaway-hint b { font-weight: 600; color: var(--ink); }
+.takeaway-hint a { margin-left: auto; white-space: nowrap; color: var(--accent-text); font-weight: 500; }
+.takeaway-hint svg { flex: none; color: var(--accent-text); }
+@media (max-width: 760px) {
+  .prose .takeaway { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px; }
+  .takeaway-hint { flex-wrap: wrap; } .takeaway-hint a { margin-left: 0; }
+}

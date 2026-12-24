@@ -1,0 +1,126 @@
+namespace portfolio
+
+// The command line: builds the site, serves it, publishes notes and makes Wallet passes.
+
+const USAGE: str = """
+Usage: blood run -- <command>
+
+  build                    make the site in blood/dist
+  serve [--port 8080] [--public]
+                           serve blood/dist and the form endpoint; --public listens beyond this computer
+  notes                    list every note: live, changed, new, removed or still a draft
+  notes publish            check the site builds, save the changed notes to git and send them to GitHub
+  pocket-art               redraw the Wallet artwork in public/wallet
+  wallet pass [--contact file.vcf] [--output file.pkpass]
+                           sign your own contact card with the credentials in ~/.wallet-contact
+  wallet preview           serve blood/dist on port 4324, signing real passes with those credentials
+"""
+
+/// The value after `flag` among the arguments.
+fn flag_value(args: Vec<str>, flag: str) -> Option<str> fails { SiteError } {
+    for i in 0..args.len() {
+        if args[i] != flag { continue }
+        if i + 1 == args.len() || args[i + 1].starts_with("--") { fail SiteError { message: "$flag needs a value." } }
+        return .Some(args[i + 1].clone())
+    }
+    .None
+}
+
+/// Refuses anything after the command that isn't one of its options, so a typing mistake is never ignored.
+/// Options that take a value end in "=".
+fn only_flags(args: Vec<str>, known: Vec<str>) fails { SiteError } {
+    let i: u64 = 0
+    while i < args.len() {
+        if known.contains("${args[i]}=") { i += 2 }
+        else if known.contains(args[i]) { i += 1 }
+        else { fail SiteError { message: "Unknown option \"${args[i]}\".\n$USAGE" } }
+    }
+}
+
+/// The repository and this project's folder in it, whether the command is run from one or the other.
+fn find_folders() -> (str, str) needs { std.sys.Fs } fails { SiteError, std.sys.IoError } {
+    if std.sys.Fs.exists("data/design-systems.json")? && std.sys.Fs.exists("../content")? { return ("..", ".") }
+    if std.sys.Fs.exists("blood/data/design-systems.json")? && std.sys.Fs.exists("content")? { return (".", "blood") }
+    fail SiteError { message: "Run this from the repository or its blood folder." }
+}
+
+fn env(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
+
+fn read_site(dist: str) -> Assets needs { std.sys.Fs } fails { SiteError, std.sys.IoError } {
+    if !std.sys.Fs.exists("$dist/index.html")? { fail SiteError { message: "There is no built site yet. Run \"blood run -- build\" first." } }
+    read_assets(dist)?
+}
+
+fn make_api(assets: Assets, signer: Signer) -> Api needs { std.sys.Env } {
+    Api {
+        signer: signer.clone(),
+        art: assets.pass_art(),
+        scratch: std.sys.Env.var_non_empty("TMPDIR") ?? "/tmp",
+        ip_header: env("CLIENT_IP_HEADER"),
+    }
+}
+
+fn run_command(args: Vec<str>) needs { std.sys.Host, std.tasks.Tasks } fails { SiteError, Refused, std.sys.IoError, std.Malformed, std.os.Errno, zip.Error, http.RouteConflict, http.WorkerLimitExceeded } {
+    let command = if args.is_empty() { "" } else { args[0].clone() }
+    let sub = if args.len() > 1 && (command == "notes" || command == "wallet") { args[1].clone() } else { "" }
+    let first: u64 = if sub.is_empty() { 1 } else { 2 }
+    let rest = [args[i].clone() for i in first..args.len()]
+    if command.is_empty() || command == "help" || command == "--help" {
+        say(USAGE)
+        return
+    }
+    let (root, home) = find_folders()?
+    let dist = "$home/dist"
+    if command == "build" {
+        only_flags(rest, [])?
+        let out = build_site(BuildOptions { root, home, strict: !env("CI").is_empty() })?
+        std.sys.Fs.remove_tree(dist)?
+        write_output(out, dist)?
+        say("${out.files.len()} files in $dist")
+    } else if command == "serve" {
+        only_flags(rest, ["--port=", "--public"])?
+        let port = std.num.parse_u16(flag_value(rest, "--port")? ?? "8080") catch { _ => fail SiteError { message: "--port must be a number from 0 to 65535." } }
+        let assets = read_site(dist)?
+        let signer = Signer { certificate: env("WALLET_SIGNER_CERT"), key: env("WALLET_SIGNER_KEY"), intermediate: env("WALLET_WWDR_CERT") }
+        let api = make_api(assets, signer)
+        serve_site(assets, api, if rest.contains("--public") { http.ANY_ADDR } else { http.LOOPBACK }, port)?
+    } else if command == "notes" && sub.is_empty() {
+        list_notes(root)?
+    } else if command == "notes" && sub == "publish" {
+        only_flags(rest, [])?
+        publish_notes(root, home)?
+    } else if command == "pocket-art" {
+        only_flags(rest, [])?
+        for a in pocket_art()? {
+            std.sys.Fs.write("$root/public/wallet/${a.0}", a.1.clone())?
+            say("$root/public/wallet/${a.0}")
+        }
+    } else if command == "wallet" && sub == "pass" {
+        only_flags(rest, ["--contact=", "--output="])?
+        let output = flag_value(rest, "--output")? ?? ""
+        make_owner_pass(root, home, flag_value(rest, "--contact")? ?? "", output)?
+        say("Signed Wallet pass saved locally: ${if output.is_empty() { "${credential_folder()}/suhas-darsi.pkpass" } else { output }}")
+    } else if command == "wallet" && sub == "preview" {
+        only_flags(rest, [])?
+        let assets = read_site(dist)?
+        let api = make_api(assets, read_signer(credential_folder())?)
+        serve_site(assets, api, http.LOOPBACK, 4324)?
+    } else {
+        fail SiteError { message: "Unknown command \"${std.text.join(args, " ")}\".\n$USAGE" }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    let args: Vec<str> = []
+    while std.sys.Env.arg(args.len()) is .Some(a) { args.push(a) }
+    provide { std.tasks.PoolTasks } {
+        run_command(args) catch {
+            SiteError { message } => { std.sys.Stdio.eprintln(message); return 1 }
+            Refused { message } => { std.sys.Stdio.eprintln(message); return 1 }
+            std.sys.IoError { kind, path, .. } => { std.sys.Stdio.eprintln("$path: $kind"); return 1 }
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("A file is not valid UTF-8 text."); return 1 }
+            _ => { std.sys.Stdio.eprintln("The command could not be finished."); return 1 }
+        }
+    }
+    0
+}

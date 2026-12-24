@@ -82,6 +82,15 @@ describe('graph of notes', () => {
     }, 20_000);
   }
 
+  it("never puts the hub's tag over another note's dot, even when the tag is nearly as wide as the frame", () => {
+    const names = new Map(many.map((id, i) => [id, i === 0 ? 'Your AI vendor is a hub' : `Note ${i} on systems`]));
+    const { nodes } = noteGraph(many, linksFor(many, [...ring, ...spokes]), { width: 272, height: 340, reserve, labels: names });
+    const tag = box(nodes.find((node) => node.hub)!);
+    for (const { id, hub, x, y, r } of nodes) if (!hub) {
+      expect(x + r > tag.left && x - r < tag.right && y + r > tag.top && y - r < tag.bottom, `${id} is under the tag`).toBe(false);
+    }
+  }, 20_000);
+
   it("names a note's own neighbours in the rail, clear of the hub's name", () => {
     expectTidy(noteGraph(ids, links, { width: 320, height: 320, here: 'a', labels }));
   });

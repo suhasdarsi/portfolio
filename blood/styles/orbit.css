@@ -1,0 +1,5 @@
+.orbit { width: 100%; display: block; color: var(--accent-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .orbit { transition: opacity .3s, rotate .3s var(--ease-out); }
+  @starting-style { .orbit { opacity: 0; rotate: -3deg; } }
+}

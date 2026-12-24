@@ -1,0 +1,276 @@
+namespace portfolio
+
+// Cover diagrams for note cards: a small network drawing per note, returned as SVG markup for a 320x220 viewBox. Every
+// published note needs its own: the build stops at a note without one, so no note ships with a cover that means nothing.
+// Classes (styled where the cover is shown): n = node, hub = the main node, bad = failed, cut = isolated link,
+// zone = boundary, gate = checkpoint.
+
+fn dot(p: Pt, r: u64, cls: str) -> str { "<circle class=\"n $cls\" cx=\"${num(p.x)}\" cy=\"${num(p.y)}\" r=\"$r\"/>" }
+fn seg(a: Pt, b: Pt, cls: str) -> str { "<line class=\"$cls\" x1=\"${num(a.x)}\" y1=\"${num(a.y)}\" x2=\"${num(b.x)}\" y2=\"${num(b.y)}\"/>" }
+fn pt(x: f64, y: f64) -> Pt { Pt { x, y } }
+
+fn ring(c: Pt, r: f64, count: u64, turn: f64) -> Vec<Pt> {
+    let out: Vec<Pt> = []
+    for i in 0..count {
+        let a = turn + i.to_f64() / count.to_f64() * std.f64.PI * 2.0
+        out.push(pt(js_round(c.x + r * std.f64.cos(a)), js_round(c.y + r * std.f64.sin(a))))
+    }
+    out
+}
+
+/// A ring of neighbours with a few long shortcuts through one hub.
+fn small_world(c: Pt) -> str {
+    let p = ring(c, 78.0, 12, -std.f64.PI / 2.0)
+    let out = concat([seg(p[i], p[(i + 1) % 12], "") for i in 0..12])
+    let shortcuts: Vec<(u64, u64)> = [(0, 4), (0, 6), (0, 9), (3, 8)]
+    for s in shortcuts { out.push(seg(p[s.0], p[s.1], "")) }
+    for i in 0..12 { out.push(if i == 0 { dot(p[i], 10, "hub") } else { dot(p[i], 5, "") }) }
+    out
+}
+
+/// One node connected to everything.
+fn ultimate_hub(c: Pt) -> str {
+    let near = ring(c, 62.0, 16, 0.0)
+    let far = ring(c, 90.0, 16, 0.0)
+    let p = [if i % 2 == 1 { near[i] } else { far[i] } for i in 0..16]
+    "${concat([seg(c, q, "") for q in p])}${concat([dot(q, 4, "") for q in p])}${dot(c, 14, "hub")}"
+}
+
+/// A failed hub passing the failure to the hub beside it.
+fn cascade() -> str {
+    let left = pt(100.0, 110.0)
+    let right = pt(220.0, 110.0)
+    let failed: u64 = 5
+    let a = ring(left, 54.0, 8, 0.4)
+    let b = ring(right, 54.0, 8, 0.4)
+    let out = concat([seg(left, a[i], when(i < failed, "bad")) for i in 0..8])
+    out.push(concat([seg(right, q, "") for q in b]))
+    out.push(seg(left, right, "bad"))
+    out.push(concat([dot(a[i], 4, when(i < failed, "bad")) for i in 0..8]))
+    out.push(concat([dot(q, 4, "") for q in b]))
+    "$out${dot(left, 12, "bad")}${dot(right, 12, "hub")}"
+}
+
+/// A boundary, and a hub whose links go straight through it.
+fn through_the_wall() -> str {
+    let inside = [pt(90.0, 80.0), pt(140.0, 70.0), pt(100.0, 140.0), pt(150.0, 130.0)]
+    let outside = [pt(270.0, 60.0), pt(285.0, 120.0), pt(262.0, 170.0)]
+    let hub = pt(228.0, 110.0)
+    let out = "<rect class=\"zone\" x=\"62\" y=\"42\" width=\"122\" height=\"134\" rx=\"8\"/>"
+    let links: Vec<(u64, u64)> = [(0, 1), (0, 2), (2, 3), (1, 3)]
+    for l in links { out.push(seg(inside[l.0], inside[l.1], "")) }
+    for q in inside { out.push(seg(hub, q, "bad")) }
+    for q in outside { out.push(seg(hub, q, "")) }
+    for q in inside { out.push(dot(q, 5, "")) }
+    for q in outside { out.push(dot(q, 5, "")) }
+    "$out${dot(hub, 12, "hub")}"
+}
+
+/// A mesh with one failed node cut off by a breaker.
+fn breaker() -> str {
+    let lines = ""
+    let nodes = ""
+    for row in 0..3 {
+        for col in 0..4 {
+            let at = pt(70.0 + col.to_f64() * 60.0, 55.0 + row.to_f64() * 55.0)
+            let bad = col == 1 && row == 1
+            if col < 3 { lines.push(seg(at, pt(at.x + 60.0, at.y), when(bad || (col == 0 && row == 1), "cut"))) }
+            if row < 2 { lines.push(seg(at, pt(at.x, at.y + 55.0), when(bad || (col == 1 && row == 0), "cut"))) }
+            nodes.push(dot(at, 6, when(bad, "bad")))
+        }
+    }
+    "$lines$nodes<circle class=\"zone\" cx=\"130\" cy=\"110\" r=\"22\"/>"
+}
+
+/// A chain of steps with a checkpoint between each.
+fn checkpoints() -> str {
+    let xs: Vec<f64> = [48.0, 123.0, 198.0, 273.0]
+    let out = concat([seg(pt(xs[i - 1], 110.0), pt(xs[i], 110.0), "") for i in 1..4])
+    for i in 1..4 {
+        let x = (xs[i - 1] + xs[i]) / 2.0
+        out.push("<rect class=\"gate\" x=\"${num(x - 7.0)}\" y=\"103\" width=\"14\" height=\"14\" transform=\"rotate(45 ${num(x)} 110)\"/>")
+    }
+    for i in 0..4 { out.push(dot(pt(xs[i], 110.0), 10, when(i == 3, "hub"))) }
+    out
+}
+
+fn gate(x: f64, y: f64) -> str { "<rect class=\"gate\" x=\"${num(x - 7.0)}\" y=\"${num(y - 7.0)}\" width=\"14\" height=\"14\" transform=\"rotate(45 ${num(x)} ${num(y)})\"/>" }
+
+/// Two lanes: an open gate the first dot passes, a closed gate that stops the second.
+fn open_and_shut() -> str {
+    concat([
+        seg(pt(110.0, 40.0), pt(110.0, 180.0), ""), seg(pt(210.0, 40.0), pt(210.0, 180.0), ""),
+        seg(pt(84.0, 110.0), pt(102.0, 110.0), "cut"), seg(pt(118.0, 110.0), pt(136.0, 110.0), "cut"), seg(pt(184.0, 110.0), pt(236.0, 110.0), "bad"),
+        dot(pt(110.0, 150.0), 7, "hub"), dot(pt(210.0, 92.0), 7, "bad"),
+    ])
+}
+
+/// A route of four boxes: one solid (your app), three dashed hops, a faint copy left under each dashed one.
+fn hops() -> str {
+    let xs: Vec<f64> = [52.0, 124.0, 196.0, 268.0]
+    let out = seg(pt(52.0, 108.0), pt(268.0, 108.0), "")
+    for i in 0..4 { out.push("<rect class=\"${if i == 0 { "n" } else { "zone" }}\" x=\"${num(xs[i] - 26.0)}\" y=\"88\" width=\"52\" height=\"40\" rx=\"6\"/>") }
+    for i in 1..4 { out.push("<circle class=\"n hub\" cx=\"${num(xs[i])}\" cy=\"140\" r=\"3\" opacity=\".5\"/>") }
+    out.push(dot(pt(268.0, 108.0), 6, "hub"))
+    let brackets: Vec<(f64, f64)> = [(26.0, 78.0), (98.0, 294.0)]
+    for b in brackets { out.push("${seg(pt(b.0, 152.0), pt(b.0, 160.0), "")}${seg(pt(b.0, 160.0), pt(b.1, 160.0), "")}${seg(pt(b.1, 152.0), pt(b.1, 160.0), "")}") }
+    out
+}
+
+/// Five questions as five checkpoints: each row asks one question of an agent, and one is cut off.
+fn five_questions() -> str {
+    let ys: Vec<f64> = [40.0, 75.0, 110.0, 145.0, 180.0]
+    let out = concat(["${seg(pt(70.0, ys[i]), pt(160.0, ys[i]), when(i == 3, "cut"))}${seg(pt(160.0, ys[i]), pt(250.0, ys[i]), when(i == 3, "cut"))}" for i in 0..5])
+    for y in ys { out.push(gate(160.0, y)) }
+    for y in ys { out.push(dot(pt(70.0, y), 6, "")) }
+    for i in 0..5 { out.push(if i == 3 { dot(pt(250.0, ys[i]), 6, "bad") } else { dot(pt(250.0, ys[i]), 8, "hub") }) }
+    out
+}
+
+/// Twenty-one words in four fields (game feel 3, interface design 7, systems and security 7, logic and testing 4), each
+/// field feeding one request at the centre.
+fn named_words(centre: Pt) -> str {
+    let fields: Vec<(f64, f64, u64)> = [(84.0, 68.0, 3), (232.0, 66.0, 7), (84.0, 152.0, 4), (232.0, 154.0, 7)]
+    let out = ""
+    for f in fields {
+        let c = pt(f.0, f.1)
+        // The words fan out on the side away from the centre.
+        let away = std.f64.atan2(c.y - centre.y, c.x - centre.x)
+        let many = f.2 > 4
+        let spread = if many { std.f64.PI } else { std.f64.PI * 7.0 / 9.0 }
+        let r: f64 = if many { 40.0 } else { 30.0 }
+        let words: Vec<Pt> = []
+        for i in 0..f.2 {
+            let a = away - spread / 2.0 + i.to_f64() * spread / (f.2 - 1).to_f64()
+            words.push(pt(js_round(c.x + r * std.f64.cos(a)), js_round(c.y + r * std.f64.sin(a))))
+        }
+        out.push("${seg(centre, c, "")}${concat([seg(c, w, "") for w in words])}${concat([dot(w, 4, "") for w in words])}${dot(c, 6, "")}")
+    }
+    "$out${dot(centre, 11, "hub")}"
+}
+
+/// Two clocks: the attacker's short red path, and a response path that stops at three approval gates.
+fn two_clocks() -> str {
+    concat([
+        seg(pt(48.0, 72.0), pt(112.0, 72.0), "bad"), dot(pt(48.0, 72.0), 6, ""), dot(pt(112.0, 72.0), 8, "bad"),
+        seg(pt(48.0, 148.0), pt(272.0, 148.0), ""), gate(104.0, 148.0), gate(160.0, 148.0), gate(216.0, 148.0),
+        dot(pt(48.0, 148.0), 6, ""), dot(pt(272.0, 148.0), 8, "hub"),
+    ])
+}
+
+/// One rating under the last message, and every message in the chat leaving with it.
+fn whole_chat() -> str {
+    let far = pt(270.0, 110.0)
+    let ys: Vec<f64> = [40.0, 72.0, 104.0, 136.0, 168.0]
+    let out = concat([seg(pt(if i % 2 == 1 { 146.0 } else { 126.0 }, ys[i] + 10.0), far, "bad") for i in 0..5])
+    for i in 0..5 { out.push("<rect class=\"zone\" x=\"${if i % 2 == 1 { "76" } else { "56" }}\" y=\"${num(ys[i])}\" width=\"70\" height=\"20\" rx=\"6\"/>") }
+    "$out${dot(pt(140.0, 190.0), 6, "hub")}${dot(far, 9, "bad")}"
+}
+
+/// One shared provider fails, and every company that depends on it fails at the same moment.
+fn failed_provider(c: Pt) -> str {
+    let p = ring(c, 82.0, 7, -std.f64.PI / 2.0)
+    "${concat([seg(c, q, "bad") for q in p])}${concat([dot(q, 6, "bad") for q in p])}${dot(c, 13, "bad")}"
+}
+
+/// A sandbox and a broker gate at its edge: the key goes to the provider once, then to an attacker's host.
+fn sandbox_badge() -> str {
+    concat([
+        "<rect class=\"zone\" x=\"36\" y=\"62\" width=\"104\" height=\"96\" rx=\"8\"/>", seg(pt(88.0, 110.0), pt(168.0, 110.0), ""), gate(168.0, 110.0),
+        seg(pt(168.0, 110.0), pt(264.0, 66.0), ""), seg(pt(168.0, 110.0), pt(264.0, 154.0), "bad"),
+        dot(pt(88.0, 110.0), 8, ""), dot(pt(264.0, 66.0), 9, "hub"), dot(pt(264.0, 154.0), 9, "bad"),
+    ])
+}
+
+/// Five outside sources all speaking into one agent; one of them is lying.
+fn strangers() -> str {
+    let agent = pt(104.0, 110.0)
+    let ys: Vec<f64> = [40.0, 75.0, 110.0, 145.0, 180.0]
+    "${concat([seg(pt(248.0, ys[i]), agent, when(i == 2, "bad")) for i in 0..5])}${concat([dot(pt(248.0, ys[i]), 6, when(i == 2, "bad")) for i in 0..5])}${dot(agent, 13, "hub")}"
+}
+
+/// The regulator asks the provider through one gate; whatever it orders reaches every customer below.
+fn regulator_asks() -> str {
+    let regulator = pt(160.0, 40.0)
+    let provider = pt(160.0, 110.0)
+    let customers = [pt(60.0 + i.to_f64() * 40.0, 178.0) for i in 0..6]
+    concat([
+        seg(regulator, provider, ""), concat([seg(provider, c, "") for c in customers]), gate(160.0, 75.0),
+        dot(regulator, 9, "hub"), dot(provider, 12, ""), concat([dot(c, 5, "") for c in customers]),
+    ])
+}
+
+/// Top: one attacker fanning out into many parallel tasks, some cut off and retried. Bottom: the defender's lane, a
+/// pre-approved action that fires at once (open gate) before the one decision a person keeps (closed gate).
+fn sleepless() -> str {
+    let attacker = pt(48.0, 66.0)
+    let tasks = [pt(130.0, 34.0), pt(176.0, 50.0), pt(222.0, 38.0), pt(268.0, 58.0), pt(150.0, 92.0), pt(204.0, 98.0), pt(258.0, 92.0)]
+    concat([
+        concat([seg(attacker, tasks[i], if i % 3 == 1 { "cut" } else { "bad" }) for i in 0..tasks.len()]), concat([dot(t, 4, "bad") for t in tasks]), dot(attacker, 9, "bad"),
+        seg(pt(48.0, 164.0), pt(272.0, 164.0), ""), seg(pt(128.0, 156.0), pt(128.0, 172.0), "cut"), gate(210.0, 164.0),
+        dot(pt(48.0, 164.0), 9, "hub"), dot(pt(272.0, 164.0), 6, ""),
+    ])
+}
+
+/// Two rival AI vendors on one hidden shared supplier that fails, and two unrelated failures the same week, unlinked.
+fn same_week() -> str {
+    let shared = pt(160.0, 168.0)
+    let vendors = [pt(104.0, 96.0), pt(216.0, 96.0)]
+    let sides: [f64; 3] = [-32.0, 0.0, 32.0]
+    let lines = ""
+    let nodes = ""
+    for v in vendors {
+        for dx in sides {
+            lines.push(seg(v, pt(v.x + dx, 40.0), ""))
+            nodes.push(dot(pt(v.x + dx, 40.0), 4, ""))
+        }
+        lines.push(seg(v, shared, "bad"))
+        nodes.push(dot(v, 9, "hub"))
+    }
+    "$lines$nodes${dot(shared, 11, "bad")}${dot(pt(40.0, 172.0), 6, "bad")}${dot(pt(282.0, 160.0), 6, "bad")}"
+}
+
+/// One credential handed down three agents. The revoke (the zone) reaches the first two; the third still holds a copy.
+fn badge_chain() -> str {
+    let issuer = pt(46.0, 110.0)
+    let a = [pt(124.0, 72.0), pt(196.0, 112.0), pt(272.0, 154.0)]
+    concat([
+        "<rect class=\"zone\" x=\"96\" y=\"44\" width=\"130\" height=\"96\" rx=\"8\"/>",
+        seg(issuer, a[0], "cut"), seg(a[0], a[1], "cut"), seg(a[1], a[2], "bad"),
+        dot(issuer, 10, "hub"), dot(a[0], 6, ""), dot(a[1], 6, ""), dot(a[2], 8, "bad"),
+    ])
+}
+
+/// The note's drawing, or `.None` for a note nobody has drawn one for.
+fn drawn_cover(id: str) -> Option<str> {
+    let c = pt(160.0, 110.0)
+    if id == "small-world-networks-and-hubs" { return .Some(small_world(c)) }
+    if id == "ai-as-the-ultimate-hub" { return .Some(ultimate_hub(c)) }
+    if id == "the-cascade-risk-of-hub-to-hub-ai-networks" { return .Some(cascade()) }
+    if id == "why-ai-security-is-fundamentally-different" { return .Some(through_the_wall()) }
+    if id == "rethinking-ai-safety-through-network-science" { return .Some(breaker()) }
+    if id == "design-with-an-artifact-ship-with-a-verifier" { return .Some(checkpoints()) }
+    if id == "next-foundation-model-lab-should-come-from-cybersecurity" { return .Some(open_and_shut()) }
+    if id == "your-prompt-has-more-hops-than-your-contract" { return .Some(hops()) }
+    if id == "questions-boards-should-ask-ai-agent-security" { return .Some(five_questions()) }
+    if id == "you-can-only-ask-for-what-you-can-name" { return .Some(named_words(c)) }
+    if id == "cybersecurity-built-for-human-speed" { return .Some(two_clocks()) }
+    if id == "you-rated-the-answer-you-sent-the-conversation" { return .Some(whole_chat()) }
+    if id == "your-ai-vendor-is-your-biggest-hub" { return .Some(failed_provider(c)) }
+    if id == "the-sandbox-held-the-badge-still-left" { return .Some(sandbox_badge()) }
+    if id == "your-agent-takes-orders-from-strangers" { return .Some(strangers()) }
+    if id == "the-eu-can-now-ask-your-ai-vendor-questions" { return .Some(regulator_asks()) }
+    if id == "the-attacker-doesnt-sleep-anymore" { return .Some(sleepless()) }
+    if id == "the-hubs-went-down-in-the-same-week" { return .Some(same_week()) }
+    if id == "your-ai-agent-has-a-badge-who-takes-it-back" { return .Some(badge_chain()) }
+    .None
+}
+
+pub fn note_cover(note: Note) -> str { drawn_cover(note.id) ?? "" }
+
+/// Stops the build at the first published note without a drawing.
+pub fn check_covers(notes: Vec<Note>) fails { SiteError } {
+    for n in notes {
+        if drawn_cover(n.id).is_none() { fail SiteError { message: "${n.file}: this note has no cover. Draw one for \"${n.id}\" in cover.blood before publishing it." } }
+    }
+}

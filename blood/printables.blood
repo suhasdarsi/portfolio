@@ -1,0 +1,84 @@
+namespace portfolio
+
+// The printable sheets that go with notes. Each sheet is a static page in public/printables/<id>.html. The /printables
+// page lists these, a paragraph in a note that is only a link to /printables/<id> becomes the sheet's card, and the note
+// named in `note` gets a line about it under its cover.
+
+pub struct Printable {
+    id: str
+    title: str
+    /// The address name of the note it goes with.
+    note: str
+    kind: str
+    description: str
+    rows: u64
+}
+
+pub fn printables() -> Vec<Printable> {
+    [
+        Printable {
+            id: "board-scorecard",
+            title: "Board scorecard: AI agent security",
+            note: "questions-boards-should-ask-ai-agent-security",
+            kind: "Scorecard",
+            description: "Five questions to ask every quarter, with room to write the answer, rate it and name an owner. One A4 page.",
+            rows: 5,
+        },
+    ]
+}
+
+pub fn Printable.href(p: Printable) -> str { "/printables/${p.id}" }
+
+/// A small drawing of the sheet: header, then one numbered row per question. Decorative only.
+pub fn mini_sheet(rows: u64) -> str {
+    let out = "<div class=\"mini\" data-type-drawing><span class=\"mini-eyebrow\"></span><span class=\"mini-title\"></span><span class=\"mini-rule\"></span>"
+    for n in 1..=rows {
+        out.push("<div class=\"mini-q\"><span class=\"mini-n\">${if n < 10 { "0" } else { "" }}$n</span><div class=\"mini-body\"><span class=\"mini-h\"></span><span class=\"mini-guide\"><i></i><i class=\"g\"></i><i class=\"w\"></i></span><span class=\"mini-line\"></span></div></div>")
+    }
+    "$out</div>"
+}
+
+/// The card a note shows where it links a printable.
+fn printable_card(p: Printable) -> str {
+    concat([
+        "<aside class=\"takeaway\" id=\"takeaway\" aria-label=\"${esc(p.kind)} to print\">",
+        "<a class=\"sheet-thumb\" href=\"${p.href()}\" aria-hidden=\"true\" tabindex=\"-1\">${mini_sheet(p.rows)}</a>",
+        "<div class=\"takeaway-text\"><span class=\"takeaway-kicker\">Printable ${esc(p.kind.lower())}</span>",
+        "<a class=\"takeaway-title\" href=\"${p.href()}\">${esc(p.title)}</a><p>${esc(p.description)}</p>",
+        "<span class=\"takeaway-actions\"><a class=\"takeaway-btn\" href=\"${p.href()}\">Open and fill in</a><a class=\"takeaway-more\" href=\"/printables\">All printables</a></span></div></aside>",
+    ])
+}
+
+/// Turns each paragraph that is only a link to a printable into its card.
+pub fn place_printables(html: str) -> str fails { SiteError } {
+    let mark = "<p><a href=\"/printables/"
+    let out = ""
+    let at: u64 = 0
+    while find_at(html, mark, at) is .Some(open) {
+        let from = open + mark.len()
+        out.push(html[at..open])
+        at = open
+        let quote = find_at(html, "\"", from) ?? html.len()
+        let close = find_at(html, "</a>", from) ?? html.len()
+        let id = html[from..quote].clone()
+        if id.is_empty() || id.contains("/") || id.contains("#") || id.contains("?") || !std.text.matches_at(html, std.num.min(close + 4, html.len()), "</p>") {
+            out.push(mark)
+            at = from
+            continue
+        }
+        let sheets = printables()
+        let .Some(n) = sheets.find_index({ p => p.id == id }) else { fail SiteError { message: "There is no printable \"$id\" in printables.blood." } }
+        out.push(printable_card(sheets[n]))
+        at = close + 8
+    }
+    out.push(html[at..])
+    out
+}
+
+test "a paragraph that is only a link to a sheet becomes its card" {
+    let card = place_printables("<p>x</p><p><a href=\"/printables/board-scorecard\">S</a></p><p>y</p>") catch { _ => "" }
+    assert card.starts_with("<p>x</p><aside class=\"takeaway\"") && card.ends_with("</aside><p>y</p>")
+    let inline = "<p><a href=\"/printables/board-scorecard\">S</a> is one page.</p>"
+    assert (place_printables(inline) catch { _ => "" }) == inline
+    assert (try place_printables("<p><a href=\"/printables/nope\">S</a></p>")).is_err()
+}

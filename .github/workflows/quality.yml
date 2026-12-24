@@ -14,7 +14,12 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      # The site that is tested and published is the one Blood builds.
+      SITE_DIST: blood/dist
+      BLOOD_VERSION: 0.0.21
+      BLOOD_SHA256: d04da5052614a835d88a8b8f8e6a49d1a0351bdb8d20b0428f71d397247ab53c
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,9 +30,21 @@ jobs:
           bun-version: '1.4.0'
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
+      - name: Install Blood
+        run: |
+          file="blood-$BLOOD_VERSION-linux-x86_64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$file" "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/$file"
+          echo "$BLOOD_SHA256  $RUNNER_TEMP/$file" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/blood"
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
       - run: bun run lint
       - run: bun run typecheck
-      - run: bun run build
+      - run: blood check
+        working-directory: blood
+      - run: blood test
+        working-directory: blood
+      - run: bun run build:blood
       - run: bun run test
       - run: bun run test:browser
       - uses: actions/upload-artifact@v4
@@ -41,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: site
-          path: dist/
+          path: blood/dist/
           retention-days: 1
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -63,7 +80,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: site
-          path: dist
+          path: blood/dist
       - name: Publish checked site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

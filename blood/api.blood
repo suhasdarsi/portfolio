@@ -1,0 +1,150 @@
+namespace portfolio
+
+// The form endpoint: POST /api/wallet signs a Pocket Card. The live site answers it with the Cloudflare Worker in
+// worker/; this one is for `serve`, and keeps to the same rules.
+
+pub const WALLET_PATH: str = "/api/wallet"
+
+const MAX_BODY: u64 = 8192
+const WINDOW_MS: i64 = 60_000
+/// How many callers are remembered at once.
+const MAX_CALLERS: u64 = 10_000
+
+pub struct Api {
+    signer: Signer
+    /// The pass artwork, by file name.
+    art: Vec<(str, Vec<u8>)>
+    /// Where private working folders are made.
+    scratch: str
+    /// The header in which a trusted proxy gives the visitor's address; "" when there is none.
+    ip_header: str
+}
+
+/// Requests counted per endpoint and caller: when the minute began (ms) and how many came in it.
+pub struct Limits { seen: Map<str, (i64, u64)> }
+
+pub fn Limits.new() -> std.sync.Shared<std.sync.Mutex<Limits>> { std.sync.Shared.new_mutex<Limits>(Limits { seen: Map.new() }) }
+
+/// Counts one request, and says whether it is within `most` a minute.
+pub fn Limits.allow(mut l: Limits, key: str, most: u64, now: i64) -> bool {
+    if l.seen.lookup(key) is .Some(entry) {
+        if now >= entry.0 && now - entry.0 < WINDOW_MS {
+            if entry.1 >= most { return false }
+            l.seen.insert(key.clone(), (entry.0, entry.1 + 1))
+            return true
+        }
+    }
+    if l.seen.len() >= MAX_CALLERS {
+        let old = [k.clone() for k in l.seen.keys() if is_over(l, k, now)]
+        for k in old { l.seen.remove(k) }
+        if l.seen.len() >= MAX_CALLERS { return false }
+    }
+    l.seen.insert(key.clone(), (now, 1))
+    true
+}
+
+fn is_over(l: Limits, key: str, now: i64) -> bool {
+    let .Some(entry) = l.seen.lookup(key) else { return true }
+    now < entry.0 || now - entry.0 >= WINDOW_MS
+}
+
+pub fn guarded(move r: http.Response) -> http.Response {
+    r.with_header("Cache-Control", "no-store").with_header("X-Content-Type-Options", "nosniff")
+}
+
+pub fn json_reply(status: u16, body: str) -> http.Response {
+    guarded(http.Response.text(status, body.clone()).with_content_type("application/json"))
+}
+
+pub fn json_error(status: u16, message: str) -> http.Response { json_reply(status, obj([("error", json_str(message))])) }
+
+/// What one endpoint says when it turns a request away.
+struct Gate {
+    ready: bool
+    not_ready: str
+    most: u64
+    rate_limited: str
+    too_large: str
+    invalid: str
+}
+
+/// The answer to a request for a form endpoint that isn't a POST.
+pub fn wrong_method() -> http.Response {
+    json_error(405, "Use the contact card form.").with_header("Allow", "POST")
+}
+
+/// True when the page that sent the request is on this server. The scheme isn't compared: behind a proxy that ends
+/// TLS, this server only sees plain HTTP.
+fn is_same_origin(req: http.Request) -> bool {
+    let (.Some(origin), .Some(host)) = (req.header("origin"), req.header("host")) else { return false }
+    let from = origin.lower()
+    let here = host.lower()
+    // Browsers leave the usual port out of Origin; a proxy may still write it in Host.
+    !here.is_empty() && (from == "https://${after_end(here, ":443") ?? here}" || from == "http://${after_end(here, ":80") ?? here}")
+}
+
+fn caller(api: Api, req: http.Request) -> str {
+    if api.ip_header.is_empty() { return "" }
+    let ip = (req.header(api.ip_header) ?? "").trim()
+    if ip.len() > 64 { "" } else { ip }
+}
+
+/// The request's JSON object, or the answer to send instead.
+fn open_gate(g: Gate, limits: std.sync.Shared<std.sync.Mutex<Limits>>, name: str, ip: str, req: http.Request) -> Result<std.json.Value, http.Response> needs { std.sys.Clock } {
+    if !is_same_origin(req) { return .Err(json_error(403, "Open the form on this website.")) }
+    let kind = (req.header("content-type") ?? "").split(";")[0].trim().lower()
+    if kind != "application/json" { return .Err(json_error(415, "Invalid request.")) }
+    if !g.ready { return .Err(json_error(503, g.not_ready)) }
+    let now = now_ms()
+    let key = "$name $ip"
+    let allowed = std.sync.Shared.with_mutex(limits, { mut l => l.allow(key, g.most, now) })
+    if !allowed { return .Err(json_error(429, g.rate_limited).with_header("Retry-After", "60")) }
+    let body = req.body_bytes()
+    if body.len > MAX_BODY { return .Err(json_error(413, g.too_large)) }
+    let text = std.bytes.to_str(body) catch { _ => return .Err(json_error(400, g.invalid)) }
+    let data = std.json.Value.parse(text) catch { _ => return .Err(json_error(400, g.invalid)) }
+    if data.is_object() { .Ok(move data) } else { .Err(json_error(400, g.invalid)) }
+}
+
+/// A card's id: 36 characters, each a hexadecimal digit or a dash.
+fn is_card_id(id: str) -> bool {
+    if id.len() != 36 { return false }
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        if !(c == '-' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { return false }
+    }
+    true
+}
+
+fn unsigned(why: str) -> http.Response needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("wallet: $why")
+    json_error(500, "Unable to sign your card. Please try again later.")
+}
+
+/// POST /api/wallet
+pub fn wallet_reply(api: Api, limits: std.sync.Shared<std.sync.Mutex<Limits>>, req: http.Request) -> http.Response needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, std.sys.Stdio } {
+    let gate = Gate {
+        ready: api.signer.is_ready(),
+        not_ready: "Wallet generation is not activated yet. QR and contact downloads still work.",
+        most: 5,
+        rate_limited: "Please wait a minute before generating another card.",
+        too_large: "Contact details are too large.",
+        invalid: "Invalid contact details.",
+    }
+    let data = match open_gate(gate, limits, "wallet", caller(api, req), req) {
+        .Ok(value) => move value,
+        .Err(response) => return move response,
+    }
+    let contact = validate_contact(data.get_view("contact") ?? std.json.Value.Null) catch {
+        Refused { message } => return json_error(400, message)
+    }
+    let id = text_of(data, "id")
+    if !is_card_id(id) { return json_error(400, "Invalid card ID.") }
+    let pass = sign_pass(card_pass(contact, id), api.art, api.signer, api.scratch, "") catch {
+        SiteError { message } => { return unsigned(message) }
+        std.sys.IoError { kind, path, .. } => { return unsigned("$kind: $path") }
+        _ => { return unsigned("the pass could not be put together") }
+    }
+    guarded(http.Response.bytes(200, move pass).with_content_type("application/vnd.apple.pkpass"))
+        .with_header("Content-Disposition", "attachment; filename=\"contact.pkpass\"")
+}

@@ -1,0 +1,167 @@
+namespace portfolio
+
+// Signed Apple Wallet passes. The signature itself is made by the `openssl` command, so the private key is only
+// ever handled by audited code.
+
+/// The signing certificate, its private key and Apple's intermediate certificate, each as PEM text.
+pub struct Signer {
+    certificate: str
+    key: str
+    intermediate: str
+}
+
+pub fn Signer.is_ready(s: Signer) -> bool { !s.certificate.is_empty() && !s.key.is_empty() && !s.intermediate.is_empty() }
+
+/// Runs `openssl`, and gives up after ten seconds.
+pub fn openssl(args: Vec<str>) needs { std.sys.Process } fails { SiteError, std.sys.IoError } {
+    let cmd = std.sys.command("openssl")
+    cmd.args = args.clone()
+    cmd.timeout_ns = 10_000_000_000
+    let output = std.sys.Process.run_status(cmd)?
+    if !(output.status is .Code { code: 0 }) { fail SiteError { message: "openssl ${args[0]} failed: ${output.stderr.trim()}" } }
+}
+
+/// A new folder inside `base` that only this user can open.
+pub fn private_folder(base: str) -> str needs { std.sys.Fs, std.sys.Random } fails { std.sys.IoError, std.os.Errno } {
+    let dir = "$base/pass-build-${std.Uuid.v4()?.text()}"
+    std.sys.Fs.create_dir_mode(dir, 448)?
+    dir
+}
+
+/// The detached PKCS #7 signature of `manifest`, in DER. `work` must be a private folder.
+/// With `root`, the finished signature is also checked against that root certificate.
+fn sign_manifest(work: str, manifest: Vec<u8>, signer: Signer, root: str) -> Vec<u8> needs { std.sys.Fs, std.sys.Process } fails { SiteError, std.sys.IoError } {
+    let files: Vec<(str, str)> = [("certificate.pem", signer.certificate.clone()), ("key.pem", signer.key.clone()), ("intermediate.pem", signer.intermediate.clone())]
+    for f in files { std.sys.Fs.write("$work/${f.0}", std.bytes.of_str(f.1))? }
+    std.sys.Fs.write("$work/manifest.json", manifest)?
+    // An empty passphrase makes an encrypted key fail instead of asking for one.
+    openssl(["smime", "-sign", "-binary", "-md", "sha256", "-signer", "$work/certificate.pem", "-inkey", "$work/key.pem", "-passin", "pass:", "-certfile", "$work/intermediate.pem", "-in", "$work/manifest.json", "-out", "$work/signature", "-outform", "DER"])?
+    if !root.is_empty() {
+        openssl(["smime", "-verify", "-inform", "DER", "-in", "$work/signature", "-content", "$work/manifest.json", "-CAfile", root.clone(), "-purpose", "any", "-out", "$work/verified-manifest.json"])?
+    }
+    std.sys.Fs.read("$work/signature")?
+}
+
+/// The finished .pkpass: pass.json, the artwork, a manifest of their hashes and its signature.
+/// `base` is where the private working folder is made; it is always removed again.
+pub fn sign_pass(pass: str, art: Vec<(str, Vec<u8>)>, signer: Signer, base: str, root: str) -> Vec<u8> needs { std.sys.Fs, std.sys.Process, std.sys.Random } fails { SiteError, std.sys.IoError, std.os.Errno, zip.Error } {
+    let files: Vec<(str, Vec<u8>)> = [("pass.json", std.bytes.of_str(pass))]
+    for a in art { files.push((a.0.clone(), a.1.clone())) }
+    let hashes: Vec<(str, str)> = [(f.0.clone(), json_str(std.enc.hex_str(std.crypto.sha1(f.1)))) for f in files]
+    let manifest = std.bytes.of_str(obj(hashes))
+    let work = private_folder(base)?
+    defer { let _ = try std.sys.Fs.remove_tree(work) }
+    let signature = sign_manifest(work, manifest, signer, root)?
+    files.push(("manifest.json", manifest.clone()))
+    files.push(("signature", move signature))
+    let archive = zip.Archive.new()
+    for f in files { archive.put(f.0, f.1, .Deflated)? }
+    archive.to_bytes()
+}
+
+fn pass_field(key: str, label: str, value: str) -> str {
+    let fields: Vec<(str, str)> = [("key", json_str(key))]
+    if !label.is_empty() { fields.push(("label", json_str(label))) }
+    fields.push(("value", json_str(value)))
+    obj(fields)
+}
+
+/// pass.json for the card a visitor filled in.
+pub fn card_pass(c: Contact, id: str) -> str {
+    let role = role_line(c.get("title"), c.get("company"))
+    // Front stays minimal: name and "Role · Company". Everything else is on the back and in the QR.
+    let secondary = if role.1.is_empty() { "[]" } else { list_json([pass_field("role", role.0, role.1)]) }
+    let back = list_json([pass_field(f.name, f.label, c.get(f.name)) for f in contact_fields() if !c.get(f.name).is_empty()])
+    obj([
+        ("formatVersion", "1"),
+        ("passTypeIdentifier", json_str(PASS_TYPE)),
+        ("teamIdentifier", json_str(PASS_TEAM)),
+        ("organizationName", json_str(PASS_ORGANIZATION)),
+        ("serialNumber", json_str(id)),
+        ("description", json_str("Pocket Card")),
+        ("logoText", json_str("Pocket Card")),
+        ("backgroundColor", json_str(PASS_BACKGROUND)),
+        ("foregroundColor", json_str(PASS_FOREGROUND)),
+        ("labelColor", json_str(PASS_LABEL)),
+        ("generic", obj([("primaryFields", list_json([pass_field("name", "", c.get("name"))])), ("secondaryFields", secondary), ("backFields", back)])),
+        ("barcodes", list_json([obj([("format", json_str("PKBarcodeFormatQR")), ("message", json_str(vcard(c))), ("messageEncoding", json_str("utf-8"))])])),
+    ])
+}
+
+/// pass.json for the site owner's own card; `card` is the vCard its QR carries.
+pub fn owner_pass(card: str, id: str) -> str {
+    let secondary = list_json([pass_field("company", "COMPANY", COMPANY), pass_field("role", "ROLE", "Co-founder")])
+    let back = list_json([
+        pass_field("email", "Email", EMAIL),
+        pass_field("web", "Website", "$SITE_URL/"),
+        pass_field("instructions", "Save my contact", "Scan the QR with your phone camera and choose to save the contact. Anyone who scans the QR can read its details."),
+    ])
+    let generic = obj([
+        ("primaryFields", list_json([pass_field("name", "FOUNDER · RESEARCHER · WRITER", NAME)])),
+        ("secondaryFields", secondary),
+        ("auxiliaryFields", list_json([pass_field("website", "WEBSITE", SITE_HOST)])),
+        ("backFields", back),
+    ])
+    let qr = obj([("format", json_str("PKBarcodeFormatQR")), ("message", json_str(card)), ("messageEncoding", json_str("utf-8")), ("altText", json_str("Scan to save my contact"))])
+    obj([
+        ("formatVersion", "1"),
+        ("passTypeIdentifier", json_str(PASS_TYPE)),
+        ("teamIdentifier", json_str(PASS_TEAM)),
+        ("organizationName", json_str(PASS_ORGANIZATION)),
+        ("serialNumber", json_str(id)),
+        ("description", json_str("$NAME Contact Card")),
+        ("logoText", json_str("Contact card")),
+        ("foregroundColor", json_str("rgb(247, 240, 231)")),
+        ("backgroundColor", json_str("rgb(20, 19, 15)")),
+        ("labelColor", json_str("rgb(170, 164, 154)")),
+        ("sharingProhibited", "true"),
+        ("generic", generic),
+        ("barcodes", list_json([qr])),
+    ])
+}
+
+/// The icon of the owner's card: a serif S on the site's dark ground.
+pub fn owner_art(faces: Faces) -> Vec<(str, Vec<u8>)> fails { SiteError } {
+    let x = 43.5 - faces.serif.measure("S", 46.0, 0.0) / 2.0
+    let mark = "<rect width=\"87\" height=\"87\" rx=\"18\" fill=\"#14130f\"/>${faces.serif.draw("S", x, 58.0, 46.0, "#f7f0e7", 0.0)}"
+    let out: Vec<(str, Vec<u8>)> = []
+    let sizes: Vec<(str, u64)> = [("icon.png", 29), ("icon@2x.png", 58), ("icon@3x.png", 87)]
+    for s in sizes { out.push((s.0.clone(), render_png("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${s.1}\" height=\"${s.1}\" viewBox=\"0 0 87 87\">$mark</svg>", s.1, s.1)?)) }
+    out
+}
+
+/// The local folder that holds the signing credentials. It must never be inside this repository.
+pub fn credential_folder() -> str needs { std.sys.Env } {
+    std.sys.Env.var_non_empty("WALLET_CREDENTIAL_DIR") ?? "${std.sys.Env.var("HOME") ?? ""}/.wallet-contact"
+}
+
+/// The credentials in `dir`.
+pub fn read_signer(dir: str) -> Signer needs { std.sys.Fs } fails { SiteError, std.sys.IoError, std.Malformed } {
+    for name in ["$PASS_TYPE.cert.pem", "$PASS_TYPE.key.pem", "wwdr.pem", "apple-root.pem"] {
+        if !std.sys.Fs.exists("$dir/$name")? { fail SiteError { message: "Wallet signing credentials are missing from the private local folder." } }
+    }
+    Signer {
+        certificate: std.sys.Fs.read_text("$dir/$PASS_TYPE.cert.pem")?,
+        key: std.sys.Fs.read_text("$dir/$PASS_TYPE.key.pem")?,
+        intermediate: std.sys.Fs.read_text("$dir/wwdr.pem")?,
+    }
+}
+
+/// Signs the site owner's own card and saves it as `output`, which has to be outside the repository `root`.
+/// `contact` is a contact file downloaded from the site, or "" for the standard details.
+pub fn make_owner_pass(root: str, home: str, contact: str, output: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Env } fails { SiteError, std.sys.IoError, std.Malformed, std.os.Errno, zip.Error, Refused } {
+    let dir = credential_folder()
+    let target = std.sys.Fs.resolve(if output.is_empty() { "$dir/suhas-darsi.pkpass" } else { output })?
+    let repo = std.sys.Fs.resolve(root)?
+    if target == repo || target.starts_with("$repo/") { fail SiteError { message: "Save Wallet passes outside the website repository." } }
+    if std.sys.Fs.exists(target)? { fail SiteError { message: "Output already exists. Choose a new --output path." } }
+    let signer = read_signer(dir)?
+    openssl(["verify", "-CAfile", "$dir/apple-root.pem", "-untrusted", "$dir/wwdr.pem", "$dir/$PASS_TYPE.cert.pem"])?
+    let card = if contact.is_empty() { owner_vcard("")? } else { std.sys.Fs.read_text(contact)? }
+    if !card.starts_with("BEGIN:VCARD") || !card.contains("FN:$NAME") || !card.contains("END:VCARD") {
+        fail SiteError { message: "Use $NAME’s contact file downloaded from the contact page." }
+    }
+    let pass = sign_pass(owner_pass(card, std.Uuid.v4()?.text()), owner_art(read_faces(home)?)?, signer, dir, "$dir/apple-root.pem")?
+    std.sys.Fs.make_dir_all(std.path.parent(target) ?? "/")?
+    std.sys.Fs.write(target, pass)?
+}

@@ -1,0 +1,109 @@
+namespace portfolio
+
+// The form endpoint, asked through http.call: no sockets.
+
+priv fn test_api() -> Api {
+    Api {
+        signer: Signer { certificate: "cert", key: "key", intermediate: "wwdr" },
+        art: [],
+        scratch: "/tmp",
+        ip_header: "x-real-ip",
+    }
+}
+
+/// The endpoint as a plain app, answering on the caller's thread.
+priv layer TestForms(api: Api, limits: std.sync.Shared<std.sync.Mutex<Limits>>): http.App needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, std.sys.Stdio } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { b.add(.Post, WALLET_PATH, 1)? }
+    fn handle(mut req: http.Request) -> http.Response {
+        wallet_reply(api, limits, req)
+    }
+}
+
+priv const HEADS: str = "Host: suhasdarsi.com\r\nOrigin: https://suhasdarsi.com\r\nContent-Type: application/json; charset=utf-8\r\n"
+
+priv fn ask(path: str, body: str, heads: str = HEADS) -> (u16, str) needs { http.App } {
+    let r = http.call(.Post, path, heads, body)
+    let text = match r.body {
+        .Text(t) => t.clone(),
+        .Bytes(b) => b.to_str() ?? "",
+        _ => "",
+    }
+    (r.status, text)
+}
+
+test "the endpoint takes only same-origin JSON objects of at most 8 KB" {
+    for path in [WALLET_PATH.clone()] {
+        let limits = Limits.new()
+        defer std.sync.Shared.release_mutex(move limits)
+        let n: u64 = 0
+        provide { std.sys.Host, TestForms(test_api(), limits) } {
+            let evil = HEADS.replace("https://suhasdarsi.com", "https://evil.example")
+            assert ask(path, "{}", evil).0 == 403
+            assert ask(path, "{}", HEADS.replace("Origin: https://suhasdarsi.com\r\n", "")).0 == 403
+            assert ask(path, "{}", HEADS.replace("https://suhasdarsi.com", "https://suhasdarsi.com.evil.example")).0 == 403
+            assert ask(path, "{}", HEADS.replace("application/json", "text/plain")).0 == 415
+            assert ask(path, "{}", HEADS.replace("application/json", "application/json-invalid")).0 == 415
+            assert ask(path, "{}", HEADS.replace("Host: suhasdarsi.com", "Host: suhasdarsi.com:443")).0 == 400
+            assert ask(path, "{}", HEADS.replace("Host: suhasdarsi.com", "Host: suhasdarsi.com:8443")).0 == 403
+            for body in ["null", "[]", "\"text\"", "1", "{", ""] {
+                n += 1
+                assert ask(path, body, "${HEADS}X-Real-Ip: 10.0.0.$n\r\n").0 == 400
+            }
+            assert ask(path, "{\"website\":\"${std.text.repeat("😀", 2500)}\"}").0 == 413
+        }
+    }
+}
+
+test "a caller over the limit waits, others don't" {
+    let limits = Limits.new()
+    defer std.sync.Shared.release_mutex(move limits)
+    provide { std.sys.Host, TestForms(test_api(), limits) } {
+        for _ in 0..5 { assert ask(WALLET_PATH, "{}", "${HEADS}X-Real-Ip: 203.0.113.7\r\n").0 == 400 }
+        assert ask(WALLET_PATH, "{}", "${HEADS}X-Real-Ip: 203.0.113.7\r\n").0 == 429
+        assert ask(WALLET_PATH, "{}", "${HEADS}X-Real-Ip: 203.0.113.8\r\n").0 == 400
+    }
+    let l = Limits { seen: Map.new() }
+    assert l.allow("a", 1, 0)
+    assert !l.allow("a", 1, 59_999)
+    assert l.allow("a", 1, 60_000)
+}
+
+test "the endpoint without credentials stays closed" {
+    let api = test_api()
+    api.signer.key = ""
+    let limits = Limits.new()
+    defer std.sync.Shared.release_mutex(move limits)
+    provide { std.sys.Host, TestForms(api, limits) } {
+        assert ask(WALLET_PATH, "{}").0 == 503
+    }
+}
+
+test "a card needs a valid id, and a signature that fails is reported" {
+    let limits = Limits.new()
+    defer std.sync.Shared.release_mutex(move limits)
+    provide { std.sys.Host, TestForms(test_api(), limits) } {
+        assert ask(WALLET_PATH, "{\"id\":\"x\",\"contact\":{\"name\":\"A\"}}") == (400, "{\"error\":\"Invalid card ID.\"}")
+        assert ask(WALLET_PATH, "{\"id\":\"x\",\"contact\":{}}") == (400, "{\"error\":\"Enter your name.\"}")
+        // The certificates here aren't certificates.
+        let id = "12345678-1234-1234-1234-123456789abc"
+        assert ask(WALLET_PATH, "{\"id\":\"$id\",\"contact\":{\"name\":\"A\"}}").0 == 500
+    }
+}
+
+priv fn contact_of(json: str) -> str fails { std.json.Bad } {
+    let data = std.json.Value.parse(json)?
+    let c = validate_contact(data) catch { Refused { message } => return message }
+    vcard(c)
+}
+
+test "contact details are checked and escaped" {
+    let digits = "1234567"
+    let slash = "\\"
+    let card = contact_of("{\"name\":\" A; B, C \",\"phone\":\"+4 (4)-$digits\"}")?
+    assert card.contains("FN:A${slash}; B${slash}, C\r\n") && card.contains("TEL;TYPE=CELL:+44${digits}\r\n") && card.ends_with("END:VCARD\r\n")
+    for bad in ["[]", "{}", "{\"name\":1}", "{\"name\":\"a\\nb\"}", "{\"name\":\"A\",\"phone\":\"0$digits\"}", "{\"name\":\"A\",\"phone\":\"+0$digits\"}", "{\"name\":\"A\",\"email\":\"a b@c.d\"}", "{\"name\":\"A\",\"website\":\"javascript:1\"}", "{\"name\":\"A\",\"website\":\"https://u:p@x.y\"}", "{\"name\":\"${std.text.repeat("é", 161)}\"}"] {
+        assert !contact_of(bad)?.starts_with("BEGIN")
+    }
+    assert role_line("Lead", "") == ("Role", "Lead")
+    assert role_line("", "Acme") == ("Company", "Acme")
+}

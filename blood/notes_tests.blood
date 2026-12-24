@@ -1,0 +1,79 @@
+namespace portfolio
+
+test "a vault: titles, addresses, drafts, links and backlinks" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("v/_templates")?
+        std.sys.Fs.make_dir_all("v/sub")?
+        std.sys.write_text("v/My First Note.md", "---\npubDate: 2026-01-02\nstage: seedling\ntopics: [AI Security]\n---\nSee [[Second one|that]] and [[Second one]] and [[Draft]] and ![[Second one]].\n")?
+        std.sys.write_text("v/sub/Second one.md", "---\ntitle: \"Two: the sequel\"\nslug: two\npubDate: \"2026-02-03\"\naliases: other\nrevisions:\n  - date: 2026-03-01\n    summary: More\n---\n%%[[My First Note]]%% back to [[my first note#A — b]]\n")?
+        std.sys.write_text("v/Draft.md", "---\ndraft: true\n---\nx")?
+        std.sys.write_text("v/Later.md", "---\ndraft: true\ndueDate: 2026-01-01\npubDate: 2025-12-01\n---\nx")?
+        std.sys.write_text("v/_templates/note.md", "---\n: : bad\n---\n")?
+        let now = parse_when("2026-06-01") ?? 0
+        let vault = read_vault("v", now, now, true)?
+        assert [n.id.clone() for n in vault.notes] == ["two", "my-first-note", "later"]
+        assert vault.notes[0].title == "Two: the sequel"
+        assert vault.notes[1].links_to == ["two"]
+        assert vault.notes[0].links_to == ["my-first-note"]
+        assert vault.notes[0].linked_from == ["my-first-note"]
+        assert vault.notes[0].revised == parse_when("2026-03-01")
+        let .Some(link) = resolve_link(vault.index, "OTHER#A — b")? else { fail SiteError { message: "no link" } }
+        assert link.href == "/notes/two#a-b"
+        assert resolve_link(vault.index, "Draft")?.is_none()
+        assert (try resolve_link(vault.index, "other#^abc")).is_err()
+    }
+}
+
+test "a published note without a date stops a strict build only" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("v")?
+        std.sys.write_text("v/A.md", "text")?
+        let strict: Option<Vault> = try read_vault("v", 5, 5, true)
+        assert strict.is_none()
+        assert read_vault("v", 5, 5, false)?.notes[0].published == 5
+    }
+}
+
+test "comments go, except in code" {
+    assert strip_comments("a %%b%% c\n```x\n%% keep %%\n```\n%%d\ne%%f") == "a  c\n```x\n%% keep %%\n```\nf"
+}
+
+test "a footnote cited from a later one links back to every place" {
+    let vault = Vault { notes: [], index: Map.new(), files: [], drawings: Map.new() }
+    let html = render_markdown("One.[^a] Two.[^b]\n\n[^a]: First.\n[^b]: As in[^a] above.\n", "n.md", vault)?.html
+    assert html.contains("href=\"#user-content-fnref-a\"") && html.contains("href=\"#user-content-fnref-a-2\"")
+}
+
+priv fn in_series(id: str, series: str) -> Note {
+    Note { id: id.clone(), title: id.clone(), description: "", published: 0, revised: .None, author: NAME.clone(), topics: [], stage: "", short: "", series: series.clone(), body: "", file: "$id.md" }
+}
+
+test "the biggest series takes the first colour, and only three get one" {
+    let notes: Vec<Note> = [in_series("a", "Zoo"), in_series("b", "Zoo"), in_series("c", "Net"), in_series("d", "Agents"), in_series("e", "Quiet"), in_series("f", "")]
+    let slots = series_slots(notes)
+    assert slots.lookup("a") == .Some(1) && slots.lookup("d") == .Some(2) && slots.lookup("c") == .Some(3)
+    assert slots.lookup("e").is_none() && slots.lookup("f").is_none()
+}
+
+test "a published note without a drawn cover stops the build" {
+    assert (try check_covers([in_series("ai-as-the-ultimate-hub", "")])).is_ok()
+    assert (try check_covers([in_series("nobody-drew-this", "")])).is_err()
+}
+
+test "the zoom buttons' corner is kept clear, and no note's tap target covers another's dot" {
+    let notes: Vec<Note> = []
+    let labels: Map<str, str> = Map.new()
+    for i in 0..14 {
+        let n = in_series("n$i", "")
+        n.links_to = ["n${(i + 1) % 14}", "n${i / 3}"]
+        labels.insert(n.id.clone(), if i == 0 { "Your AI vendor is a hub" } else { "Note number $i" })
+        notes.push(n)
+    }
+    let sizes: Vec<(f64, f64)> = [(580.0, 400.0), (420.0, 340.0), (300.0, 300.0), (272.0, 340.0)]
+    for size in sizes {
+        let g = note_graph(notes, "", labels, size.0, size.1, .Some((126.0, 52.0)))
+        for n in g.nodes { assert n.x + n.r <= size.0 - 126.0 || n.y + n.r <= size.1 - 52.0 }
+        assert !is_crowded(g.nodes)
+        assert !any_under(g.nodes, hub_tag(g.nodes))
+    }
+}

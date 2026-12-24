@@ -1,0 +1,6 @@
+.cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.cta-text { display: grid; gap: 8px; }
+.cta-text p { color: var(--muted); }
+.cta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+@media (max-width: 760px) { .cta { padding: 24px; } }
+@media print { .cta { display: none; } }

@@ -1,0 +1,210 @@
+namespace portfolio
+
+// Who the site belongs to, its sections, and how it writes addresses, dates and structured data. Every page, feed and
+// the Wallet pass read these.
+
+pub const SITE_URL: str = "https://suhasdarsi.com"
+pub const SITE_HOST: str = "suhasdarsi.com"
+pub const NAME: str = "Suhas Darsi"
+pub const EMAIL: str = "suhas@superalign.ai"
+pub const LINKEDIN: str = "https://www.linkedin.com/in/suhasdarsi/"
+pub const X_URL: str = "https://x.com/suhas_darsi"
+pub const X_HANDLE: str = "@suhas_darsi"
+pub const BOOKING: str = "https://booking.akiflow.com/suhas--a84d"
+pub const COMPANY: str = "SuperAlign"
+pub const COMPANY_URL: str = "https://superalign.ai/"
+/// The home page headline; also the title on the site's share card.
+pub const HEADLINE: str = "I study how AI systems fail, and how to deploy them safely."
+
+pub struct Role {
+    name: str
+    role: str
+    url: str
+    current: bool
+}
+
+/// Roles, newest first. Home lists them all; About splits current from previous.
+pub fn roles() -> Vec<Role> {
+    [
+        Role { name: COMPANY, role: "Co-founder", url: COMPANY_URL, current: true },
+        Role { name: "RIMAS Singapore", role: "Chair, AI Alignment Chapter", url: "https://www.rimas.org.sg/", current: true },
+        Role { name: "SUSS", role: "Guest lecturer", url: "https://www.suss.edu.sg/", current: true },
+        Role { name: "Aztlan", role: "Founder", url: "https://www.linkedin.com/company/aztlan/", current: false },
+        Role { name: "IIIT Hyderabad", role: "Masters in AI", url: "https://www.iiit.ac.in/", current: false },
+        Role { name: "IIIT Hyderabad", role: "Bachelors", url: "https://www.iiit.ac.in/", current: false },
+    ]
+}
+
+/// A part of the site outside the notes. The header, footer, search and llms.txt all list from here.
+pub struct Section {
+    kind: str
+    title: str
+    href: str
+    /// The short label beside the title in search results.
+    meta: str
+    /// Extra words search should match on.
+    keywords: str
+    /// One line for llms.txt.
+    summary: str
+}
+
+pub fn apps() -> Vec<Section> {
+    [
+        Section { kind: "App", title: "Pocket Card", href: "/pocket-card", meta: "Apple Wallet card", keywords: "pocket card wallet business card qr contact", summary: "Make a business card for Apple Wallet." },
+        Section { kind: "App", title: "Grove", href: "/grove", meta: "Outliner for Mac", keywords: "grove outliner notes markdown logseq mac app open source", summary: "A fast, open-source outliner for Mac on plain Markdown files." },
+        Section { kind: "App", title: "Swatchbook", href: "/swatchbook", meta: "Design systems", keywords: "swatchbook design systems directory", summary: "Directory of design systems." },
+    ]
+}
+
+pub fn site_pages() -> Vec<Section> {
+    [
+        Section { kind: "Page", title: "About", href: "/about", meta: "Background", keywords: "about background superalign aztlan iiit rimas suss", summary: "Background, current work and ways to get in touch." },
+        Section { kind: "Page", title: "Printables", href: "/printables", meta: "Templates to print", keywords: "printables print pdf scorecard template worksheet board", summary: "One-page sheets to print or fill in, made alongside the notes." },
+        Section { kind: "Page", title: "Uses", href: "/uses", meta: "Tools and gear", keywords: "uses tools gear setup", summary: "The tools and gear Suhas uses." },
+    ]
+}
+
+/// The main navigation: key, label, address.
+pub const NAV: [(str, str, str); 5] = [
+    ("notes", "Notes", "/notes"),
+    ("apps", "Apps", "/apps"),
+    ("printables", "Printables", "/printables"),
+    ("about", "About", "/about"),
+    ("uses", "Uses", "/uses"),
+]
+
+// Pages search engines are asked to skip. Pocket Card is a personal tool.
+const UNINDEXED: [str; 2] = ["/404", "/pocket-card"]
+
+pub fn is_indexed(path: str) -> bool {
+    for prefix in UNINDEXED {
+        if path == prefix || path.starts_with("$prefix/") { return false }
+    }
+    true
+}
+
+pub fn absolute_url(path: str) -> str { if path == "/" { "$SITE_URL/" } else { "$SITE_URL$path" } }
+
+// Dates are milliseconds since 1970, UTC.
+
+pub const DAY_MS: i64 = 86_400_000
+
+/// Reads "2026-04-04" or a full RFC 3339 time.
+pub fn parse_when(s: str) -> Option<i64> {
+    if (try std.time.parse_date(s)).ok() is .Some(d) { return .Some(std.time.days_from_civil(d) * DAY_MS) }
+    if (try std.time.parse_rfc3339(s)).ok() is .Some(t) { return .Some(t.ns / 1_000_000) }
+    .None
+}
+
+priv fn civil(ms: i64) -> std.time.DateTime { std.time.utc(std.time.Timestamp { ns: ms * 1_000_000 }) }
+
+priv fn pad0(n: u64, width: u64) -> str {
+    let s = "$n"
+    "${std.text.repeat("0", width - std.num.min(width, s.len()))}$s"
+}
+
+/// "Apr 4" or "Apr 4, 2026".
+pub fn format_date(ms: i64, year: bool) -> str {
+    let d = civil(ms).date
+    let short = "${std.time.month_short(d.month)} ${d.day.to_u64()}"
+    if year { "$short, ${d.year}" } else { short }
+}
+
+/// "April 2026"
+pub fn format_month(ms: i64) -> str { std.time.format_civil(civil(ms), "%B %Y") }
+
+/// "2026-04-04T00:00:00.000Z"
+pub fn iso(ms: i64) -> str {
+    let t = civil(ms)
+    let millis = pad0((ms % 1000).to_u64(), 3)
+    "${std.time.format_date(t.date)}T${std.time.format_civil(t, "%H:%M:%S")}.${millis}Z"
+}
+
+/// "2026-04-04"
+pub fn iso_day(ms: i64) -> str { std.time.format_date(civil(ms).date) }
+
+/// "Sat, 04 Apr 2026 00:00:00 GMT", as feeds write dates.
+pub fn http_date(ms: i64) -> str {
+    let t = civil(ms)
+    let day = pad0(t.date.day.to_u64(), 2)
+    "${std.time.weekday_short(std.time.weekday(t.date))}, $day ${std.time.month_short(t.date.month)} ${t.date.year} ${std.time.format_civil(t, "%H:%M:%S")} GMT"
+}
+
+pub fn now_ms() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1_000_000 }
+
+/// The host of an address without "www.".
+pub fn hostname(url: str) -> str {
+    let rest = after(url, "https://") ?? (after(url, "http://") ?? url.clone())
+    let host = rest.split("/")[0].split("?")[0].split("#")[0].lower()
+    after(host, "www.") ?? host.clone()
+}
+
+// Structured data. Pages link to the shared Person and WebSite by @id, so an answer engine resolves one of each.
+
+pub const PERSON_ID: str = "https://suhasdarsi.com/#person"
+const WEBSITE_ID: str = "https://suhasdarsi.com/#website"
+
+/// A JSON object from keys and values that are already JSON.
+pub fn obj(fields: Vec<(str, str)>) -> str {
+    "{${std.text.join([concat([json_str(f.0), ":", f.1.clone()]) for f in fields], ",")}}"
+}
+
+pub fn list_json(items: Vec<str>) -> str { "[${std.text.join(items, ",")}]" }
+
+pub fn id_ref(id: str) -> str { obj([("@id", json_str(id))]) }
+
+/// A schema.org entity: its type, then its fields.
+pub fn entity(kind: str, move fields: Vec<(str, str)>) -> str {
+    let all: Vec<(str, str)> = [("@context", "\"https://schema.org\""), ("@type", json_str(kind))]
+    all.append_move(move fields)
+    obj(all)
+}
+
+pub fn person_json() -> str {
+    entity("Person", [
+        ("@id", json_str(PERSON_ID)),
+        ("name", json_str(NAME)),
+        ("url", json_str(SITE_URL)),
+        ("jobTitle", json_str("Co-founder of $COMPANY")),
+        ("description", json_str("$NAME is a co-founder of $COMPANY who writes about AI security, agent systems and network risk.")),
+        ("worksFor", obj([("@type", "\"Organization\""), ("name", json_str(COMPANY)), ("url", json_str(COMPANY_URL))])),
+        ("sameAs", list_json([json_str(LINKEDIN), json_str(X_URL)])),
+    ])
+}
+
+pub fn website_json() -> str {
+    entity("WebSite", [
+        ("@id", json_str(WEBSITE_ID)),
+        ("name", json_str(NAME)),
+        ("url", json_str(SITE_URL)),
+        ("description", json_str("Notes on AI security, agent systems and network risk, plus small micro-apps.")),
+        ("publisher", id_ref(PERSON_ID)),
+        ("inLanguage", "\"en\""),
+    ])
+}
+
+pub fn web_page_json(url: str, name: str, description: str, kind: str) -> str {
+    let fields: Vec<(str, str)> = [("@id", json_str("$url#webpage")), ("url", json_str(url)), ("name", json_str(name))]
+    if !description.is_empty() { fields.push(("description", json_str(description))) }
+    fields.push(("isPartOf", id_ref(WEBSITE_ID)))
+    fields.push(("about", id_ref(PERSON_ID)))
+    entity(kind, move fields)
+}
+
+/// The trail to a page: names and addresses, from the home page down.
+pub fn breadcrumbs_json(trail: Vec<(str, str)>) -> str {
+    let items: Vec<str> = []
+    for i in 0..trail.len() {
+        items.push(obj([("@type", "\"ListItem\""), ("position", "${i + 1}"), ("name", json_str(trail[i].0)), ("item", json_str(trail[i].1))]))
+    }
+    entity("BreadcrumbList", [("itemListElement", list_json(items))])
+}
+
+test "dates" {
+    let .Some(ms) = parse_when("2026-04-04") else { return }
+    assert format_date(ms, true) == "Apr 4, 2026"
+    assert iso(ms) == "2026-04-04T00:00:00.000Z"
+    assert http_date(ms) == "Sat, 04 Apr 2026 00:00:00 GMT"
+    assert parse_when("tomorrow").is_none()
+    assert hostname("https://www.rimas.org.sg/x?y") == "rimas.org.sg"
+}

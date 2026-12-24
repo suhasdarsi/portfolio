@@ -1,0 +1,30 @@
+/* @global */
+.grove-get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.grove-note, .grove-text p, .grove-stats dd { font-size: 15px; line-height: 1.6; color: var(--muted); }
+.grove-note { max-width: 44em; }
+.sd .grove-window { margin: 0 0 96px; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -32px var(--line-strong); }
+.grove-window img, .grove-feature img { display: block; width: 100%; height: auto; }
+.grove-window .only-dark, .dark .grove-window .only-light { display: none; }
+.dark .grove-window .only-dark { display: block; }
+.grove-features { display: grid; gap: 96px; padding-bottom: 96px; }
+.grove-feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
+.grove-feature:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.grove-feature:nth-child(even) .grove-text { order: 2; }
+.grove-feature img { border: 1px solid var(--line); border-radius: 12px; }
+.grove-text { display: grid; gap: 12px; align-content: start; }
+.grove-text p { max-width: 34em; text-wrap: pretty; }
+.grove-speed { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; padding-block: 48px; border-block: 1px solid var(--line); margin-bottom: 96px; }
+.grove-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; }
+.grove-stats div { display: grid; gap: 4px; align-content: start; }
+.grove-stats dd { margin: 0; }
+.grove-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 32px; margin-bottom: 64px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.grove-end .grove-get { margin-top: 0; }
+@media (max-width: 760px) {
+  .sd .grove-window { margin-bottom: 64px; border-radius: 8px; }
+  .grove-features { gap: 64px; padding-bottom: 64px; }
+  .grove-feature, .grove-feature:nth-child(even), .grove-speed { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .grove-feature:nth-child(even) .grove-text { order: 0; }
+  .grove-stats { grid-template-columns: minmax(0, 1fr); }
+  .grove-speed, .grove-end { margin-bottom: 64px; }
+  .grove-end { padding: 24px; }
+}

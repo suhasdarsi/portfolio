@@ -1,0 +1,417 @@
+namespace portfolio
+
+// Turns ```mermaid fences into figures drawn from boxes (.fig, .panel, .flow, .nd, .barchart in styles/site.css), so
+// the Markdown stays the source of truth and pages ship no diagram script.
+//
+// Three kinds of diagram are supported:
+// - flowchart: each subgraph becomes a panel (or one panel titled by accTitle when there are none), and each
+//   statement becomes a row of nodes and connectors. `:::hub`, `:::alert` and `:::faded` style a node.
+//   A statement that starts with a labelled edge (`Q -- Yes --> B`) reads as that branch: "Yes → B".
+// - a hub fan-out: a flowchart that is only one statement, a `:::hub` node pointing at three or more nodes
+//   (`H((Hub)):::hub --> a[A] & b[B] & c[C]`), is drawn as an animated SVG (.hubfig).
+// - any flowchart with a `%% animate` line is drawn as an animated network (netfig.blood, .gf).
+// - xychart-beta: the `bar` series becomes a bar chart labelled by the x-axis; the last bar is highlighted.
+
+@derive(Copy, Eq)
+pub enum Shape {
+    Circle
+    Database
+    Box
+    Decision
+    Rounded
+}
+
+pub struct FlowNode {
+    key: str
+    label: str
+    shape: Shape
+    style: str
+}
+
+/// A link between two nodes, by their positions in the diagram's list of nodes.
+pub struct FlowEdge {
+    a: u64
+    b: u64
+    label: str
+    dotted: bool
+    directed: bool
+}
+
+/// One thing in a row: a node, a connector or a bare word.
+enum Token {
+    Node(u64)
+    Link(str)
+    Word(str)
+}
+
+pub struct Panel {
+    title: str
+    rows: Vec<Vec<Token>>
+    /// Positions in the diagram's nodes, in the order they were first mentioned in this panel.
+    nodes: Vec<u64>
+    edges: Vec<FlowEdge>
+}
+
+pub struct Flow {
+    nodes: Vec<FlowNode>
+    panels: Vec<Panel>
+}
+
+/// The value of an `accTitle: …` line.
+fn directive(lines: Vec<str>, name: str) -> str {
+    for line in lines {
+        if line.starts_with("$name:") { return line[name.len() + 1..].trim() }
+    }
+    ""
+}
+
+fn empty_panel(title: str) -> Panel { Panel { title: title.clone(), rows: [], nodes: [], edges: [] } }
+
+struct Arrow {
+    from: u64
+    to: u64
+    label: str
+    arrow: str
+}
+
+const ARROWS: [(str, str); 4] = [("-.->", "- -"), ("-->", "→"), ("---", "—"), ("-.-", "- -")]
+
+fn arrow_at(line: str, at: u64) -> str {
+    for a in ARROWS {
+        if std.text.matches_at(line, at, a.0) { return a.0.clone() }
+    }
+    ""
+}
+
+/// The next connector at or after `at`: `-- label -->`, `-->|label|` or a plain arrow or line, outside brackets.
+fn next_arrow(line: str, at: u64) -> Option<Arrow> {
+    let depth: i64 = 0
+    let i = at
+    while i < line.len() {
+        let c = line.byte(i)
+        if c == '[' || c == '(' || c == '{' { depth += 1 }
+        if c == ']' || c == ')' || c == '}' { depth -= 1 }
+        if c != '-' || depth > 0 {
+            i += 1
+            continue
+        }
+        let start = std.num.max(at, line.rskip_bytes(i, { b => std.text.is_ascii_space(b) }))
+        let arrow = arrow_at(line, i)
+        if !arrow.is_empty() {
+            let end = i + arrow.len()
+            let label = ""
+            if std.text.matches_at(line, end, "|") {
+                if find_at(line, "|", end + 1) is .Some(close) {
+                    label = line[end + 1..close].clone()
+                    end = close + 1
+                }
+            }
+            end = line.skip_bytes(end, { b => std.text.is_ascii_space(b) })
+            return .Some(Arrow { from: start, to: end, label, arrow })
+        }
+        if std.text.matches_at(line, i, "-- ") {
+            // The label runs up to the arrow that ends it.
+            for j in i + 3..line.len() {
+                let closing = arrow_at(line, j)
+                if closing == "-->" || closing == "---" {
+                    let end = line.skip_bytes(j + 3, { b => std.text.is_ascii_space(b) })
+                    return .Some(Arrow { from: start, to: end, label: line[i + 3..j].trim(), arrow: closing })
+                }
+            }
+        }
+        i += 1
+    }
+    .None
+}
+
+/// Reads `id[Label]:::style` and adds the node, or updates it when it was mentioned before.
+fn read_flow_node(mut flow: Flow, mut panel: Panel, source: str) -> u64 fails { SiteError } {
+    let text = source.trim()
+    let bad = "Unsupported mermaid node \"$text\"."
+    let id_end = text.skip_bytes(0, { b => std.text.is_ascii_alnum(b) || b == '_' || b == '-' })
+    if id_end == 0 { fail SiteError { message: bad } }
+    let key = text[..id_end].clone()
+    let rest = text[id_end..].trim()
+    let style = ""
+    if (try rest.rfind(":::")).ok() is .Some(at) {
+        let name = rest[at + 3..].clone()
+        if !name.is_empty() && name.skip_bytes(0, { b => std.text.is_ascii_alnum(b) || b == '_' }) == name.len() {
+            style = name
+            rest = rest[..at].trim()
+        }
+    }
+    let label = ""
+    let shape: Shape = .Box
+    if !rest.is_empty() {
+        let shapes: Vec<(str, str, Shape)> = [("((", "))", .Circle), ("[(", ")]", .Database), ("[", "]", .Box), ("{", "}", .Decision), ("(", ")", .Rounded)]
+        for s in shapes {
+            if label.is_empty() && rest.starts_with(s.0) && rest.ends_with(s.1) && rest.len() > s.0.len() + s.1.len() {
+                label = unquote(rest[s.0.len()..rest.len() - s.1.len()])
+                shape = s.2
+            }
+        }
+        if label.is_empty() { fail SiteError { message: bad } }
+    }
+    let at = flow.nodes.find_index({ n => n.key == key }) ?? flow.nodes.len()
+    if at == flow.nodes.len() { flow.nodes.push(FlowNode { key: key.clone(), label: key, shape: .Box, style: "" }) }
+    if !label.is_empty() {
+        flow.nodes[at].label = label
+        flow.nodes[at].shape = shape
+    }
+    if !style.is_empty() { flow.nodes[at].style = style }
+    if !panel.nodes.contains(at) { panel.nodes.push(at) }
+    at
+}
+
+fn read_group(mut flow: Flow, mut panel: Panel, source: str) -> Vec<u64> fails { SiteError } {
+    let out: Vec<u64> = []
+    for part in source.split("&") { out.push(read_flow_node(mut flow, mut panel, part)?) }
+    out
+}
+
+fn starts_with_any(line: str, words: Vec<str>) -> bool {
+    for w in words {
+        if line.starts_with(w) { return true }
+    }
+    false
+}
+
+fn parse_flowchart(lines: Vec<str>) -> Flow fails { SiteError } {
+    let flow = Flow { nodes: [], panels: [] }
+    let panel = empty_panel("")
+    let open = false
+    for line in lines {
+        if starts_with_any(line, ["flowchart", "graph", "direction", "classDef", "class ", "style ", "acc", "%%"]) { continue }
+        if line.starts_with("subgraph ") {
+            if open { flow.panels.push(std.mem.replace(mut panel, empty_panel(""))) }
+            let title = if line.ends_with("]") && line.contains("[") { unquote(line[(find_at(line, "[", 0) ?? 0) + 1..line.len() - 1]) } else { "" }
+            panel = empty_panel(title)
+            open = true
+            continue
+        }
+        if line == "end" {
+            if open { flow.panels.push(std.mem.replace(mut panel, empty_panel(""))) }
+            open = false
+            continue
+        }
+        open = true
+        let row: Vec<Token> = []
+        let at: u64 = 0
+        let first = true
+        let previous: Vec<u64> = []
+        let link: Option<Arrow> = .None
+        loop {
+            let next = next_arrow(line, at)
+            let until = if next is .Some(a) { a.from } else { line.len() }
+            let group = read_group(mut flow, mut panel, line[at..until])?
+            // Every node in one group links to every node in the next: `A --> b & c` is two edges.
+            if link is .Some(l) {
+                for a in previous {
+                    for b in group { panel.edges.push(FlowEdge { a, b, label: unquote(l.label), dotted: l.arrow.starts_with("-."), directed: l.arrow.ends_with(">") }) }
+                }
+            }
+            let word = if next is .Some(a) { unquote(a.label) } else { "" }
+            if first && !word.is_empty() { row.push(.Word(word)) } else {
+                for n in group { row.push(.Node(n)) }
+            }
+            let .Some(arrow) = next else { break }
+            for a in ARROWS {
+                if a.0 == arrow.arrow { row.push(.Link(a.1.clone())) }
+            }
+            at = arrow.to
+            previous = group
+            link = .Some(arrow)
+            first = false
+        }
+        panel.rows.push(row)
+    }
+    if open { flow.panels.push(panel) }
+    flow.panels = [p.clone() for p in flow.panels if !p.nodes.is_empty()]
+    if flow.panels.is_empty() { fail SiteError { message: "A mermaid flowchart has no nodes." } }
+    flow
+}
+
+pub fn known_style(style: str) -> str { if style == "hub" || style == "alert" || style == "faded" { style.clone() } else { "" } }
+
+fn render_token(flow: Flow, token: Token) -> str {
+    match token {
+        .Link(to) => "<span class=\"to\" aria-hidden=\"true\">${esc(to)}</span>",
+        .Word(text) => "<span class=\"nd\">${esc(text)}</span>",
+        .Node(n) => {
+            let style = known_style(flow.nodes[n].style)
+            "<span class=\"nd${if style.is_empty() { "" } else { " $style" }}\">${esc(flow.nodes[n].label)}</span>"
+        }
+    }
+}
+
+fn render_panels(flow: Flow, title: str, description: str) -> str {
+    let html = ""
+    for panel in flow.panels {
+        html.push("<div class=\"panel\"><span class=\"panel-t\">${esc(if panel.title.is_empty() { title } else { panel.title })}</span>")
+        for row in panel.rows { html.push("<div class=\"flow\">${concat([render_token(flow, t) for t in row])}</div>") }
+        html.push("</div>")
+    }
+    let label = if description.is_empty() { "" } else { " role=\"img\"${attr("aria-label", description)}" }
+    "<div class=\"fig-panels\"$label>$html</div>"
+}
+
+/// The hub and its targets when the whole flowchart is `H:::hub --> a & b & c`; otherwise empty.
+fn hub_fan_out(flow: Flow) -> Vec<u64> {
+    if flow.panels.len() != 1 || !flow.panels[0].title.is_empty() || flow.panels[0].rows.len() != 1 { return [] }
+    let row = flow.panels[0].rows[0].clone()
+    let out: Vec<u64> = []
+    for i in 0..row.len() {
+        match row[i] {
+            .Node(n) => { if i == 1 || (i == 0 && flow.nodes[n].style != "hub") { return [] } else { out.push(n) } },
+            .Link(to) => { if i != 1 || to != "→" { return [] } },
+            .Word(_) => { return [] },
+        }
+    }
+    if out.len() < 4 { [] } else { out }
+}
+
+/// `<title>` and `<desc>` for a drawing.
+pub fn svg_names(title: str, description: str) -> str {
+    "<title>${esc(title)}</title>${if description.is_empty() { "" } else { "<desc>${esc(description)}</desc>" }}"
+}
+
+/// How far into its loop a repeating dot starts, so a figure's dots are spread out.
+pub fn stagger(i: u64, count: u64, dur: f64) -> str {
+    let back = fixed(i.to_f64() * dur / count.to_f64(), 2)
+    // JavaScript drops the trailing zeros when it negates the number.
+    num(-(std.num.parse_f64(back) ?? 0.0))
+}
+
+/// Drawn at 1:1 in a phone-width box: 15px labels stay readable when the figure scales down.
+fn render_hub(flow: Flow, fan: Vec<u64>, title: str, description: str) -> str {
+    let hub = flow.nodes[fan[0]].label.clone()
+    let targets = [flow.nodes[n].label.clone() for n in fan[1..]]
+    let count = targets.len()
+    let gap: f64 = 48.0
+    let spread = (count - 1).to_f64() * gap
+    let height = std.f64.max(200.0, 50.0 + spread)
+    let cx: f64 = 64.0
+    let cy = height / 2.0
+    let r: f64 = 26.0
+    let node_x: f64 = 180.0
+    let longest: u64 = 0
+    for t in targets { longest = std.num.max(longest, js_length(t)) }
+    let node_w = longest.to_f64() * 8.0 + 24.0
+    let width = node_x + node_w + 4.0
+    let top = cy - spread / 2.0
+    let dur: f64 = 2.4
+
+    let links = ""
+    let dots = ""
+    let nodes = ""
+    for i in 0..count {
+        let y = top + i.to_f64() * gap
+        let d = "M${num(cx + r)} ${num(cy)} C ${num(node_x - 48.0)} ${num(cy)}, ${num(node_x - 48.0)} ${num(y)}, ${num(node_x)} ${num(y)}"
+        links.push("<path class=\"hf-link\" d=\"$d\"/>")
+        dots.push("<circle class=\"hf-dot\" r=\"3\"><animateMotion dur=\"${num(dur)}s\" begin=\"${stagger(i, count, dur)}s\" repeatCount=\"indefinite\" path=\"$d\"/></circle>")
+        nodes.push("<g class=\"hf-co\" style=\"--i:$i\"><rect class=\"hf-node\" x=\"${num(node_x)}\" y=\"${num(y - 15.0)}\" width=\"${num(node_w)}\" height=\"30\" rx=\"8\"/><text x=\"${num(node_x + 12.0)}\" y=\"${num(y + 5.0)}\">${esc(targets[i])}</text></g>")
+    }
+    let lines = ""
+    for line in wrap_words(hub, 18) { lines.push("<tspan x=\"${num(cx)}\" dy=\"${if lines.is_empty() { "0" } else { "18" }}\">${esc(line)}</tspan>") }
+    let text = "<text class=\"hf-hub-t\" x=\"${num(cx)}\" y=\"${num(cy + r + 24.0)}\" text-anchor=\"middle\">$lines</text>"
+    let circle = "cx=\"${num(cx)}\" cy=\"${num(cy)}\" r=\"${num(r)}\""
+    let names = svg_names(if title.is_empty() { hub } else { title }, description)
+    "<svg class=\"hubfig\" viewBox=\"0 0 ${num(width)} ${num(height)}\" width=\"${num(width)}\" height=\"${num(height)}\" role=\"img\">$names<g aria-hidden=\"true\">$links<circle class=\"hf-pulse\" $circle/><circle class=\"hf-hub\" $circle/>$dots$text$nodes</g></svg>"
+}
+
+/// Breaks a label into lines of at most `most` characters, at spaces.
+pub fn wrap_words(label: str, most: u64) -> Vec<str> {
+    let lines: Vec<str> = []
+    for word in label.split_whitespace() {
+        let last = lines.len()
+        if last > 0 && js_length(lines[last - 1]) + 1 + js_length(word) <= most { lines[last - 1].push(" $word") } else { lines.push(word.clone()) }
+    }
+    lines
+}
+
+/// The quoted name and the `[list]` of an axis line.
+fn axis(lines: Vec<str>, name: str) -> (str, str) {
+    for line in lines {
+        if line.starts_with(name) { return (between(line, "\"", "\"") ?? "", inside_brackets(line)) }
+    }
+    ("", "")
+}
+
+fn inside_brackets(line: str) -> str {
+    let open = find_at(line, "[", 0) ?? line.len()
+    let close = (try line.rfind("]")).ok() ?? 0
+    if close > open { line[open + 1..close].clone() } else { "" }
+}
+
+/// Values separated by commas, each of them quoted or not.
+fn parse_values(list: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let item = ""
+    let quoted = false
+    for c in list.chars() {
+        if c == '"' { quoted = !quoted } else if c == ',' && !quoted {
+            out.push(item.trim())
+            item = ""
+        } else { item.push_scalar(c) }
+    }
+    if !item.trim().is_empty() { out.push(item.trim()) }
+    out
+}
+
+struct Bars {
+    labels: Vec<str>
+    values: Vec<f64>
+    summary: str
+}
+
+fn parse_bars(lines: Vec<str>) -> Bars fails { SiteError } {
+    let x = axis(lines, "x-axis")
+    let y = axis(lines, "y-axis")
+    let bar = axis(lines, "bar").1
+    if x.1.is_empty() || bar.is_empty() { fail SiteError { message: "A mermaid bar chart needs an x-axis with labels and a bar series." } }
+    let values: Vec<f64> = []
+    for v in parse_values(bar) {
+        let n = std.num.parse_f64(v) catch { _ => fail SiteError { message: "A mermaid bar chart has a bar that isn't a number: \"$v\"." } }
+        values.push(n)
+    }
+    Bars { labels: parse_values(x.1), values, summary: if y.0.is_empty() { "" } else { "${y.0} by ${x.0.lower()}." } }
+}
+
+fn render_bars(chart: Bars, label: str) -> str {
+    let most: f64 = 0.0
+    for v in chart.values { most = std.f64.max(most, v) }
+    let bars = ""
+    for i in 0..chart.values.len() {
+        let height = if most > 0.0 { std.f64.max(2.0, js_round(chart.values[i] / most * 100.0)) } else { 2.0 }
+        let top = if i + 1 == chart.values.len() { " top" } else { "" }
+        bars.push("<div class=\"bc\"><div class=\"bc-bar$top\" style=\"height: ${num(height)}%;\"></div><span class=\"bc-l\">${esc(chart.labels.get_cloned(i) ?? "")}</span></div>")
+    }
+    "<div class=\"barchart\" role=\"img\"${attr("aria-label", label)}>$bars</div>"
+}
+
+/// The figure for a mermaid fence. The words after ```mermaid are its caption.
+pub fn render_diagram(source: str, caption: str) -> str fails { SiteError } {
+    let lines: Vec<str> = []
+    for line in source.split("\n") {
+        if !line.trim().is_empty() { lines.push(line.trim()) }
+    }
+    if lines.is_empty() { fail SiteError { message: "A mermaid diagram is empty." } }
+    let title = directive(lines, "accTitle")
+    let description = directive(lines, "accDescr")
+    let text = caption.clone()
+    let body = ""
+    if lines[0].starts_with("xychart") {
+        let chart = parse_bars(lines)?
+        text = "$caption ${chart.summary}".trim()
+        body = render_bars(chart, if description.is_empty() { text } else { description })
+    } else if lines[0].starts_with("flowchart") || lines[0].starts_with("graph") {
+        let flow = parse_flowchart(lines)?
+        let fan = hub_fan_out(flow)
+        let animate = lines.find_index({ l => l.starts_with("%%") && l[2..].trim() == "animate" }).is_some()
+        body = if animate { render_net(flow, title, description) } else if fan.is_empty() { render_panels(flow, title, description) } else { render_hub(flow, fan, title, description) }
+    } else {
+        fail SiteError { message: "Unsupported mermaid diagram \"${lines[0]}\"." }
+    }
+    let figcaption = if text.is_empty() { "" } else { "<figcaption class=\"caption\">${esc(text)}</figcaption>" }
+    "<figure class=\"fig\">$body$figcaption</figure>"
+}

@@ -1,0 +1,575 @@
+namespace portfolio
+
+// Draws a mermaid flowchart as an animated network figure (.gf in styles/site.css): an inline SVG per panel, laid out
+// in ranks left to right, or top to bottom when that is what fits a phone. Opt in with a `%% animate` line.
+//
+// The motion comes from the diagram itself, so the Markdown stays the only source:
+// - a link out of an `:::alert` node carries the failure: red dots spread hop by hop and each node they reach
+//   flashes, then the whole wave starts again (a cascade);
+// - when the links form a loop, one dot walks the loop step by step, round it and out (a process);
+// - every other solid link carries steady traffic, as in the hub fan-out;
+// - a dotted link (`-.-`, `-.->`) is cut: drawn faint and still.
+// Hubs pulse and nodes rise in as they scroll into view. CSS and SMIL only; reduced motion shows the still picture,
+// which keeps alert colours, cut links and arrowheads, so it reads without the motion.
+
+const CH: f64 = 9.1 // width of a 15px Paper Mono character
+const LINE_H: f64 = 18.0
+const BOX_H: f64 = 30.0
+const PAD: f64 = 12.0
+const R: f64 = 22.0
+const GAP_MAIN: f64 = 36.0
+const GAP_CROSS: f64 = 14.0
+const SLOT: f64 = 0.8 // seconds for one hop of a wave or one step of a walk
+const NO_HOP: u64 = 1_000_000
+
+@derive(Copy)
+struct Pt {
+    x: f64
+    y: f64
+}
+
+struct NetNode {
+    lines: Vec<str>
+    shape: Shape
+    style: str
+    /// A circle's label is short enough to sit inside it.
+    inside: bool
+    w: f64
+    h: f64
+    /// How far the node reaches from its anchor (a circle's centre) along and across the direction of flow.
+    before: f64
+    after: f64
+    cross_before: f64
+    cross_after: f64
+    x: f64 = 0.0
+    y: f64 = 0.0
+    rank: u64 = 0
+}
+
+struct NetEdge {
+    a: u64
+    b: u64
+    label: str
+    dotted: bool
+    directed: bool
+    /// Runs against the flow, closing a loop.
+    back: bool
+    s: Pt
+    c1: Pt
+    c2: Pt
+    t: Pt
+    mid: Pt
+    outside: Option<f64>
+}
+
+struct Net {
+    nodes: Vec<NetNode>
+    edges: Vec<NetEdge>
+    min_x: f64
+    min_y: f64
+    width: f64
+    height: f64
+}
+
+fn n1(x: f64) -> str { num(round1(x)) }
+fn at_pt(p: Pt) -> str { "${n1(p.x)} ${n1(p.y)}" }
+
+fn mean(values: Vec<f64>) -> f64 {
+    let sum: f64 = 0.0
+    for v in values { sum += v }
+    sum / values.len().to_f64()
+}
+
+fn most_of(values: Vec<f64>) -> f64 {
+    let m = values[0]
+    for v in values { m = std.f64.max(m, v) }
+    m
+}
+
+fn least_of(values: Vec<f64>) -> f64 {
+    let m = values[0]
+    for v in values { m = std.f64.min(m, v) }
+    m
+}
+
+/// The panel's links with ends as positions in the panel's own list of nodes.
+fn local_edges(panel: Panel) -> Vec<FlowEdge> {
+    let out: Vec<FlowEdge> = []
+    for e in panel.edges {
+        let a = panel.nodes.index_of(e.a) ?? 0
+        let b = panel.nodes.index_of(e.b) ?? 0
+        out.push(FlowEdge { a, b, label: e.label.clone(), dotted: e.dotted, directed: e.directed })
+    }
+    out
+}
+
+struct Ranks {
+    rank: Vec<u64>
+    back: Vec<bool>
+}
+
+fn visit_node(n: u64, edges: Vec<FlowEdge>, mut state: Vec<u8>, mut back: Vec<bool>) {
+    state[n] = 1
+    for i in 0..edges.len() {
+        if edges[i].a != n { continue }
+        let to = edges[i].b
+        if state[to] == 1 { back[i] = true } else if state[to] == 0 { visit_node(to, edges, mut state, mut back) }
+    }
+    state[n] = 2
+}
+
+/// Ranks by longest path along forward links; a link back to a node still being visited closes a loop.
+fn rank_nodes(count: u64, edges: Vec<FlowEdge>) -> Ranks {
+    let state = Vec.filled(count, 0u8)
+    let back = Vec.filled(edges.len(), false)
+    for n in 0..count {
+        if state[n] == 0 { visit_node(n, edges, mut state, mut back) }
+    }
+    let rank = Vec.filled(count, 0u64)
+    let changed = true
+    while changed {
+        changed = false
+        for i in 0..edges.len() {
+            if !back[i] && rank[edges[i].b] < rank[edges[i].a] + 1 {
+                rank[edges[i].b] = rank[edges[i].a] + 1
+                changed = true
+            }
+        }
+    }
+    Ranks { rank, back }
+}
+
+fn measure_node(node: FlowNode, wrap_at: u64, across: bool) -> NetNode {
+    let circle = node.shape == .Circle
+    let inside = circle && js_length(node.label) <= 3
+    let lines = wrap_words(node.label, if inside { 99 } else { wrap_at })
+    let longest: u64 = 0
+    for l in lines { longest = std.num.max(longest, js_length(l)) }
+    let text_w = longest.to_f64() * CH
+    let n = lines.len().to_f64()
+    if circle {
+        let w = if inside { 2.0 * R } else { std.f64.max(2.0 * R, text_w) }
+        // The anchor is the circle's centre; a label hangs below it.
+        let h = if inside { 2.0 * R } else { 2.0 * R + 6.0 + n * LINE_H }
+        return NetNode { lines, shape: node.shape, style: node.style.clone(), inside, w, h, before: R, after: h - R, cross_before: if across { w / 2.0 } else { R }, cross_after: if across { w / 2.0 } else { h - R } }
+    }
+    let w = text_w + 2.0 * PAD + (if node.shape == .Decision { 20.0 } else { 0.0 })
+    let h = BOX_H + (n - 1.0) * LINE_H
+    let half = if across { w / 2.0 } else { h / 2.0 }
+    NetNode { lines, shape: node.shape, style: node.style.clone(), inside: false, w, h, before: h / 2.0, after: h / 2.0, cross_before: half, cross_after: half }
+}
+
+/// Where each node in `list` wants to be across the flow: by the mean of its neighbours, or `fallback`.
+fn wanted(list: Vec<u64>, edges: Vec<FlowEdge>, back: Vec<bool>, cross: Vec<f64>, up: bool, keep: bool) -> Vec<f64> {
+    let out: Vec<f64> = []
+    for n in list {
+        let near: Vec<f64> = []
+        for i in 0..edges.len() {
+            if back[i] { continue }
+            if up && edges[i].b == n { near.push(cross[edges[i].a]) }
+            if !up && edges[i].a == n { near.push(cross[edges[i].b]) }
+        }
+        out.push(if !near.is_empty() { mean(near) } else if keep { cross[n] } else { 0.0 })
+    }
+    out
+}
+
+/// Places a rank's nodes as near as they can be to where they want to be, in order and without overlap.
+fn settle(list: Vec<u64>, want: Vec<f64>, nodes: Vec<NetNode>, mut cross: Vec<f64>) {
+    let placed: Vec<f64> = []
+    for i in 0..list.len() {
+        let p = want[i]
+        if i > 0 { p = std.f64.max(p, placed[i - 1] + nodes[list[i - 1]].cross_after + GAP_CROSS + nodes[list[i]].cross_before) }
+        placed.push(p)
+    }
+    let shift = mean([want[i] - placed[i] for i in 0..list.len()])
+    for i in 0..list.len() { cross[list[i]] = placed[i] + shift }
+}
+
+/// Positions every node for one direction and wrap width.
+fn lay_out(flow: Flow, panel: Panel, edges: Vec<FlowEdge>, ranks: Ranks, tb: bool, wrap_at: u64) -> Net {
+    let nodes = [measure_node(flow.nodes[n], wrap_at, tb) for n in panel.nodes]
+    let depth: u64 = 0
+    for r in ranks.rank { depth = std.num.max(depth, r) }
+    let by_rank: Vec<Vec<u64>> = []
+    for r in 0..=depth { by_rank.push([n for n in 0..nodes.len() if ranks.rank[n] == r]) }
+
+    // Across: each node wants to sit by its parents (going down) and then centred on its children (going up).
+    let cross = Vec.filled(nodes.len(), 0.0f64)
+    for r in 0..=depth {
+        if r > 0 {
+            let want = wanted(by_rank[r], edges, ranks.back, cross, true, false)
+            let order = [(want[i], i, by_rank[r][i]) for i in 0..want.len()]
+            order.sort_by { a, b => if a.0 < b.0 { .Less } else if a.0 > b.0 { .Greater } else { a.1.cmp(b.1) } }
+            by_rank[r] = [o.2 for o in order]
+        }
+        settle(by_rank[r], wanted(by_rank[r], edges, ranks.back, cross, true, false), nodes, mut cross)
+    }
+    for i in 0..depth {
+        let r = depth - 1 - i
+        settle(by_rank[r], wanted(by_rank[r], edges, ranks.back, cross, false, true), nodes, mut cross)
+    }
+
+    // Along: ranks follow each other with room for the widest (or tallest) node in each.
+    let main = Vec.filled(nodes.len(), 0.0f64)
+    let at: f64 = 0.0
+    for list in by_rank {
+        // A labelled link needs room for its label between the ranks.
+        let labelled = false
+        for i in 0..edges.len() {
+            if !ranks.back[i] && !edges[i].label.is_empty() && list.contains(edges[i].b) { labelled = true }
+        }
+        if labelled { at += 20.0 }
+        let before = most_of([if tb { nodes[n].before } else { nodes[n].w / 2.0 } for n in list])
+        let after_main = most_of([if tb { nodes[n].after } else { nodes[n].w / 2.0 } for n in list])
+        // Left to right, boxes line up on their left edge; circles centre in the column.
+        for n in list { main[n] = if tb || nodes[n].shape == .Circle { at + before } else { at + nodes[n].w / 2.0 } }
+        at = at + before + after_main + GAP_MAIN
+    }
+
+    for n in 0..nodes.len() {
+        nodes[n].x = if tb { cross[n] } else { main[n] }
+        nodes[n].y = if tb { main[n] } else { cross[n] }
+        nodes[n].rank = ranks.rank[n]
+    }
+    let routed: Vec<NetEdge> = []
+    for i in 0..edges.len() { routed.push(route(edges[i], nodes[edges[i].a], nodes[edges[i].b], ranks.back[i], tb)) }
+
+    // Bounds: node footprints, the outside of loops and the edge labels.
+    let xs: Vec<f64> = []
+    let ys: Vec<f64> = []
+    for n in nodes {
+        xs.push(n.x - n.w / 2.0)
+        xs.push(n.x + n.w / 2.0)
+        ys.push(n.y - (if tb { n.before } else { n.cross_before }))
+        ys.push(n.y + (if tb { n.after } else { n.cross_after }))
+    }
+    for e in routed {
+        if e.outside is .Some(o) {
+            if tb { xs.push(o) } else { ys.push(o) }
+        }
+        if !e.label.is_empty() {
+            let w = js_length(e.label).to_f64() * CH
+            xs.push(e.mid.x - w / 2.0 - 4.0)
+            xs.push(e.mid.x + w / 2.0 + 4.0)
+            ys.push(e.mid.y - 12.0)
+            ys.push(e.mid.y + 12.0)
+        }
+    }
+    let margin: f64 = 4.0
+    Net {
+        nodes, edges: routed,
+        min_x: least_of(xs) - margin, min_y: least_of(ys) - margin,
+        width: most_of(xs) - least_of(xs) + 2.0 * margin, height: most_of(ys) - least_of(ys) + 2.0 * margin,
+    }
+}
+
+/// A point from its place along and across the flow.
+fn flow_pt(tb: bool, m: f64, c: f64) -> Pt { if tb { Pt { x: c, y: m } } else { Pt { x: m, y: c } } }
+
+/// Where links leave (`out`) or enter a node, along the flow.
+fn port(n: NetNode, out: bool, tb: bool) -> f64 {
+    // Top to bottom, a circle's links leave from under its label; left to right, from the circle itself.
+    let reach = if tb {
+        if out { n.after + (if n.shape == .Circle && !n.inside { 2.0 } else { 0.0 }) } else { n.before }
+    } else if n.shape == .Circle { R } else { n.w / 2.0 }
+    let centre = if tb { n.y } else { n.x }
+    if out { centre + reach } else { centre + (-reach - 2.0) }
+}
+
+/// A link leaves the source's far side and enters the target's near side; a link back runs round the outside.
+fn route(e: FlowEdge, a: NetNode, b: NetNode, back: bool, tb: bool) -> NetEdge {
+    let main_a = if tb { a.y } else { a.x }
+    let main_b = if tb { b.y } else { b.x }
+    let cross_a = if tb { a.x } else { a.y }
+    let cross_b = if tb { b.x } else { b.y }
+    let outside: Option<f64> = .None
+    let s = Pt { x: 0.0, y: 0.0 }
+    let c1 = s
+    let c2 = s
+    let t = s
+    if back {
+        // Out of the side of each node and round, on the side that comes first across.
+        let side_a = cross_a - a.cross_before
+        let side_b = cross_b - b.cross_before
+        let o = std.f64.min(side_a, side_b) - 32.0
+        outside = .Some(o)
+        s = flow_pt(tb, main_a, side_a)
+        t = flow_pt(tb, main_b, side_b - 2.0)
+        c1 = flow_pt(tb, main_a, o)
+        c2 = flow_pt(tb, main_b, o)
+    } else {
+        let ma = port(a, true, tb)
+        let mb = port(b, false, tb)
+        let half = (ma + mb) / 2.0
+        s = flow_pt(tb, ma, cross_a)
+        t = flow_pt(tb, mb, cross_b)
+        c1 = flow_pt(tb, half, cross_a)
+        c2 = flow_pt(tb, half, cross_b)
+    }
+    let mid = Pt { x: (s.x + 3.0 * c1.x + 3.0 * c2.x + t.x) / 8.0, y: (s.y + 3.0 * c1.y + 3.0 * c2.y + t.y) / 8.0 }
+    if !e.label.is_empty() {
+        // The label sits beside its link, on the side the link bends towards, so the line doesn't run through it.
+        let w = js_length(e.label).to_f64() * CH
+        let bend = if tb { t.x - s.x } else { t.y - s.y }
+        let lean: f64 = if bend < 0.0 { -1.0 } else { 1.0 }
+        mid = if tb { Pt { x: mid.x + lean * (w / 2.0 + 6.0), y: mid.y } } else { Pt { x: mid.x, y: mid.y - 14.0 } }
+    }
+    NetEdge { a: e.a, b: e.b, label: e.label.clone(), dotted: e.dotted, directed: e.directed, back, s, c1, c2, t, mid, outside }
+}
+
+struct Motion {
+    walk: bool
+    /// The links a walking dot follows, in order.
+    steps: Vec<u64>
+    /// Which hop of a wave crosses each link, or NO_HOP.
+    hop: Vec<u64>
+    cycle: f64
+}
+
+/// The first link of the shortest path from `at` to a node that still has an unwalked link.
+fn next_unused(at: u64, net: Net, used: Vec<bool>) -> Option<u64> {
+    let seen: Vec<u64> = [at]
+    let frontier: Vec<(u64, Option<u64>)> = [(at, .None)]
+    while !frontier.is_empty() {
+        let next: Vec<(u64, Option<u64>)> = []
+        for f in frontier {
+            for i in 0..net.edges.len() {
+                if !net.edges[i].dotted && net.edges[i].a == f.0 && !used[i] { return f.1 }
+            }
+            for i in 0..net.edges.len() {
+                let e = net.edges.get_view(i) ?? net.edges[0]
+                if e.dotted || e.a != f.0 || seen.contains(e.b) { continue }
+                seen.push(e.b)
+                next.push((e.b, .Some(f.1 ?? i)))
+            }
+        }
+        frontier = next
+    }
+    .None
+}
+
+/// Which links move, and how: a wave out of each alert node, a walk round a loop, steady traffic otherwise.
+fn plan_motion(net: Net) -> Motion {
+    let count = net.edges.len()
+    let live = [i for i in 0..count if !net.edges[i].dotted]
+    let hop = Vec.filled(count, NO_HOP)
+    if net.edges.find_index({ e => e.back }).is_some() {
+        let at: u64 = 0
+        for n in 0..net.nodes.len() {
+            let entered = false
+            for i in live {
+                if net.edges[i].b == n && !net.edges[i].back { entered = true }
+            }
+            if !entered {
+                at = n
+                break
+            }
+        }
+        let used = Vec.filled(count, false)
+        let left = live.len()
+        let steps: Vec<u64> = []
+        while left > 0 && steps.len() < live.len() * 3 {
+            let next: Option<u64> = .None
+            for i in live {
+                if next.is_none() && net.edges[i].a == at && !used[i] { next = .Some(i) }
+            }
+            if next.is_none() { next = next_unused(at, net, used) }
+            let .Some(edge) = next else { break }
+            if !used[edge] { left -= 1 }
+            used[edge] = true
+            steps.push(edge)
+            at = net.edges[edge].b
+        }
+        let cycle = (steps.len().to_f64() + 1.5) * SLOT
+        return Motion { walk: true, steps, hop, cycle }
+    }
+    let hops: u64 = 0
+    for source in 0..net.nodes.len() {
+        if net.nodes[source].style != "alert" { continue }
+        let frontier: Vec<u64> = [source]
+        let n: u64 = 0
+        while !frontier.is_empty() {
+            let next: Vec<u64> = []
+            for node in frontier {
+                for i in live {
+                    if net.edges[i].a != node || hop[i] != NO_HOP { continue }
+                    hop[i] = n
+                    next.push(net.edges[i].b)
+                    hops = std.num.max(hops, n + 1)
+                }
+            }
+            frontier = next
+            n += 1
+        }
+    }
+    Motion { walk: false, steps: [], hop, cycle: (hops.to_f64() + 1.75) * SLOT }
+}
+
+/// `inner` is SMIL to animate the shape with; a shape with any starts hidden.
+fn node_shape(n: NetNode, cls: str, grow: f64, inner: str) -> str {
+    let x = n.x - n.w / 2.0 - grow
+    let y = n.y - n.h / 2.0 - grow
+    let w = n.w + 2.0 * grow
+    let h = n.h + 2.0 * grow
+    let tag = "rect"
+    let attrs = ""
+    if n.shape == .Circle {
+        tag = "circle"
+        attrs = "cx=\"${n1(n.x)}\" cy=\"${n1(n.y)}\" r=\"${num(R + grow)}\""
+    } else if n.shape == .Decision {
+        tag = "polygon"
+        let points: Vec<(f64, f64)> = [(x, n.y), (x + 10.0, y), (x + w - 10.0, y), (x + w, n.y), (x + w - 10.0, y + h), (x + 10.0, y + h)]
+        attrs = "points=\"${std.text.join(["${n1(p.0)},${n1(p.1)}" for p in points], " ")}\""
+    } else {
+        let rx = if n.shape == .Rounded { h / 2.0 } else if n.shape == .Database { 12.0 } else { 8.0 }
+        attrs = "x=\"${n1(x)}\" y=\"${n1(y)}\" width=\"${n1(w)}\" height=\"${n1(h)}\" rx=\"${n1(std.f64.min(rx, h / 2.0))}\""
+    }
+    if inner.is_empty() { "<$tag class=\"$cls\" $attrs/>" } else { "<$tag class=\"$cls\" $attrs opacity=\"0\">$inner</$tag>" }
+}
+
+fn node_text(n: NetNode, style: str) -> str {
+    let styled = if style.is_empty() { "" } else { " $style" }
+    if n.inside { return "<text class=\"gf-in$styled\" x=\"${n1(n.x)}\" y=\"${n1(n.y + 5.0)}\" text-anchor=\"middle\">${esc(n.lines[0])}</text>" }
+    let circle = n.shape == .Circle
+    let first = if circle { n.y + R + 20.0 } else { n.y - (n.lines.len() - 1).to_f64() * LINE_H / 2.0 + 5.0 }
+    let lines = ""
+    for i in 0..n.lines.len() { lines.push("<tspan x=\"${n1(n.x)}\" y=\"${n1(first + i.to_f64() * LINE_H)}\">${esc(n.lines[i])}</tspan>") }
+    "<text class=\"gf-t${if circle { styled } else { "" }}\" text-anchor=\"middle\">$lines</text>"
+}
+
+fn key_time(t: f64, cycle: f64) -> str { fixed(std.f64.min(1.0, std.f64.max(0.0, t / cycle)), 4) }
+
+/// A dot that crosses one link between `t0` and `t1` of each cycle, hidden the rest of the time.
+fn timed_dot(d: str, cls: str, t0: f64, t1: f64, cycle: f64) -> str {
+    let k0 = key_time(t0, cycle)
+    let k1 = key_time(t1, cycle)
+    "<circle class=\"$cls\" r=\"3.5\" opacity=\"0\"><animateMotion dur=\"${num(cycle)}s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;0;1;1\" keyTimes=\"0;${k0};${k1};1\" path=\"$d\"/><animate attributeName=\"opacity\" dur=\"${num(cycle)}s\" repeatCount=\"indefinite\" calcMode=\"discrete\" values=\"0;1;0\" keyTimes=\"0;${k0};${k1}\"/></circle>"
+}
+
+/// A ring that lights when a dot arrives: it stays lit to the end of a wave, or fades after one step of a walk.
+fn hit_ring(n: NetNode, cls: str, at: f64, until: f64, cycle: f64) -> str {
+    let at_times: Vec<f64> = [0.0, at, at + 0.15, until, until + 0.3]
+    let times = std.text.join([key_time(t, cycle) for t in at_times], ";")
+    node_shape(n, cls, 4.0, "<animate attributeName=\"opacity\" dur=\"${num(cycle)}s\" repeatCount=\"indefinite\" values=\"0;0;1;1;0;0\" keyTimes=\"$times;1\"/>")
+}
+
+fn moved(p: Pt, by: Pt) -> Pt { Pt { x: p.x + by.x, y: p.y + by.y } }
+
+struct Drawing {
+    width: f64
+    height: f64
+    body: str
+}
+
+fn draw_panel(flow: Flow, panel: Panel, budget: f64) -> Drawing {
+    let edges = local_edges(panel)
+    let ranks = rank_nodes(panel.nodes.len(), edges)
+    let net = lay_out(flow, panel, edges, ranks, false, 16)
+    for attempt in [(false, 10u64), (true, 16u64), (true, 10u64)] {
+        if net.width <= budget { break }
+        // Nothing fits: keep the narrowest.
+        let other = lay_out(flow, panel, edges, ranks, attempt.0, attempt.1)
+        if other.width < net.width { net = other }
+    }
+    let by = Pt { x: -net.min_x, y: -net.min_y }
+    for i in 0..net.nodes.len() {
+        net.nodes[i].x += by.x
+        net.nodes[i].y += by.y
+    }
+    let paths: Vec<str> = []
+    for i in 0..net.edges.len() {
+        net.edges[i].s = moved(net.edges[i].s, by)
+        net.edges[i].t = moved(net.edges[i].t, by)
+        net.edges[i].c1 = moved(net.edges[i].c1, by)
+        net.edges[i].c2 = moved(net.edges[i].c2, by)
+        net.edges[i].mid = moved(net.edges[i].mid, by)
+        let e = net.edges[i].clone()
+        paths.push("M${at_pt(e.s)} C ${at_pt(e.c1)}, ${at_pt(e.c2)}, ${at_pt(e.t)}")
+    }
+    let motion = plan_motion(net)
+
+    let links = ""
+    for i in 0..net.edges.len() {
+        let e = net.edges[i].clone()
+        let kind = if e.dotted { " dead" } else if motion.hop[i] != NO_HOP { " wave" } else { "" }
+        links.push("<path class=\"gf-link$kind\" d=\"${paths[i]}\"/>")
+        if e.directed {
+            let dx = e.t.x - e.c2.x
+            let dy = e.t.y - e.c2.y
+            let length = std.f64.hypot(dx, dy)
+            if length == 0.0 { length = 1.0 }
+            let ux = dx / length
+            let uy = dy / length
+            let left = Pt { x: e.t.x - ux * 6.0 - uy * 4.0, y: e.t.y - uy * 6.0 + ux * 4.0 }
+            let right = Pt { x: e.t.x - ux * 6.0 + uy * 4.0, y: e.t.y - uy * 6.0 - ux * 4.0 }
+            links.push("<path class=\"gf-arrow$kind\" d=\"M${at_pt(left)} L${at_pt(e.t)} L${at_pt(right)}\"/>")
+        }
+    }
+
+    let pulses = ""
+    for i in 0..net.nodes.len() {
+        let n = net.nodes[i].clone()
+        let sends = net.edges.find_index({ e => !e.dotted && e.a == i }).is_some()
+        if n.shape == .Circle && sends && (n.style == "hub" || n.style == "alert") {
+            pulses.push("<circle class=\"gf-pulse${if n.style == "alert" { " alert" } else { "" }}\" cx=\"${n1(n.x)}\" cy=\"${n1(n.y)}\" r=\"${num(R)}\"/>")
+        }
+    }
+
+    let hits = Vec.filled(net.nodes.len(), "")
+    let dots = ""
+    for i in 0..motion.steps.len() {
+        let edge = motion.steps[i]
+        let to = net.edges[edge].b
+        let t0 = (i.to_f64() + 0.5) * SLOT
+        dots.push(timed_dot(paths[edge], "gf-dot", t0, t0 + SLOT, motion.cycle))
+        hits[to].push(hit_ring(net.nodes[to], "gf-hit", t0 + SLOT, t0 + SLOT * 1.6, motion.cycle))
+    }
+    for i in 0..net.edges.len() {
+        if net.edges[i].dotted || motion.walk { continue }
+        if motion.hop[i] == NO_HOP {
+            dots.push("<circle class=\"gf-dot\" r=\"3\"><animateMotion dur=\"2.4s\" begin=\"${stagger(i, net.edges.len(), 2.4)}s\" repeatCount=\"indefinite\" path=\"${paths[i]}\"/></circle>")
+            continue
+        }
+        let to = net.edges[i].b
+        let t0 = (motion.hop[i].to_f64() + 0.25) * SLOT
+        dots.push(timed_dot(paths[i], "gf-dot wave", t0, t0 + SLOT, motion.cycle))
+        if hits[to].is_empty() { hits[to] = hit_ring(net.nodes[to], "gf-hit wave", t0 + SLOT, motion.cycle - 0.4, motion.cycle) }
+    }
+
+    let labels = ""
+    for e in net.edges {
+        if !e.label.is_empty() { labels.push("<text class=\"gf-el\" x=\"${n1(e.mid.x)}\" y=\"${n1(e.mid.y + 5.0)}\" text-anchor=\"middle\">${esc(e.label)}</text>") }
+    }
+    let shapes = ""
+    for i in 0..net.nodes.len() {
+        let n = net.nodes[i].clone()
+        let style = known_style(n.style)
+        let kind = if n.shape == .Circle { "gf-c" } else { "gf-b" }
+        let cls = if style.is_empty() { kind.clone() } else { "$kind $style" }
+        shapes.push("<g class=\"gf-n\" style=\"--i:${n.rank}\">${node_shape(n, cls, 0.0, "")}${node_text(n, style)}${hits[i]}</g>")
+    }
+    Drawing { width: std.f64.ceil(net.width), height: std.f64.ceil(net.height), body: "<g aria-hidden=\"true\">$links$pulses$shapes$dots$labels</g>" }
+}
+
+/// The whole figure: one SVG for a single panel, or a row of titled panels that wraps on a phone.
+pub fn render_net(flow: Flow, title: str, description: str) -> str {
+    if flow.panels.len() == 1 && flow.panels[0].title.is_empty() {
+        let d = draw_panel(flow, flow.panels[0], 330.0)
+        let w = num(d.width)
+        let h = num(d.height)
+        return "<svg class=\"gf\" viewBox=\"0 0 $w $h\" width=\"$w\" height=\"$h\" role=\"img\">${svg_names(if title.is_empty() { "Diagram" } else { title }, description)}${d.body}</svg>"
+    }
+    let html = ""
+    for panel in flow.panels {
+        let d = draw_panel(flow, panel, 300.0)
+        let w = num(d.width)
+        let h = num(d.height)
+        html.push("<div class=\"panel\" style=\"flex-basis:${num(d.width + 26.0)}px\"><span class=\"panel-t\">${esc(if panel.title.is_empty() { title } else { panel.title })}</span><svg class=\"gf\" viewBox=\"0 0 $w $h\" width=\"$w\" height=\"$h\" aria-hidden=\"true\">${d.body}</svg></div>")
+    }
+    let parts: Vec<str> = []
+    if !title.is_empty() { parts.push(title.clone()) }
+    if !description.is_empty() { parts.push(description.clone()) }
+    let label = std.text.join(parts, ". ")
+    "<div class=\"gf-panels\" role=\"img\"${if label.is_empty() { "" } else { attr("aria-label", label) }}>$html</div>"
+}

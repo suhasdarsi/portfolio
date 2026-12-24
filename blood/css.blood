@@ -1,0 +1,139 @@
+namespace portfolio
+
+// Component styles. Each file in styles/ belongs to the component of the same name. A file that starts with
+// `/* @global */` applies as written; in any other, every selector is narrowed to elements the component wrote:
+// `.a .b:hover` becomes `.a[data-c-x] .b[data-c-x]:hover`. `:global(…)` opts a part of a selector out.
+
+const GLOBAL: str = "/* @global */"
+
+/// The styles as shipped: scoped to `name` unless they are global, without comments or spare whitespace.
+pub fn component_css(name: str, css: str) -> str {
+    let tight = tighten(css)
+    if css.starts_with(GLOBAL) || name == "site" { tight } else { scope_css(tight, "[data-c-$name]") }
+}
+
+/// Drops comments and the whitespace that doesn't separate anything. Strings are kept as they are.
+pub fn tighten(css: str) -> str {
+    let out = std.text.Builder.with_capacity(css.len())
+    let quote: u8 = 0
+    let last: u8 = '}'
+    let i: u64 = 0
+    while i < css.len() {
+        let c = css.byte(i)
+        if quote == 0 && std.text.matches_at(css, i, "/*") {
+            i = (find_at(css, "*/", i + 2) ?? css.len()) + 2
+            continue
+        }
+        if quote == 0 && std.text.is_ascii_space(c) {
+            i += 1
+            while i < css.len() && std.text.is_ascii_space(css.byte(i)) { i += 1 }
+            let next: u8 = if i < css.len() { css.byte(i) } else { '}' }
+            let tight_after = last == '{' || last == '}' || last == ';' || last == ','
+            let tight_before = next == '{' || next == '}' || next == ';' || next == ','
+            if !tight_after && !tight_before { out.push_byte(' ') }
+            continue
+        }
+        if quote != 0 && c == quote { quote = 0 } else if quote == 0 && (c == '"' || c == '\'') { quote = c }
+        let size = std.text.scalar_len(c)
+        out.push_str_range(css, i, size)
+        last = c
+        i += size
+    }
+    out.finish()
+}
+
+pub fn scope_css(css: str, mark: str) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < css.len() {
+        let brace = find_at(css, "{", i) ?? css.len()
+        if brace == css.len() {
+            out.push(css[i..])
+            break
+        }
+        let end = closing_brace(css, brace)
+        let head = css[i..brace].trim()
+        let body: view str = css[brace + 1..end]
+        if head.starts_with("@media") || head.starts_with("@container") || head.starts_with("@supports") || head.starts_with("@starting-style") || head.starts_with("@layer") {
+            out.push("$head{${scope_css(body, mark)}}")
+        } else if head.starts_with("@") {
+            out.push("$head{$body}")
+        } else {
+            let selectors = [scope_selector(s.trim(), mark) for s in split_outside_parens(head, ',')]
+            out.push("${std.text.join(selectors, ",")}{$body}")
+        }
+        i = end + 1
+    }
+    out
+}
+
+priv fn closing_brace(css: str, open: u64) -> u64 {
+    let depth: u64 = 0
+    for i in open..css.len() {
+        if css.byte(i) == '{' { depth += 1 }
+        if css.byte(i) == '}' {
+            depth -= 1
+            if depth == 0 { return i }
+        }
+    }
+    css.len()
+}
+
+priv fn split_outside_parens(s: str, sep: u8) -> Vec<str> {
+    let out: Vec<str> = []
+    let depth: u64 = 0
+    let from: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == '(' || c == '[' { depth += 1 }
+        if c == ')' || c == ']' { depth -= 1 }
+        if c == sep && depth == 0 {
+            out.push(s[from..i].clone())
+            from = i + 1
+        }
+    }
+    out.push(s[from..].clone())
+    out
+}
+
+priv fn scope_selector(selector: str, mark: str) -> str {
+    let parts: Vec<str> = []
+    for part in split_outside_parens(selector, ' ') {
+        if part.is_empty() { continue }
+        parts.push(if part == ">" || part == "+" || part == "~" { part.clone() } else { scope_compound(part, mark) })
+    }
+    std.text.join(parts, " ")
+}
+
+/// One run of a selector without spaces: `.a.b:hover`, `svg`, `:global(.cta)`.
+priv fn scope_compound(part: str, mark: str) -> str {
+    if part.starts_with(":global(") {
+        let depth: u64 = 0
+        for i in 0..part.len() {
+            if part.byte(i) == '(' { depth += 1 }
+            if part.byte(i) == ')' {
+                depth -= 1
+                if depth == 0 { return "${part[8..i]}${part[i + 1..]}" }
+            }
+        }
+        return part.clone()
+    }
+    let depth: u64 = 0
+    for i in 0..part.len() {
+        let c = part.byte(i)
+        if c == '[' { depth += 1 }
+        if c == ']' { depth -= 1 }
+        if c == ':' && depth == 0 { return "${part[..i]}$mark${part[i..]}" }
+    }
+    "$part$mark"
+}
+
+test "selectors are narrowed to the component" {
+    assert scope_css(tighten(".a .b:hover, svg > .c::before { color: red; }\n/* note */ .d + :global(.cta) { x: y }"), "[m]") == ".a[m] .b[m]:hover,svg[m] > .c[m]::before{color: red;}.d[m] + .cta{x: y}"
+    assert scope_css("@media (max-width: 9px){.a:not(.b){x: y}}@keyframes f{to{x: y}}", "[m]") == "@media (max-width: 9px){.a[m]:not(.b){x: y}}@keyframes f{to{x: y}}"
+    assert scope_css(":global(.prose pre:hover .z){x: y}", "[m]") == ".prose pre:hover .z{x: y}"
+}
+
+test "strings survive tightening" {
+    assert tighten(".a::before { content: \" /* {  \"; }") == ".a::before{content: \" /* {  \";}"
+}

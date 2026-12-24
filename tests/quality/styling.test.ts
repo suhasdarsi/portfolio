@@ -22,7 +22,7 @@ const FONT_FALLBACK_MIN = 1; // a font stack needs at least one generic family (
 
 const ROOT = resolve(__dirname, '..', '..');
 const SRC = join(ROOT, 'src');
-const DIST = join(ROOT, 'dist');
+const DIST = join(ROOT, process.env.SITE_DIST ?? 'dist');
 const SITE_CSS = join(SRC, 'styles', 'site.css');
 
 const GENERIC_FAMILIES = ['sans-serif', 'serif', 'monospace', 'system-ui', 'ui-monospace', 'ui-sans-serif'];
@@ -230,7 +230,7 @@ describe('fonts', () => {
 
   it('every built page links the stylesheet that carries the font-face rules', () => {
     const missing = distHtml()
-      .filter((p) => !/<link[^>]+rel="stylesheet"[^>]+href="\/_astro\/[^"]+\.css"|<style[^>]*>[\s\S]*@font-face/.test(p.html))
+      .filter((p) => !/<link[^>]+rel="stylesheet"[^>]+href="\/_(?:astro|assets)\/[^"]+\.css"|<style[^>]*>[\s\S]*@font-face/.test(p.html))
       .map((p) => p.file);
     expect(missing).toEqual([]);
   });

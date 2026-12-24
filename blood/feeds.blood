@@ -1,0 +1,68 @@
+namespace portfolio
+
+// The files machines read: the RSS feed, the sitemap, robots.txt, llms.txt and the search index.
+
+pub fn rss_xml(vault: Vault) -> str {
+    let items = ""
+    for n in vault.notes {
+        let url = absolute_url(note_href(n.id))
+        let about = when(!n.description.is_empty(), "<description>${xml(n.description)}</description>")
+        items.push("<item><title>${xml(n.title)}</title><link>$url</link><guid isPermaLink=\"true\">$url</guid>$about<pubDate>${http_date(n.published)}</pubDate></item>")
+    }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>$NAME — Notes</title><description>Long-form notes about AI security, agent systems, and network risk.</description><link>$SITE_URL/</link>$items</channel></rss>"
+}
+
+/// Text escaped for XML, without the control characters XML can't hold.
+fn xml(s: str) -> str {
+    let kept = ""
+    for c in s.chars() {
+        if c >= 32 || c == '\n' || c == '\t' { kept.push_scalar(c) }
+    }
+    esc(kept).replace("'", "&apos;")
+}
+
+/// Every page search engines may index, in order of address.
+pub fn sitemap_xml(pages: Vec<PageFile>) -> str {
+    let paths = [p.path.clone() for p in pages if is_indexed(p.path)]
+    paths.sort()
+    let urls = concat(["<url><loc>${xml(absolute_url(p))}</loc></url>" for p in paths])
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:news=\"http://www.google.com/schemas/sitemap-news/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\" xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">$urls</urlset>"
+}
+
+pub fn sitemap_index() -> str {
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?><sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><sitemap><loc>$SITE_URL/sitemap-0.xml</loc></sitemap></sitemapindex>"
+}
+
+pub fn robots_txt() -> str { "User-agent: *\nAllow: /\nSitemap: $SITE_URL/sitemap-index.xml\n" }
+
+fn section_lines(sections: Vec<Section>) -> str {
+    concat(["- [${s.title}](${absolute_url(s.href)}): ${s.summary}\n" for s in sections if is_indexed(s.href)])
+}
+
+/// llms.txt (llmstxt.org): a plain-text map of the site for answer engines.
+pub fn llms_txt(vault: Vault) -> str {
+    let notes = concat(["- [${collapse(n.title)}](${absolute_url(note_href(n.id))}): ${collapse(n.description)}\n" for n in vault.notes])
+    """
+    # $NAME
+
+    > $NAME is a co-founder of $COMPANY who writes about AI security, agent systems and network risk. This site holds his long-form notes and a few small micro-apps.
+
+    ## Notes
+
+    - [All notes](${absolute_url("/notes")}): Index of every published note, newest first.
+    $notes
+    ## About
+
+    ${section_lines(site_pages())}
+    ## Micro-apps
+
+    ${section_lines(apps())}
+    ## Optional
+
+    - [RSS feed](${absolute_url("/rss.xml")}): Notes as an RSS feed.
+
+    """
+}
+
+/// The notes with their full text, for the site's own search.
+pub fn search_json(vault: Vault) -> str { list_json([entry_json(e, true) for e in note_entries(vault)]) }

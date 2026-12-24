@@ -1,0 +1,165 @@
+namespace portfolio
+
+// The template engine. A component is a function that writes its markup as a block string and passes it to `view`,
+// which does what a framework's compiler would:
+//
+// - removes the line breaks and indentation the markup was written with;
+// - marks every element the component itself wrote with `data-c-<name>`, so the rules in styles/<name>.css reach
+//   those elements and no others (css.blood adds the same mark to the selectors);
+// - records that the component was used, so the page links its styles and scripts.
+//
+// The result is wrapped in marker bytes. A parent component's `view` leaves everything between them alone, so markup
+// is formatted and marked exactly once, by the component that wrote it. `take_markers` removes the markers.
+
+const OPEN: u8 = 1
+const CLOSE: u8 = 2
+const USED: u8 = 3
+const USED_END: u8 = 4
+
+/// Markup no template should touch: rendered Markdown, JSON, inline SVG.
+pub fn raw(html: str) -> str { "\x01$html\x02" }
+
+/// A component's markup, with its styles reaching only the elements it wrote.
+pub fn view(name: str, markup: str) -> str { compile(name, " data-c-$name", markup) }
+
+/// A component whose stylesheet is global, or that has none.
+pub fn plain(name: str, markup: str) -> str { compile(name, "", markup) }
+
+priv fn compile(name: str, mark: str, markup: str) -> str {
+    let out = std.text.Builder.with_capacity(markup.len() + 64)
+    out.push_byte(OPEN)
+    out.push_byte(USED)
+    out.push_str(name)
+    out.push_byte(USED_END)
+    let in_tag = false
+    let quoted = false
+    // True at the start and right after a tag or a nested component: a line break there is formatting, not a space.
+    let edge = true
+    let i: u64 = 0
+    while i < markup.len() {
+        let c = markup.byte(i)
+        if c == OPEN {
+            let end = closing_marker(markup, i)
+            out.push_str_range(markup, i, end - i)
+            i = end
+            edge = true
+            continue
+        }
+        if !quoted && std.text.is_ascii_space(c) {
+            let end = markup.skip_bytes(i, { b => std.text.is_ascii_space(b) })
+            if in_tag {
+                out.push_byte(' ')
+            } else if !has_newline(markup, i, end) {
+                out.push_str_range(markup, i, end - i)
+            } else if !edge && end < markup.len() && markup.byte(end) != '<' && markup.byte(end) != OPEN {
+                out.push_byte(' ')
+            }
+            i = end
+            continue
+        }
+        edge = false
+        if in_tag && c == '"' { quoted = !quoted }
+        if !in_tag && c == '<' {
+            in_tag = true
+            let end = markup.skip_bytes(i + 1, { b => std.text.is_ascii_alnum(b) })
+            out.push_str_range(markup, i, end - i)
+            let tag: view str = markup[i + 1..end]
+            if !tag.is_empty() && tag != "script" && tag != "style" { out.push_str(mark) }
+            i = end
+            continue
+        }
+        if in_tag && !quoted && c == '>' {
+            in_tag = false
+            edge = true
+        }
+        let next = i + std.text.scalar_len(c)
+        out.push_str_range(markup, i, next - i)
+        i = next
+    }
+    out.push_byte(CLOSE)
+    out.finish()
+}
+
+priv fn has_newline(s: str, from: u64, to: u64) -> bool {
+    for i in from..to {
+        if s.byte(i) == '\n' { return true }
+    }
+    false
+}
+
+/// The position just past the marker that closes the one at `at`.
+priv fn closing_marker(s: str, at: u64) -> u64 {
+    let depth: u64 = 0
+    for i in at..s.len() {
+        if s.byte(i) == OPEN { depth += 1 }
+        if s.byte(i) == CLOSE {
+            depth -= 1
+            if depth == 0 { return i + 1 }
+        }
+    }
+    s.len()
+}
+
+pub struct Page {
+    html: str
+    /// Every component the page used, in the order they were closed: children before their parents.
+    used: Vec<str>
+}
+
+/// Removes the markers from finished markup and lists the components they recorded.
+pub fn take_markers(markup: str) -> Page {
+    let out = std.text.Builder.with_capacity(markup.len())
+    let used: Vec<str> = []
+    let open: Vec<str> = []
+    let i: u64 = 0
+    while i < markup.len() {
+        let c = markup.byte(i)
+        if c == OPEN {
+            // A component's name follows its opening marker; `raw` markup has none.
+            let name = ""
+            i += 1
+            if i < markup.len() && markup.byte(i) == USED {
+                let end = find_at(markup, "\x04", i) ?? markup.len()
+                name = markup[i + 1..end].clone()
+                i = end + 1
+            }
+            open.push(move name)
+            continue
+        }
+        if c == CLOSE {
+            let name = open.pop() ?? ""
+            if !name.is_empty() && !used.contains(name) { used.push(move name) }
+            i += 1
+            continue
+        }
+        let end = markup.skip_bytes(i, { b => b == 0 || b > 4 })
+        out.push_str_range(markup, i, end - i)
+        i = end
+    }
+    Page { html: out.finish(), used }
+}
+
+/// `items` turned into markup one by one and joined.
+pub fn each<T>(items: Vec<T>, f: T -> str from { f }) -> str {
+    let out = ""
+    for x in items { out.push(f(x)) }
+    out
+}
+
+test "view removes formatting, keeps written spaces and marks its own elements" {
+    let child = view("b", "<i>x</i>")
+    let page = take_markers(view("a", """
+        <p class="one
+          two">
+          Hello <b>there</b>
+          reader
+          $child
+        </p>
+        """))
+    assert page.html == "<p data-c-a class=\"one\n  two\">Hello <b data-c-a>there</b>reader<i data-c-b>x</i></p>"
+    assert page.used == ["b", "a"]
+}
+
+test "raw markup is left as it is" {
+    assert take_markers(view("a", "<p>${raw("<b>x\n y</b>")}</p>")).html == "<p data-c-a><b>x\n y</b></p>"
+}

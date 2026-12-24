@@ -1,0 +1,32 @@
+namespace portfolio
+
+test "slugs match the addresses already published" {
+    assert slugify("HashiCorp Vault") == "hashicorp-vault"
+    assert slugify("Detection & response") == "detection-and-response"
+    assert slugify("  Café — “Déjà vu”! ") == "cafe-deja-vu"
+    assert heading_slug("A New Kind of Node: what's next?") == "a-new-kind-of-node-whats-next"
+    assert heading_slug("a — b") == "a--b"
+    assert link_fragment("a — b") == "a-b"
+}
+
+test "numbers print as JavaScript prints them" {
+    assert num(3.0) == "3"
+    assert num(-0.0) == "0"
+    assert num(12.5) == "12.5"
+    assert num(0.1 + 0.2) == "0.30000000000000004"
+    assert num(-163.5) == "-163.5"
+    assert js_round(-2.5) == -2.0
+    assert js_round(2.5) == 3.0
+}
+
+test "escaping, encoding and decoding" {
+    assert esc("a & b < \"c\" > d") == "a &amp; b &lt; &quot;c&quot; &gt; d"
+    assert esc("x\x01y") == "xy"
+    assert encode_component("a b/é?") == "a%20b%2F%C3%A9%3F"
+    assert encode_uri("./a b/é.png") == "./a%20b/%C3%A9.png"
+    assert safe_decode("a%20b%C3%A9") == "a bé"
+    assert safe_decode("100%") == "100%"
+    assert safe_decode("%zz") == "%zz"
+    assert json_str("a\"b\n— é</script>") == "\"a\\\"b\\n— é</script>\""
+    assert js_length("a😀") == 3
+}
