@@ -14,7 +14,7 @@ mermaid plugins. Tests: Vitest (unit + build) and Playwright (desktop + Pixel 7)
 - typecheck: `bun run typecheck` · lint: `bun run lint` · dead code: `bun run deadcode` (knip)
 - test: `bun run test` (Vitest; builds the site twice; `vitest.config.ts` runs `tests/build.test.ts` first because the `tests/quality` verifiers read the `dist/` it writes) · browser: `bun run test:browser` (builds, serves on 4322)
 - verifiers (need `dist/`): `bun run verify` · everything: `bun run check`
-- Blood version (published; needs Blood 0.0.21): `bun run build:blood` → `blood/dist/` · in `blood/`: `blood check`, `blood test` · test it: `SITE_DIST=blood/dist bun run test` / `bun run test:browser` (behind `wrangler dev`) · publish: `bun run deploy`
+- Blood version (published; needs Blood 0.0.21, and `blood pkg fetch` in `blood/` once): `bun run build:blood` → `blood/dist/` · in `blood/`: `blood check`, `blood test` · test it: `SITE_DIST=blood/dist bun run test` / `bun run test:browser` (behind `wrangler dev`) · publish: `bun run deploy`
 - Wallet art: `bun scripts/build-pocket-art.ts` · local pass: `bun scripts/build-wallet-pass.ts` · Wallet preview: `bun scripts/preview-wallet.ts`
 
 ## Layout

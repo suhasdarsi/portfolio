@@ -40,6 +40,8 @@ jobs:
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
       - run: bun run lint
       - run: bun run typecheck
+      - run: blood pkg fetch
+        working-directory: blood
       - run: blood check
         working-directory: blood
       - run: blood test

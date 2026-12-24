@@ -65,14 +65,9 @@ Set `draft: true` to exclude a note from generated pages, listings, search, and 
 
 ## 🌐 Deployment
 
-This static site is deployed with [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) and can be built automatically on pushes to the main branch.
+This static site is deployed with [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/). The GitHub workflow builds it with Blood, tests it and publishes it (see [Quality checks and publishing](#quality-checks-and-publishing)); `bun run deploy` does the same by hand, without the tests.
 
-**Build settings:**
-
-- Build command: `bun run build:blood`
-- Build output directory: `blood/dist`
-- Deploy command: `bunx wrangler deploy`
-- Root directory: `/`
+Cloudflare's own Git build can't build this version, because its image has neither Blood nor Clang. Keep it disconnected.
 
 `wrangler.jsonc` declares `blood/dist` as static assets, with the Worker in `worker/` answering `/api/*`. Keep Astro in static mode; the Cloudflare Astro adapter is only needed for server-rendered routes.
 

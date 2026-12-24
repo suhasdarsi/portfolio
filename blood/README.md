@@ -7,7 +7,7 @@ answers the form endpoint there.
 
 ## Commands
 
-Install Blood 0.0.21 (see blood-lang.org), then, from this folder:
+Install Blood 0.0.21 (see blood-lang.org) and Clang 16 or newer. Then, from this folder, run `blood pkg fetch` once and:
 
 | Command | What it does |
 |---|---|
