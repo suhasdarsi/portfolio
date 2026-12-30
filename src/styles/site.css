@@ -292,7 +292,7 @@ pre, code, kbd, samp { font-family: "Paper Mono", monospace; }
 .rt { font-size: 15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rm { font-size: 15px; color:var(--faint); white-space:nowrap; }
 
-/* Contact links under an intro: email, profiles, booking. */
+/* Contact links under an intro: contact button, email address, profiles. */
 .elsewhere { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; font-size: 15px; color:var(--muted); }
 /* Each item is padded for an easy tap, with the padding pulled back by a margin so the visible gaps between the words are all 24px. */
 .elsewhere a, .elsewhere .copy { display:inline-flex; align-items:center; justify-content:center; min-width:24px; padding:8px 6px; margin-inline:-6px; }

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { expectEmailButtons } from './contact';
 const note = '/notes/ai-as-the-ultimate-hub';
 test('readers can jump to a section from the contents rail beside the text, which is hidden on phones', async ({ page }) => {
   await page.goto(note);
@@ -28,7 +29,7 @@ test('a note lists its linked notes in one list, on every screen size', async ({
 test('notes offer older and newer neighbours without a text-size control', async ({ page }) => {
   await page.goto(note);
   // Getting in touch is one step from any note.
-  await expect(page.locator('article').getByRole('link', { name: 'Book a time to talk' })).toHaveAttribute('href', /booking/);
+  await expectEmailButtons(page, 1);
   await expect(page.getByRole('navigation', { name: 'More notes' }).getByRole('link').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Larger text' })).toHaveCount(0);
 });

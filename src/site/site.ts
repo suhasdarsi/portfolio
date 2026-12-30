@@ -6,7 +6,6 @@ export const site = {
   linkedin: 'https://www.linkedin.com/in/suhasdarsi/',
   x: 'https://x.com/suhas_darsi',
   xHandle: '@suhas_darsi',
-  booking: 'https://booking.akiflow.com/suhas--a84d',
   company: { name: 'SuperAlign', url: 'https://superalign.ai/' },
   /** The home page headline; also the title on the site's share card. */
   headline: 'I study how AI systems fail, and how to deploy them safely.',

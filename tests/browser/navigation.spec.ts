@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { expectEmailButtons } from './contact';
 
 test('homepage is the introduction and the garden, and every page links home', async ({ page, request }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText("I study how AI systems fail");
   expect(await page.locator('#writing a[href^="/notes/"]').count()).toBeGreaterThanOrEqual(5);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Notes', 'Working through an AI security problem?']);
-  // The site's one ask: a booking button in the introduction and again after the notes.
-  await expect(page.getByRole('link', { name: 'Book a time to talk' })).toHaveCount(2);
-  await expect(page.getByRole('link', { name: 'Book a time to talk' }).first()).toHaveAttribute('href', 'https://booking.akiflow.com/suhas--a84d');
+  // The site's one ask: an email button in the introduction and again after the notes.
+  await expectEmailButtons(page, 2);
   // The graph has a node for every note, and each node opens its note.
   const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
   const entries = (await (await request.get('/search.json')).json()) as { kind: string }[];
@@ -38,6 +38,7 @@ test('homepage is the introduction and the garden, and every page links home', a
   await page.goto('/about');
   await expect(page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
+  await expectEmailButtons(page, 1);
   await expect(page.getByRole('link', { name: 'LinkedIn', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy email address suhas@superalign.ai', exact: true })).toBeVisible();
   await expect(page.getByText('I’m a co-founder at', { exact: false })).toBeVisible();

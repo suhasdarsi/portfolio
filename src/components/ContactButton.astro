@@ -1,0 +1,7 @@
+---
+// The site's main contact button. It opens an email for now; when there is a booking page again,
+// change the address and label here and in `contact_button` in blood/frame.blood.
+import { site } from '../site/site';
+---
+
+<a class="btn dark" href={`mailto:${site.email}`}>Email me <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>

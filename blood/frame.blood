@@ -66,8 +66,8 @@ pub fn site_head(head: Head, theme_init: str) -> str {
 }
 
 const SEARCH_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"M20 20l-3.5-3.5\"></path></svg>"
-/// The arrow in the "Book a time to talk" button.
-pub const ARROW_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3 8h10M9 4l4 4-4 4\"/></svg>"
+/// The arrow in the contact button.
+const ARROW_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3 8h10M9 4l4 4-4 4\"/></svg>"
 /// The attributes of a link that leaves the site.
 pub const NEW_TAB: str = " target=\"_blank\" rel=\"noopener noreferrer\""
 pub const OPENS_NEW_TAB: str = "<span class=\"vh\"> (opens in a new tab)</span>"
@@ -218,16 +218,24 @@ pub fn copy_email(icon: bool) -> str {
     """)
 }
 
+/// The site's main contact button. It opens an email for now; when there is a booking page again, change the address and
+/// label here and in src/components/ContactButton.astro.
+pub fn contact_button() -> str {
+    view("contact-button", """
+        <a class="btn dark" href="mailto:$EMAIL">Email me $ARROW_ICON</a>
+    """)
+}
+
 /// The site's one ask: get in touch about a project. It closes the home page and every note.
 pub fn contact_cta() -> str {
     view("contact-cta", """
         <aside class="cta" aria-labelledby="cta-title">
           <div class="cta-text">
             <h2 id="cta-title" class="sec-h">Working through an AI security problem?</h2>
-            <p class="card-desc">I’m happy to talk it through. Book a time, or write to me.</p>
+            <p class="card-desc">I’m happy to talk it through. Write to me.</p>
           </div>
           <div class="cta-actions">
-            <a class="btn dark" href="$BOOKING"$NEW_TAB>Book a time to talk $ARROW_ICON</a>
+            ${contact_button()}
             ${copy_email(true)}
           </div>
         </aside>

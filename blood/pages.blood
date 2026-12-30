@@ -51,7 +51,7 @@ fn home_page(site: Site) -> PageFile {
             <h1>${HEADLINE[..cut]}<em>${HEADLINE[cut..]}</em></h1>
             <p class="g-sub">I write long-form notes on AI security, agents, and how failures spread through connected systems.</p>
             <div class="elsewhere">
-              <a class="btn dark" href="$BOOKING"$NEW_TAB>Book a time to talk $ARROW_ICON</a>
+              ${contact_button()}
               ${copy_email(true)}
               <div class="profiles">
                 <a href="$LINKEDIN"$NEW_TAB aria-label="LinkedIn">
@@ -272,7 +272,7 @@ fn about_page(site: Site) -> PageFile {
             <p>This site is where I publish long-form notes on AI security, agent architecture, and the network dynamics behind systemic failures.</p>
           </div>
           <div class="elsewhere">
-            <a class="btn dark" href="$BOOKING"$NEW_TAB>Book a time to talk $ARROW_ICON</a>
+            ${contact_button()}
             ${copy_email(false)}
             <a href="$LINKEDIN"$NEW_TAB aria-describedby="elsewhere-new-tab">LinkedIn</a>
             <a href="$X_URL"$NEW_TAB aria-describedby="elsewhere-new-tab">X</a>

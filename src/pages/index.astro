@@ -1,5 +1,6 @@
 ---
 import Orbit from '../components/Orbit.astro';
+import ContactButton from '../components/ContactButton.astro';
 import ContactCta from '../components/ContactCta.astro';
 import CopyEmail from '../components/CopyEmail.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
@@ -35,7 +36,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
       <h1>{site.headline.slice(0, lastWord)}<em>{site.headline.slice(lastWord)}</em></h1>
       <p class="g-sub">I write long-form notes on AI security, agents, and how failures spread through connected systems.</p>
       <div class="elsewhere">
-        <a class="btn dark" href={site.booking} {...external}>Book a time to talk <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+        <ContactButton />
         <CopyEmail icon />
         <div class="profiles">
           <a href={site.linkedin} {...external} aria-label="LinkedIn">
