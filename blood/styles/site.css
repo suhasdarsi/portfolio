@@ -42,7 +42,7 @@ body { font-size: 15px; }
 .sd a:focus-visible, .sd button:focus-visible, .sd input:focus-visible, .sd textarea:focus-visible, .sd select:focus-visible { outline:2px solid var(--focus); outline-offset:3px; border-radius:6px; }
 
 /* Headings and running text share the reading alternates. */
-h1, h2, h3, .lede, .g-sub, .g-map p, .bio, .article .prose, .g-title, .g-desc,
+h1, h2, h3, .lede, .bio, .article .prose, .g-title, .g-desc,
 .card-title, .card-desc, .cat-t, .cat-d, .takeaway-title, .linkcard .t, .connected a {
   font-feature-settings: "ss02", "ss05";
 }
@@ -123,19 +123,15 @@ pre, code, kbd, samp { font-family: "Paper Mono", monospace; }
 .prose .footnotes li:target { background:var(--soft); border-radius:6px; }
 .prose .footnotes [data-footnote-backref] { text-decoration:none; color:var(--muted); }
 
-/* Note cards: cover, title, description and date. */
-/* No box around the card: the cover is the only frame, and the text sits on the page beneath it. */
-.g-card { display: flex; flex-direction: column; }
+/* What a note is shown by, on its page and in hover previews: title, description, stage and date. */
 .g-title { text-wrap:balance; }
 .g-desc { margin-top: 8px; text-wrap:pretty; }
 .g-meta { font-size: 15px; color: var(--faint); }
-.g-card .g-meta { padding-top: 14px; margin-top: auto; }
 .g-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
 .stage { display:inline-flex; align-items:center; gap:4px; color:var(--accent-text); white-space:nowrap; }
 .stage svg { flex:none; }
-.g-card:hover .g-title { color: var(--accent-text); }
 
-/* Note cover diagrams (src/notes/cover.ts): on the home cards and at the top of each note. */
+/* Note cover diagrams (src/notes/cover.ts): in link previews and at the top of each note. */
 .g-cover { display: block; aspect-ratio: 16 / 11; background: radial-gradient(circle, var(--line) .8px, transparent 1px) center / 14px 14px, var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; transition: border-color .18s ease; }
 .g-cover svg { display: block; width: 100%; height: 100%; }
 .g-cover line { stroke: var(--ink); stroke-width: 1.2; opacity: .5; }
@@ -318,14 +314,9 @@ pre, code, kbd, samp { font-family: "Paper Mono", monospace; }
 .navlink:hover::after, .navlink.on::after { scale: 1 1; }
 .icon-btn:hover .ic { scale: 1.12; }
 .sd .icon-btn:active { scale: .9; }
-/* Cards: the cover's border darkens, its diagram eases forward and the stage sprout leans. */
-.g-card:hover .g-cover { border-color: color-mix(in srgb, var(--accent-text) 45%, var(--line)); }
-.g-card:hover .g-cover svg { scale: 1.04; }
-.stage svg { transform-origin: 50% 100%; }
-.g-card:hover .stage svg { rotate: -10deg; }
 /* Rows and arrows move toward where they lead. */
 .mrow:hover > span:first-child { translate: 4px 0; }
-/* App pages: thumbnails and directory cards lift like the note cards. */
+/* App pages: thumbnails and directory cards lift. */
 .app:hover .thumb { translate: 0 -3px; }
 .ccard:hover, .cell:hover, .cap:hover { translate: 0 -2px; }
 .back-link:hover svg, .pager a.linkcard:first-child:hover .k { translate: -4px 0; }

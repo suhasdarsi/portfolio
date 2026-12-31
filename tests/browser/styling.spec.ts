@@ -16,7 +16,9 @@ const ASPECT_TOLERANCE = 0.02; // 2% between rendered and natural aspect ratio
 const MOTION_MAX_MS = 300; // longest transition or animation a UI response should take
 const HOVER_SIZE_TOLERANCE = 0.5; // px of sub-pixel rounding allowed when comparing hover boxes
 const note = '/notes/ai-as-the-ultimate-hub';
-const pages = ['/', '/about', '/uses', '/notes', note, '/swatchbook', '/no-such-page-for-styling-check'];
+// The home page has no header; home.spec.ts covers what is its own.
+const HOME = '/';
+const pages = [HOME, '/about', '/uses', '/notes', note, '/swatchbook', '/no-such-page-for-styling-check'];
 
 // Blocked storage must not break theme switching (same approach as reading.spec.ts).
 async function blockStorage(page: Page) {
@@ -38,7 +40,8 @@ for (const path of pages) {
         await page.goto(path);
         const m = await page.evaluate(() => {
           const el = document.documentElement;
-          const main = document.querySelector('main')!;
+          // Home's main is full width for the net; its text is in the letter.
+          const main = document.querySelector('.letter') ?? document.querySelector('main')!;
           const r = main.getBoundingClientRect();
           return { scroll: el.scrollWidth, client: el.clientWidth, left: r.left + parseFloat(getComputedStyle(main).paddingLeft), right: el.clientWidth - r.right };
         });
@@ -65,7 +68,7 @@ for (const path of pages) {
       }
     });
 
-    test('hovering a header link or control does not change any box size', async ({ page }) => {
+    if (path !== HOME) test('hovering a header link or control does not change any box size', async ({ page }) => {
       await page.goto(path);
       const targets = page.locator('header a, header button');
       const count = await targets.count();
@@ -100,7 +103,7 @@ for (const path of pages) {
       expect(stretched).toEqual([]);
     });
 
-    test('the header sits above the first heading and does not cover it', async ({ page }) => {
+    if (path !== HOME) test('the header sits above the first heading and does not cover it', async ({ page }) => {
       await page.goto(path);
       await page.evaluate(() => window.scrollTo(0, 0));
       const box = await page.evaluate(() => {
@@ -200,22 +203,35 @@ test.describe('motion', () => {
     for (const d of durations) expect(d).toBeLessThanOrEqual(MOTION_MAX_MS);
   });
 
+  const longMotion = (page: Page) => page.evaluate((max) => {
+    const toMs = (v: string) => v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) : parseFloat(x) * 1000));
+    const bad: { el: string; ms: number }[] = [];
+    document.querySelectorAll('body, body *').forEach((el) => {
+      const s = getComputedStyle(el);
+      const t = Math.max(...toMs(s.transitionDuration), 0) + Math.max(...toMs(s.transitionDelay), 0);
+      const a = s.animationName === 'none' ? 0 : Math.max(...toMs(s.animationDuration), 0) + Math.max(...toMs(s.animationDelay), 0);
+      if (Math.max(t, a) > max) bad.push({ el: `${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? el.id}`, ms: Math.max(t, a) });
+    });
+    return bad;
+  }, MOTION_MAX_MS);
+
   test('without the reduced-motion setting every declared transition and animation is 300ms or shorter', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/');
-    const long = await page.evaluate((max) => {
-      const toMs = (v: string) => v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) : parseFloat(x) * 1000));
-      const bad: string[] = [];
-      document.querySelectorAll('body, body *').forEach((el) => {
-        const s = getComputedStyle(el);
-        const t = Math.max(...toMs(s.transitionDuration), 0) + Math.max(...toMs(s.transitionDelay), 0);
-        // A steps(1) loop is an on/off blink (the homepage caret), not movement; reduced motion switches it off.
-        const blink = /^steps\(1\b/.test(s.animationTimingFunction);
-        const a = s.animationName === 'none' || blink ? 0 : Math.max(...toMs(s.animationDuration), 0) + Math.max(...toMs(s.animationDelay), 0);
-        if (t > max || a > max) bad.push(`${el.tagName}.${(el as HTMLElement).className} ${t}ms/${a}ms`);
-      });
-      return bad;
-    }, MOTION_MAX_MS);
-    expect(long).toEqual([]);
+    for (const path of ['/about', '/notes', '/apps', '/uses', '/swatchbook', '/pocket-card']) {
+      await page.goto(path);
+      expect(await longMotion(page), path).toEqual([]);
+    }
+  });
+
+  test('the home page goes over 300ms only for the net, the words that sag with it and the preview card', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(HOME);
+    // Words spring back in 550ms, a link's shape turns in 500ms, a thread draws in 900ms after a wait of up to 760ms and
+    // a bead pops in 450ms after up to 830ms, so the opening's drawing is over before the hub drops at 1750ms.
+    const allowed: [RegExp, number][] = [[/^span\.w$/, 660], [/^svg\.w$/, 660], [/^line\..*\bdraw\b/, 1750], [/^g\.in$/, 1750], [/^div\.preview$/, 800]];
+    const tooLong = (found: { el: string; ms: number }[]) => found.filter(({ el, ms }) => !allowed.some(([name, max]) => name.test(el) && ms <= max));
+    expect(tooLong(await longMotion(page)), 'during the opening').toEqual([]);
+    await expect(page.locator('[data-hub-toggle]')).toHaveAttribute('aria-disabled', 'false', { timeout: 12_000 });
+    expect(tooLong(await longMotion(page)), 'at rest').toEqual([]);
   });
 });

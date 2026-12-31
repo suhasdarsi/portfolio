@@ -152,6 +152,14 @@ describe('dark mode tokens', () => {
     expect(same).toEqual([]);
   });
 
+  it('every colour of the home page has a light and a dark value', () => {
+    const home = styleBlocks(readFileSync(join(SRC, 'pages', 'index.astro'), 'utf8'));
+    const day = customProps(ruleBody(home, '.sd.letter-page')), night = customProps(ruleBody(home, '.dark .sd.letter-page'));
+    expect(day.size).toBeGreaterThan(8);
+    expect([...night.keys()].sort()).toEqual([...day.keys()].sort());
+    expect([...day].filter(([k, v]) => night.get(k) === v)).toEqual([]);
+  });
+
   it('dark mode declares color-scheme so form controls and scrollbars follow', () => {
     expect(ruleBody(css, '.sd.dark, .dark .sd')).toMatch(/color-scheme:\s*dark/);
   });
@@ -177,6 +185,8 @@ describe('colour literals and !important', () => {
         // The two token blocks are where literals belong.
         text = text.split('\n').filter((l) => !/^\.sd(\.dark, \.dark \.sd)? \{ --/.test(l)).join('\n');
       }
+      // The home page has its own colours, in two token blocks of its own.
+      if (file === 'src/pages/index.astro') text = text.split('\n').filter((l) => !/^\s*(\.dark )?\.sd\.letter-page \{ --/.test(l)).join('\n');
       const allowed = (COLOUR_ALLOWLIST[file] ?? []).map((v) => v.toLowerCase());
       for (const m of text.matchAll(COLOUR_LITERAL)) {
         let value = m[0];
@@ -209,6 +219,12 @@ describe('fonts', () => {
       expect(existsSync(join(ROOT, 'public', url)), `public${url}`).toBe(true);
       expect(existsSync(join(DIST, url)), `dist${url} (run bun run build)`).toBe(true);
     }
+  });
+
+  it('Podkova is declared on the home page only, from the site\'s own files, with its licence beside it', () => {
+    const declared = liveCss().filter(({ css: c }) => /font-family:\s*"?Podkova/.test(c)).map(({ file }) => file);
+    expect(declared).toEqual(['src/pages/index.astro']);
+    for (const dir of [join(ROOT, 'public'), DIST]) for (const file of ['podkova.woff2', 'Podkova-OFL.txt']) expect(existsSync(join(dir, 'fonts', file)), file).toBe(true);
   });
 
   it('every font-family stack ends with a generic fallback', () => {

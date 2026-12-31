@@ -18,24 +18,31 @@ export interface Role {
   /** Letter spacing in em. */
   tracking: number[];
   upper?: boolean;
+  /** Only on the home page, which uses no other roles. */
+  home?: true;
 }
 
 const MONO = ['Paper Mono'];
+const LETTER = ['Podkova'];
 
 export const roles: Role[] = [
   { name: 'Interface text', use: 'navigation, dates, buttons and labels', families: MONO, desktop: [15], phone: [15], weights: [400, 500, 600], leading: [1.5, 1.6], tracking: [0] },
   { name: 'Wordmark', use: 'site name in the header', families: MONO, desktop: [18], phone: [18], weights: [600], leading: [1.5], tracking: [-0.02] },
   { name: 'Label', use: 'small capital labels', families: MONO, desktop: [15], phone: [15], weights: [400, 500, 600], leading: [1.5, 1.6], tracking: [0.06], upper: true },
-  { name: 'Home headline', use: 'opening statement beside the trefoil', families: MONO, desktop: [40, 48, 56], phone: [36, 40], weights: [500], leading: [1.1], tracking: [-0.035] },
-  { name: 'Home section title', use: 'notes heading', families: MONO, desktop: [44], phone: [44], weights: [500], leading: [1.1], tracking: [-0.035] },
   { name: 'Heading', use: 'card titles and section headings', families: MONO, desktop: [22], phone: [22], weights: [550], leading: [1.3], tracking: [-0.02] },
   { name: 'Description', use: 'summaries and footnotes', families: MONO, desktop: [16], phone: [16], weights: [400], leading: [1.5, 1.6], tracking: [0] },
   { name: 'Catalogue title', use: 'monthly note list', families: MONO, desktop: [18], phone: [18], weights: [500], leading: [1.5], tracking: [-0.01] },
-  { name: 'Reading text', use: 'note text, home intro and the About bio', families: MONO, desktop: [18], phone: [18], weights: [400, 500], leading: [1.6], tracking: [0] },
+  { name: 'Reading text', use: 'note text and the About bio', families: MONO, desktop: [18], phone: [18], weights: [400, 500], leading: [1.6], tracking: [0] },
   { name: 'Intro', use: 'the paragraph under a page title', families: MONO, desktop: [20], phone: [18], weights: [400], leading: [1.5], tracking: [0] },
-  { name: 'Note heading', use: 'featured note and h2 inside a note', families: MONO, desktop: [28], phone: [24], weights: [550], leading: [1.25], tracking: [-0.025] },
-  { name: 'Page title', use: 'page titles outside the home page', families: MONO, desktop: [48], phone: [34], weights: [500], leading: [1.12], tracking: [-0.035] },
+  { name: 'Note heading', use: 'h2 inside a note', families: MONO, desktop: [28], phone: [24], weights: [550], leading: [1.25], tracking: [-0.025] },
+  { name: 'Page title', use: 'page titles', families: MONO, desktop: [48], phone: [34], weights: [500], leading: [1.12], tracking: [-0.035] },
   { name: 'Subheading', use: 'h3 inside a note', families: MONO, desktop: [22], phone: [18], weights: [600], leading: [1.3], tracking: [-0.01] },
+  { name: 'Home greeting', use: 'the first line of the letter', families: LETTER, desktop: [60], phone: [44], weights: [400], leading: [1.05], tracking: [-0.015], home: true },
+  { name: 'Home lead', use: 'the line under the greeting', families: LETTER, desktop: [27], phone: [23], weights: [400], leading: [1.35], tracking: [0], home: true },
+  { name: 'Home letter', use: 'the letter', families: LETTER, desktop: [21], phone: [19], weights: [400], leading: [1.5], tracking: [0], home: true },
+  { name: 'Home copy button', use: 'beside the email address', families: LETTER, desktop: [16.8], phone: [15.2], weights: [400], leading: [1.5], tracking: [0], home: true },
+  { name: 'Home status', use: 'the button and sentence under the net', families: LETTER, desktop: [17], phone: [17], weights: [400], leading: [1.35], tracking: [0], home: true },
+  { name: 'Home small control', use: 'the theme switch and the skip link', families: LETTER, desktop: [15], phone: [15], weights: [400], leading: [1.5], tracking: [0], home: true },
 ];
 
 const near = (value: number, allowed: number[], slack: number) => allowed.some((a) => Math.abs(a - value) <= slack);
@@ -54,10 +61,11 @@ function problems(text: TextStyle, role: Role, phone: boolean): string[] {
 }
 
 /** Undefined when the text fits a role; otherwise the nearest role and what differs from it. */
-export function check(text: TextStyle, phone: boolean): { role: Role; wrong: string[] } | undefined {
+export function check(text: TextStyle, phone: boolean, home = false): { role: Role; wrong: string[] } | undefined {
   if (text.code) return undefined; // code keeps the browser's monospace face
   let best: { role: Role; wrong: string[] } | undefined;
   for (const role of roles) {
+    if (Boolean(role.home) !== home) continue;
     const wrong = problems(text, role, phone);
     if (!wrong.length) return undefined;
     if (!best || wrong.length < best.wrong.length) best = { role, wrong };

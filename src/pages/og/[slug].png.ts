@@ -8,7 +8,7 @@ import { site } from '../../site/site';
 
 type Figure = Parameters<typeof shareCardSvg>[0]['figure'];
 
-// The graph of every note, as on the home page, with the best-linked note as the hub.
+// The graph of every note, as on the notes list, with the best-linked note as the hub.
 function siteFigure(ids: string[], links: ReturnType<typeof getNoteLinks>): Figure {
   const size = 360;
   const { nodes, edges } = noteGraph(ids, links, { width: size, height: size });

@@ -1,12 +1,12 @@
 "use strict";
 // Pointing at (with a mouse) or tabbing to a note marks it, its links and the notes at the other end; the stylesheet
-// fades the rest and runs the lit links outward. A link to a note beside the graph (a card on the home page, a line
+// fades the rest and runs the lit links outward. A link to a note beside the graph (a line
 // on the notes list, marked data-graph-link) and its node light each other.
 // Touch is left alone: lighting on touch would make Safari treat the first tap as a hover and not open the note.
 const svgs = [...document.querySelectorAll('.graph svg.art')];
-const cards = [...document.querySelectorAll('.g-card[href], a[data-graph-link]')];
+const cards = [...document.querySelectorAll('a[data-graph-link]')];
 const clear = () => {
-    for (const el of document.querySelectorAll('.graph .lit, .g-card.lit, a[data-graph-link].lit'))
+    for (const el of document.querySelectorAll('.graph .lit, a[data-graph-link].lit'))
         el.classList.remove('lit');
     for (const el of document.querySelectorAll('.graph .name.show'))
         el.classList.remove('show');

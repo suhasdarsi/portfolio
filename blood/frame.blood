@@ -14,6 +14,9 @@ pub struct Head {
     author: str = NAME
     /// More schema.org entities, as JSON, beside the WebPage one every indexed page gets.
     entities: Vec<str> = []
+    /// The page's background in light and dark, for the browser's own bars.
+    bar_light: str = "#faf9f6"
+    bar_dark: str = "#131417"
 }
 
 pub fn site_head(head: Head, theme_init: str) -> str {
@@ -53,8 +56,8 @@ pub fn site_head(head: Head, theme_init: str) -> str {
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:site" content="$X_HANDLE">
         <meta name="twitter:creator" content="$X_HANDLE">
-        <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
-        <meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+        <meta name="theme-color" content="${head.bar_light}" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="${head.bar_dark}" media="(prefers-color-scheme: dark)">
         <link rel="sitemap" href="/sitemap-index.xml">
         <link rel="alternate" type="application/rss+xml" title="$NAME — Notes" href="/rss.xml">
         <meta http-equiv="Content-Security-Policy" content="$policy">
@@ -84,6 +87,11 @@ pub fn theme_button() -> str {
           <svg class="ic i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
         </button>
     """)
+}
+
+/// The same switch in words, for the home page.
+pub fn theme_words() -> str {
+    plain("theme-button", "<button type=\"button\" class=\"theme theme-btn\" data-theme-toggle><span class=\"i-moon\">Dark mode</span><span class=\"i-sun\">Light mode</span></button>")
 }
 
 /// `current` is the key of the section in the navigation, or "".
@@ -181,11 +189,12 @@ pub struct Site {
     year: i64
 }
 
-priv fn document(site: Site, head: Head, body: str) -> str {
+/// A whole page. `class` goes on the body.
+pub fn document(site: Site, head: Head, class: str, body: str) -> str {
     plain("document", """
         <html lang="en">
           <head>${site_head(head, site.kit.scripts.lookup("theme-init") ?? "")}</head>
-          <body class="sd">
+          <body class="$class">
             <a href="#main-content" class="skip-link">Skip to main content</a>
             $body
           </body>
@@ -195,7 +204,7 @@ priv fn document(site: Site, head: Head, body: str) -> str {
 
 /// A main-site page: one centred column with the top bar and footer, and search. `overlays` go after the column.
 pub fn site_page(site: Site, head: Head, current: str, content: str, overlays: str) -> str {
-    document(site, head, """
+    document(site, head, "sd", """
         <div class="page">
           ${site_header(current)}
           <main id="main-content">$content</main>
@@ -226,7 +235,7 @@ pub fn contact_button() -> str {
     """)
 }
 
-/// The site's one ask: get in touch about a project. It closes the home page and every note.
+/// The site's one ask: get in touch about a project. It closes every note.
 pub fn contact_cta() -> str {
     view("contact-cta", """
         <aside class="cta" aria-labelledby="cta-title">

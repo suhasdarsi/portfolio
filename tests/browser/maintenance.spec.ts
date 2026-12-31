@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 test('search exposes a close button and announces arrow navigation through focus', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/about');
   const open = page.getByRole('button', { name: 'Search', exact: true });
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Search' });
@@ -15,7 +15,7 @@ test('search exposes a close button and announces arrow navigation through focus
 });
 for (const key of ['ArrowDown', 'ArrowUp']) {
   test(`search ${key} enters at the correct edge and follows keyboard focus`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/about');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     const input = page.locator('#site-q');
     const items = page.locator('#search-overlay .result');
@@ -37,7 +37,7 @@ for (const key of ['ArrowDown', 'ArrowUp']) {
 test('search keyboard entry resets after filtering and Enter still opens the first match', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/about');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const input = page.locator('#site-q');
   const items = page.locator('#search-overlay .result');

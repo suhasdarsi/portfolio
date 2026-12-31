@@ -1,12 +1,12 @@
 ---
 // The graph of notes, used two ways. The hub's name is always shown; every other note's name appears when it is
 // pointed at or tabbed to, and every note is named by its link. On a note (`here`), it is that note and only the notes
-// linked with it, in the rail. Without `here` it is every published note, drawn once per home layout so the names stay
-// at interface size; CSS shows the one that fits.
+// linked with it, in the rail. Without `here` it is every published note, drawn once per layout of the notes list so the names
+// stay at interface size; CSS shows the one that fits.
 // Each note is a link to it. The hub (the most-linked note, or the note being read) is solid with rings round it.
 // Pointing at a note with a mouse, or tabbing to it, lights its links and fades the rest; a tap just opens the note.
 // Each note is coloured by its series (the `series` line in a note). There is no key: the colours group related notes, and a name says the rest.
-// The home graph zooms (pinch, ⌘ or Ctrl and scroll, or the buttons in its bottom-right corner, which the layout keeps
+// The graph of every note zooms (pinch, ⌘ or Ctrl and scroll, or the buttons in its bottom-right corner, which the layout keeps
 // clear of notes) and pans by dragging once zoomed. The notes
 // spread apart while the dots and names stay the same size, and the names fade in: the most-linked notes first, then
 // every note. So the drawing can hold far more notes than it can name at once.
@@ -29,14 +29,10 @@ const reserve = { width: 126, height: 52 };
 const drawings: { name: string; graph: NoteGraph }[] = here
   ? [{ name: 'local', graph: noteGraph(ids, links, { width: 320, height: 320, here: here.id, labels }) }]
   : [
-    // One drawing per layout, each shown at the size it was laid out for: the full-width two-column section (1180px and
-    // up), the narrower two-column section (901 to 1179px, a column of 430px or more), and one column on phones.
+    // One drawing per layout, each shown at the size it was laid out for: the notes list's two columns at full width (1180px and
+    // up) and the narrower one (901 to 1179px). Below that the notes list hides the graph.
     { name: 'wide', graph: noteGraph(ids, links, { width: 580, height: 400, labels, reserve }) },
     { name: 'medium', graph: noteGraph(ids, links, { width: 420, height: 340, labels, reserve }) },
-    // 300 fits a phone 348px wide or wider at full size, so names and targets aren't shrunk.
-    { name: 'compact', graph: noteGraph(ids, links, { width: 300, height: 300, labels, reserve }) },
-    // And 272 fits the smallest phones, 320px wide with the page's 24px gutters; taller, so the names still fit.
-    { name: 'narrow', graph: noteGraph(ids, links, { width: 272, height: 340, labels, reserve }) },
   ];
 const { hidden } = drawings[0].graph;
 // A named note's link starts with the name shown on the drawing, so voice control ("click Small worlds") finds it,
@@ -119,13 +115,13 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
 
 <script>
   // Pointing at (with a mouse) or tabbing to a note marks it, its links and the notes at the other end; the stylesheet
-  // fades the rest and runs the lit links outward. A link to a note beside the graph (a card on the home page, a line
+  // fades the rest and runs the lit links outward. A link to a note beside the graph (a line
   // on the notes list, marked data-graph-link) and its node light each other.
   // Touch is left alone: lighting on touch would make Safari treat the first tap as a hover and not open the note.
   const svgs = [...document.querySelectorAll<SVGSVGElement>('.graph svg.art')];
-  const cards = [...document.querySelectorAll<HTMLAnchorElement>('.g-card[href], a[data-graph-link]')];
+  const cards = [...document.querySelectorAll<HTMLAnchorElement>('a[data-graph-link]')];
   const clear = () => {
-    for (const el of document.querySelectorAll('.graph .lit, .g-card.lit, a[data-graph-link].lit')) el.classList.remove('lit');
+    for (const el of document.querySelectorAll('.graph .lit, a[data-graph-link].lit')) el.classList.remove('lit');
     for (const el of document.querySelectorAll('.graph .name.show')) el.classList.remove('show');
     for (const svg of svgs) svg.classList.remove('focused');
   };
@@ -421,12 +417,9 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   .stage { position: relative; }
   .stage.zoomable { max-width: 580px; }
   .local { max-width: 320px; }
-  /* The breakpoints match the home section: two columns from 901px, the page frame at full width from 1180px. */
-  .medium, .compact, .narrow { display: none; }
+  /* The notes list has two columns from 901px (narrower than that, the graph is hidden) and the page frame is at full width from 1180px. */
+  .medium { display: none; }
   @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } .stage.zoomable { max-width: 420px; } }
-  @media (min-width: 628px) and (max-width: 900px) { .wide { display: block; } .medium { display: none; } .stage.zoomable { max-width: 580px; } }
-  @media (max-width: 467px) { .medium { display: none; } .compact { display: block; } .stage.zoomable { max-width: 300px; } }
-  @media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } .stage.zoomable { max-width: 272px; } }
   /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
   .ground, .halo, .edge { pointer-events: none; }
   /* A note's colour comes from its series; notes without one are drawn in ink. */
@@ -479,5 +472,4 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
   .zbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; }
   .zbtn:disabled { cursor: default; }
   .zbtn:disabled .ic { opacity: .35; }
-  :global(.g-card.lit .g-title) { color: var(--accent-text); }
 </style>

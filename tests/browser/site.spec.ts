@@ -20,7 +20,7 @@ test('on a wide screen the notes list has the graph beside it, and a line and it
   await page.goto('/notes');
   const graph = page.locator('.cat-graph .graph');
   if ((page.viewportSize()?.width ?? 0) <= 900) {
-    // On a phone the list comes first and alone; the graph is on the home page.
+    // On a phone the list comes first and alone.
     await expect(graph).toBeHidden();
     await expect(page.locator('.cat-d').first()).toBeVisible();
     return;
@@ -44,7 +44,7 @@ test('on a wide screen the notes list has the graph beside it, and a line and it
 });
 
 test('search keyboard navigation and focus return', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/about');
   const open = page.getByRole('button', { name: 'Search', exact: true });
   await open.click();
   const input = page.locator('#site-q');
@@ -55,7 +55,7 @@ test('search keyboard navigation and focus return', async ({ page }) => {
   const href = await page.locator('#search-overlay .result.active').getAttribute('href');
   await input.press('Enter');
   await expect(page).toHaveURL(new RegExp(`${href}$`));
-  await page.goto('/');
+  await page.goto('/about');
   await open.click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#search-overlay')).toBeHidden();
@@ -63,7 +63,7 @@ test('search keyboard navigation and focus return', async ({ page }) => {
 });
 
 test('Cmd/Ctrl+K opens and closes search', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/about');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.locator('#search-overlay')).toBeVisible();
@@ -73,7 +73,7 @@ test('Cmd/Ctrl+K opens and closes search', async ({ page }) => {
 });
 
 test('themes persist and disabled storage does not break search', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/about');
   await page.getByRole('button', { name: /Switch to .* mode/ }).click();
   const theme = await page.locator('html').getAttribute('class');
   await page.reload();
@@ -118,7 +118,7 @@ for (const path of ['/', '/about', '/notes', note, '/uses', '/404']) {
 }
 
 test('open search dialog passes accessibility checks', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/about');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.locator('#site-q').fill('network');
   await expect(page.locator('#search-overlay .result').first()).toBeVisible();

@@ -1,0 +1,15 @@
+---
+// A link in the home page's letter, with the shape and colour of its bead in the net. The shape stays on the line with
+// the first word, unless that word is so long that it may have to break on a small phone.
+import { linkMark, type LinkKey } from '../home/drawings';
+
+interface Props {
+  link: LinkKey;
+  href: string;
+  text: string;
+}
+const { link, href, text } = Astro.props;
+const [first, ...rest] = text.split(' ');
+const away = href.startsWith('https:') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+---
+<a class="l" data-link={link} href={href} {...away} aria-describedby={`about-${link}`}><span class:list={{ keep: first.length <= 19 }}><Fragment set:html={linkMark(link)} />{first}</span>{rest.length > 0 && ` ${rest.join(' ')}`}</a>

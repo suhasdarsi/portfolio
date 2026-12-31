@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-// Only the home headline reaches 56px.
+// The home page has its own typeface and sizes; type-roles.ts lists them and fonts.spec.ts checks them.
 // 15px is all interface text; 18px is reading text.
-const allowedSizes = ['15px', '16px', '18px', '20px', '22px', '24px', '28px', '34px', '36px', '40px', '44px', '48px', '56px'];
+const allowedSizes = ['15px', '16px', '18px', '20px', '22px', '24px', '28px', '34px', '48px'];
 
 test('Paper Mono loads and respects the type scale', async ({ page }) => {
-  for (const path of ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card']) {
+  for (const path of ['/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card']) {
     await page.goto(path);
     const styles = await page.evaluate(async () => {
       const loaded = await Promise.all([

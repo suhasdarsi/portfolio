@@ -37,13 +37,6 @@ function show(link, card, pointerY) {
             card.style.top = `${Math.min(Math.max(edge, node.top + node.height / 2 - size.height / 2), window.innerHeight - size.height - edge)}px`;
             return;
         }
-        // No room either side: below the drawing, or above it, lined up with the note.
-        const top = drawing.bottom + gap + size.height <= window.innerHeight - edge ? drawing.bottom + gap : drawing.top - gap - size.height >= edge ? drawing.top - gap - size.height : undefined;
-        if (top !== undefined) {
-            card.style.left = `${Math.min(Math.max(edge, node.left + node.width / 2 - size.width / 2), window.innerWidth - size.width - edge)}px`;
-            card.style.top = `${top}px`;
-            return;
-        }
         // Nowhere beside the drawing: no preview, rather than one over the graph. The note's name is on the drawing.
         hide();
         return;

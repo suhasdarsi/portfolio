@@ -15,7 +15,7 @@ How this site is built and the visual rules it actually follows, quoted from
 
 ## Type
 
-- Paper Mono is the site's only typeface. The reading variant in
+- Paper Mono is the only typeface on every page but the home page (see below). The reading variant in
   `public/fonts/paper-mono-reading.woff2` builds on the bundled Paper Mono with its
   single-storey a and narrow space. See `public/fonts/OFL.txt` for the licence.
 - Headings and prose use four widths inspired by iA Writer Quattro. Paper Mono’s
@@ -24,17 +24,41 @@ How this site is built and the visual rules it actually follows, quoted from
   606-unit advance. Code, diagrams and controls retain their original spacing.
 - Article paragraphs use 18px type, 1.6 line height and 20px gaps. Emphasis goes
   from weight 400 to 500. Page titles use 48px on desktop and 34px on phones.
-  The home headline ranges from 36px to 56px.
 - The full set of roles is in `tests/browser/type-roles.ts`. The browser typography
   tests measure the actual character widths for headings, prose and navigation.
 
 ## Layout
 
 - The page frame is centred at a maximum width of 1180px with 24px minimum side padding.
-- The homepage pairs the opening statement with the orbit illustration above a featured note.
-  The recent notes and graph sit side by side above 900px.
 - Articles use a 640px reading column with a 320px sticky rail. At 1000px and below the
   reading column is centred and the linked notes follow the article.
+
+## The home page: The net
+
+The home page is a short letter from Suhas, held by a small net. It is the one page with its own look
+(`src/pages/index.astro`, `src/home/`; in Blood `home.blood`, `styles/home.css`, `scripts/home.js`,
+`scripts/lib/net.js`). The approved prototype and spec are `design-directions/home-net.html` and `home-network.md`.
+None of it applies to other pages.
+
+- **Story:** the net draws itself, its hub comes loose, every line of text sags like slack thread, then the
+  neighbours tie new threads and pull it tight. It plays once per load, in about 4 seconds. The text is readable and
+  every link works throughout.
+- **Exceptions to the site's rules:** no top bar, footer or search (the pages it links to have them); Podkova
+  instead of Paper Mono; its own colours; movement longer than 300ms, for the net, the words that sag with it, the
+  shape beside a link (500ms) and the preview card (800ms).
+- **Type:** Podkova 400, Latin letters only, from `public/fonts/podkova.woff2` with `Podkova-OFL.txt` beside it.
+  Greeting 60px (44px on phones), lead 27px (23px), letter 21px (19px), button and status 17px, theme switch 15px.
+- **Layout:** a 676px letter. From 1280px the net hangs from both sides and cradles it; below that it sits underneath.
+  At 760px and below the net is a different drawing, not a smaller one.
+- **Links and beads:** nine links, nine beads. Each link shares its bead's colour and shape (circle, square, diamond,
+  ring, triangle), so colour is never the only clue.
+- **Colour**, light / dark: `--bg` `#ffffff` / `#1d1426`, `--card` `#ffffff` / `#2a1e36`, `--ink` `#241a2e` / `#f6eefb`,
+  `--muted` `#665b70` / `#bfb0cb`, `--thread` `#8d8298` / `#87769a`, `--c1` red `#d92f55` / `#ff6f8d`, `--c2` green
+  `#0f8a6d` / `#4fd0ac`, `--c3` violet `#7a47c9` / `#b794ff`, `--c4` orange `#d97a00` / `#ffb347`.
+- **Controls:** the button cuts the hub loose or ties it back, and is unavailable until the net is still again.
+  Beads can be pulled by mouse, or by finger starting sideways. Previews open for mouse and keyboard, from 560px.
+- **Interrupted:** when the tab is hidden, the layout changes or reduced motion is switched on, the net goes
+  straight to rest. With reduced motion nothing moves. Without JavaScript the letter and a still net show, no controls.
 
 ## Colour
 
@@ -63,24 +87,20 @@ Defined on `.sd` (`site.css:13`), overridden by `.sd.dark` / `.dark .sd` (`site.
 
 ## Cards
 
-- Recent notes use borderless rows with a square cover diagram beside the summary.
-  On narrow phones, text wraps around the diagram.
 - A dotted background, fine border and rounded corners frame the diagrams. The article
   banner is 8/3 on desktop and 16/9 on phones. Custom diagrams have their own aspect ratios.
-- The title uses the accent colour on hover. Stage and date sit below the summary.
-  Hover previews use a compact 15px title and description.
+- Hover previews use a compact 15px title and description.
 
 ## Motion
 
-- Hover/press responses only; no response runs longer than 300ms (`site.css:290-291`). Two
+- Hover/press responses only, apart from the home page (above); no response runs longer than 300ms (`site.css:290-291`). Two
   curves: `--ease-out: cubic-bezier(.23,1,.32,1)`, `--ease-spring: cubic-bezier(.34,1.36,.64,1)`
   (`site.css:293`). The limit is not site-wide: note figures run continuous loops
   (`.hf-link` 1.3s, `.hf-pulse` 2.4s, `.ill-ring` 3.6s, `.ill-walk` / `.ill-atk` 9s) plus
   scroll-driven rises (`.hf-rise`, `.gf-n`).
 - Links and buttons animate colour/background/border/shadow/`translate`/`scale` globally, so a
   component only sets its hover or pressed value; pressed is `scale:.98` (`site.css:294-296`).
-  Nothing changes size: header links draw a 1px underline via `scale`, icons grow to 1.12, card
-  covers scale to 1.04 inside a clipped frame, rows shift `translate: 4px 0` (`site.css:299-309`).
+  Nothing changes size: header links draw a 1px underline via `scale`, icons grow to 1.12, rows shift `translate: 4px 0` (`site.css:299-309`).
 - `@media (prefers-reduced-motion: reduce)` turns off every animation and transition on `.sd *`
   with `!important`, plus hides the travelling dots in figures (`site.css:316`, `201`, `235`,
   `262`).

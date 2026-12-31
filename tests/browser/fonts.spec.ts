@@ -16,7 +16,7 @@ test('every piece of text on every page is set as one of the type roles', async 
   for (const path of pages) {
     await page.goto(path);
     for (const text of await collectText(page)) {
-      const bad = check(text, phone);
+      const bad = check(text, phone, path === '/');
       if (!bad) continue;
       const key = `${text.where}: nearest role "${bad.role.name}", but ${bad.wrong.join('; ')}`;
       const entry = found.get(key) ?? { pages: new Set<string>(), example: `${path} "${text.text}"` };
@@ -34,6 +34,11 @@ test('the checker flags text that is off the type system', () => {
   expect(check({ ...interfaceText, size: 13 }, false)?.wrong.join()).toContain('size 13px');
   expect(check({ ...interfaceText, size: 22, weight: 600 }, false)?.wrong).toEqual(['size 22px (expected 15px)']);
   expect(check({ ...interfaceText, family: 'Geist' }, false)?.wrong.length).toBeGreaterThan(0);
+  // The home page's roles are its own, both ways.
+  const letter = { ...interfaceText, family: 'Podkova', size: 21 };
+  expect(check(letter, false, true)).toBeUndefined();
+  expect(check(letter, false)?.wrong.length).toBeGreaterThan(0);
+  expect(check(interfaceText, false, true)?.wrong.length).toBeGreaterThan(0);
   // Reading text is 18px; 17px with article leading fits no role.
   const reading = { ...interfaceText, size: 18, leading: 1.6 };
   expect(check(reading, true)).toBeUndefined();

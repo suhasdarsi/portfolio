@@ -12,12 +12,9 @@
 .stage { position: relative; }
 .stage.zoomable { max-width: 580px; }
 .local { max-width: 320px; }
-/* The breakpoints match the home section: two columns from 901px, the page frame at full width from 1180px. */
-.medium, .compact, .narrow { display: none; }
+/* The notes list has two columns from 901px (narrower than that, the graph is hidden) and the page frame is at full width from 1180px. */
+.medium { display: none; }
 @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } .stage.zoomable { max-width: 420px; } }
-@media (min-width: 628px) and (max-width: 900px) { .wide { display: block; } .medium { display: none; } .stage.zoomable { max-width: 580px; } }
-@media (max-width: 467px) { .medium { display: none; } .compact { display: block; } .stage.zoomable { max-width: 300px; } }
-@media (max-width: 347px) { .compact { display: none; } .narrow { display: block; } .stage.zoomable { max-width: 272px; } }
 /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
 .ground, .halo, .edge { pointer-events: none; }
 /* A note's colour comes from its series; notes without one are drawn in ink. */
@@ -70,4 +67,3 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .zbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; }
 .zbtn:disabled { cursor: default; }
 .zbtn:disabled .ic { opacity: .35; }
-:global(.g-card.lit .g-title) { color: var(--accent-text); }
