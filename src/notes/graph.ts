@@ -66,8 +66,8 @@ export interface GraphOptions {
 const MOST_NEIGHBOURS = 16; // more than this and the nodes touch at rail width
 const PADDING = 20;
 const MIN_HIT = 24; // 48px across when drawn at full size, still over 44px when a narrow phone shrinks it a little
-// Label metrics: Paper Mono at 15px (every glyph 0.606em, 9.1px; the space 0.454em), line height 1.5 (the interface text role). Widths are estimated, not measured, since
-// this runs at build time with no browser; the estimate leans wide so labels never collide in practice.
+// Label metrics: 9.1px a character and 22.5px a line. Names are set in Podkova at 17px, which is a little narrower on
+// average. Widths are estimated, not measured, since this runs at build time with no browser; the estimate leans wide so labels never collide in practice.
 const LINE = 22.5;
 const CHAR = { 500: 9.1, 600: 9.1 };
 const LINE_CHARS = 16;

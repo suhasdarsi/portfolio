@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { rankSeries, seriesBead } from '../src/notes/series.mjs';
 import { buildWikilinkIndex, extractWikilinkTargets, resolveWikilink } from '../src/notes/wikilinks.mjs';
 
 const tempDirs: string[] = [];
@@ -59,6 +60,19 @@ describe('native wikilinks', () => {
     expect(resolveWikilink('Draft Note', index)).toBeUndefined();
     expect(resolveWikilink('Due Note', index)?.href).toBe('/notes/due');
     expect(new Set([...index.values()].map((entry) => entry.id))).toEqual(new Set(['published', 'due']));
+  });
+
+  it('gives each note the bead of its series, biggest series first, and none past the third', () => {
+    const fixture = makeFixture();
+    const series: Record<string, string> = { a: 'Beta', b: 'Beta', c: 'Alpha', d: 'Gamma', e: 'Zeta' };
+    for (const [id, name] of Object.entries(series)) writeMarkdown(join(fixture.blog, `${id}.md`), `title: "${id}"\nseries: ${name}`);
+    writeMarkdown(join(fixture.blog, 'f.md'), 'title: "f"');
+    writeMarkdown(join(fixture.blog, 'g.md'), 'title: "g"\nseries: Alpha\ndraft: true');
+    const index = buildWikilinkIndex(fixture.blog);
+    expect(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => resolveWikilink(id, index)?.series)).toEqual([1, 1, 2, 3, undefined, undefined]);
+    expect(rankSeries(['Beta', 'Beta', undefined, 'Alpha']).names).toEqual(['Beta', 'Alpha']);
+    expect(seriesBead(2)).toBe('<i class="sdot" data-series="2"></i>');
+    expect(seriesBead(undefined)).toBe('<i class="sdot"></i>');
   });
 
   it('does not validate links from draft documents', () => {

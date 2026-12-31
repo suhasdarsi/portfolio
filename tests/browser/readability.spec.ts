@@ -1,22 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /*
- * Rendered readability verifier (desktop Chrome and Pixel 7). Static text metrics live in
- * tests/quality/readability.test.ts. Not repeated here: the 15/18/22/28/44/80px type scale
- * (typography.spec.ts), the exact 16px / 1.6 note body with blocked storage (reading.spec.ts),
- * and axe colour-contrast on notes in light and dark (site.spec.ts). Contrast is still
- * measured below on the body text itself so the numeric ratio is reported.
+ * Rendered readability verifier (desktop Chrome and Pixel 7). Static text metrics live in tests/quality/readability.test.ts.
+ * Not repeated here: the type scale (type-roles.ts, fonts.spec.ts), the exact note body with blocked storage
+ * (reading.spec.ts), and axe colour-contrast (site.spec.ts). Contrast is still measured below on the body text itself.
  *
  * Thresholds:
- *  - Body size: 16px on both viewports. The brief suggested 17px on desktop, but the site's
- *    deliberate type scale (15/18/22/28/44/80px, enforced by typography.spec.ts) has no 17px, so
- *    16px is the floor; line-height must be at least 1.5x (site uses 1.7).
- *  - Line length 45-80 characters on desktop (the usual 45-75 comfort band with slack for
- *    wide glyph mixes). Phones are only required to stay at or under 80.
+ *  - Body size at least 19px (21px on a desktop, 19px on a phone), line height at least 1.5x.
+ *  - Line length 45-80 characters on desktop. Phones are only required to stay at or under 80.
  */
 const note = '/notes/ai-as-the-ultimate-hub';
-const MIN_SIZE_DESKTOP = 16;
-const MIN_SIZE_MOBILE = 16;
+const MIN_SIZE_DESKTOP = 21;
+const MIN_SIZE_MOBILE = 19;
 const MIN_LEADING = 1.5;
 const LINE_MIN = 45;
 const LINE_MAX = 80;
@@ -44,7 +39,7 @@ const lineLengthIn = (page: Page, selector: string) =>
   }, selector);
 
 test.describe('note typography', () => {
-  test('body text is at least 16px with at least 1.5x line height', async ({ page }) => {
+  test('body text is 21px, or 19px on a phone, with at least 1.5x line height', async ({ page }) => {
     await page.goto(note);
     const t = await page.locator('.prose p').first().evaluate((el) => {
       const s = getComputedStyle(el);
@@ -192,4 +187,43 @@ test.describe('homepage typography', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
     }
   });
+});
+
+test('no published note scrolls sideways at any width, and all its text reaches 4.5:1 in light and dark', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
+  test.setTimeout(120_000);
+  const entries = (await (await request.get('/search.json')).json()) as { kind: string; href: string }[];
+  const notes = entries.filter((entry) => entry.kind === 'Note').map((entry) => entry.href);
+  expect(notes.length).toBeGreaterThanOrEqual(17);
+  for (const path of notes) {
+    await page.goto(path);
+    for (const width of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const dark of [false, true]) {
+      const low = await page.evaluate((dark) => {
+        document.documentElement.classList.toggle('dark', dark);
+        const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+        const rgba = (colour: string) => { paint.clearRect(0, 0, 1, 1); paint.fillStyle = colour; paint.fillRect(0, 0, 1, 1); const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
+        const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+        const light = (c: number[]) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const found = new Set<string>();
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement!;
+          // Words inside a drawing sit on its shapes; tests/quality/styling.test.ts checks those pairs of colours.
+          if (!node.textContent!.trim() || el.closest('script, style, noscript, svg, [data-type-drawing]') || !el.checkVisibility({ visibilityProperty: true })) continue;
+          const layers: number[][] = [];
+          for (let e: Element | null = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3]) layers.push(c); if (c[3] === 1) break; }
+          const back = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255, 1]);
+          const [a, b] = [light(over(rgba(getComputedStyle(el).color), back)), light(back)].sort((x, y) => y - x);
+          if ((a + 0.05) / (b + 0.05) < 4.5) found.add(`${el.tagName.toLowerCase()}.${el.className} "${node.textContent!.trim().slice(0, 30)}" ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
+        }
+        return [...found];
+      }, dark);
+      expect(low, `${path} ${dark ? 'dark' : 'light'}`).toEqual([]);
+    }
+  }
 });

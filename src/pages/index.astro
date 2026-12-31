@@ -34,7 +34,7 @@ const away = { target: '_blank', rel: 'noopener noreferrer' };
         <p>I co-founded <BeadLink link="superalign" href={site.company.url} text={site.company.name} />, where we help security teams see, understand and control AI adoption.</p>
         <p>I write <BeadLink link="notes" href="/notes" text="notes" /> on how failures spread, and I make <BeadLink link="apps" href="/apps" text="tiny apps" />. There is more <BeadLink link="about" href="/about" text="about me" />, too.</p>
         {/* "The internet" opens a small row with both profiles: a native popover, so it needs no script. */}
-        <p>Email me at <BeadLink link="email" href={`mailto:${site.email}`} text={site.email} />, or find me on <button type="button" class="l" data-link="internet" popovertarget="profiles"><span class="keep"><Fragment set:html={linkMark('internet')} />the internet</span><span class="vh">: LinkedIn and X</span></button><span id="profiles" class="profiles" popover><a href={site.linkedin} {...away} aria-label="LinkedIn, opens in a new tab"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4V21H3V9.75Zm6.25 0h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.5 4.8 5.9V21h-4v-5.2c0-1.24-.02-2.84-1.73-2.84-1.73 0-2 1.35-2 2.75V21h-4V9.75Z" /></svg></a> <a href={site.x} {...away} aria-label="X, opens in a new tab"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64Z" /></svg></a><svg class="strings" viewBox="0 0 110 22" width="110" height="22" aria-hidden="true"><path d="M24 0L55 20L86 0" /></svg></span>.</p>
+        <p>Email me at <BeadLink link="email" href={`mailto:${site.email}`} text={site.email} />, or find me on <button type="button" class="l" data-link="internet" popovertarget="profiles" aria-label="the internet: LinkedIn and X"><span class="keep"><Fragment set:html={linkMark('internet')} />the internet</span></button><span id="profiles" class="profiles" popover><a href={site.linkedin} {...away} aria-label="LinkedIn, opens in a new tab"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4V21H3V9.75Zm6.25 0h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.5 4.8 5.9V21h-4v-5.2c0-1.24-.02-2.84-1.73-2.84-1.73 0-2 1.35-2 2.75V21h-4V9.75Z" /></svg></a> <a href={site.x} {...away} aria-label="X, opens in a new tab"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64Z" /></svg></a><svg class="strings" viewBox="0 0 110 22" width="110" height="22" aria-hidden="true"><path d="M24 0L55 20L86 0" /></svg></span>.</p>
       </div>
       <div class="net-stage"><Fragment set:html={stillNet('wide') + stillNet('phone')} /></div>
       <div class="bar needs-js">
@@ -102,8 +102,10 @@ const away = { target: '_blank', rel: 'noopener noreferrer' };
   .pointing .bead:not(.on) .in { opacity: .35; }
   @media (prefers-reduced-motion: no-preference) {
     .sd.letter-page { transition: background-color .2s; }
-    /* A finger may pull a bead sideways; up and down still scrolls the page, and two fingers still zoom it. */
-    .net-on .bead { cursor: grab; touch-action: pan-y pinch-zoom; }
+    /* A finger may pull a bead sideways; up and down still scrolls the page, and two fingers still zoom it. Set on the
+       whole drawing: Chromium ignores touch-action on a shape inside it. */
+    .net-on .net { touch-action: pan-y pinch-zoom; }
+    .net-on .bead { cursor: grab; }
     .net-on .bead.held { cursor: grabbing; }
     /* Until the script is ready the still net would only flash before the opening. If it never comes, the net shows. */
     .js:not(.net-on) .net { visibility: hidden; animation: net-late 0s 3s forwards; }

@@ -1,79 +1,42 @@
 import { test, expect } from '@playwright/test';
 
-// The home page has its own typeface and sizes; type-roles.ts lists them and fonts.spec.ts checks them.
-// 15px is all interface text; 18px is reading text.
-const allowedSizes = ['15px', '16px', '18px', '20px', '22px', '24px', '28px', '34px', '48px'];
+// type-roles.ts lists every size in use and fonts.spec.ts checks them. These cover what the roles leave out.
+const paths = ['/', '/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card'];
 
-test('Paper Mono loads and respects the type scale', async ({ page }) => {
-  for (const path of ['/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card']) {
+test('every page is set in Podkova, headings included, and fits the screen', async ({ page }) => {
+  for (const path of paths) {
     await page.goto(path);
     const styles = await page.evaluate(async () => {
-      const loaded = await Promise.all([
-        document.fonts.load('400 15px "Paper Mono"'),
-        document.fonts.load('550 44px "Paper Mono"'),
-      ]);
-      const sizes = new Set<string>();
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const el = node.parentElement;
-        if (!el || !node.textContent?.trim() || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)) continue;
-        const style = getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
-        sizes.add(style.fontSize);
-      }
-      const heading = document.querySelector('h1, h2')!;
+      const faces = await document.fonts.load('400 17px Podkova');
+      const family = (el: Element) => getComputedStyle(el).fontFamily.split(',')[0].replaceAll('"', '');
       return {
-        loaded: loaded.every(faces => faces.length > 0 && faces.every(face => face.status === 'loaded')),
-        body: getComputedStyle(document.body).fontFamily,
-        heading: getComputedStyle(heading).fontFamily,
-        sizes: [...sizes],
+        loaded: faces.length > 0 && faces.every((face) => face.status === 'loaded'),
+        families: [...new Set([document.body, ...document.querySelectorAll('h1, h2, h3, button, input')].map(family))],
         fits: document.documentElement.scrollWidth <= window.innerWidth,
       };
     });
-    expect(styles.loaded, path).toBe(true);
-    expect(styles.body, path).toContain('Paper Mono');
-    expect(styles.body, path).not.toContain('Inter');
-    expect(styles.heading, path).toContain('Paper Mono');
-    expect(styles.sizes.filter(size => !allowedSizes.includes(size)), path).toEqual([]);
-    expect(styles.fits, path).toBe(true);
+    expect(styles, path).toEqual({ loaded: true, families: ['Podkova'], fits: true });
   }
 });
 
-test('page titles share one Paper Mono treatment', async ({ page }) => {
-  let titleStyle: string[] | undefined;
-  for (const path of ['/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/swatchbook', '/pocket-card']) {
+test('page titles share one treatment, and a note\'s title is a little smaller on a desktop', async ({ page }) => {
+  const phone = page.viewportSize()!.width <= 760;
+  for (const path of ['/about', '/notes', '/uses', '/swatchbook', '/pocket-card', '/notes/ai-as-the-ultimate-hub']) {
     await page.goto(path);
-    const style = await page.evaluate(() => {
-      const heading = getComputedStyle(document.querySelector('h1.title')!);
-      return [heading.fontFamily, heading.fontSize, heading.fontWeight];
-    });
-    expect(style[0], path).toContain('Paper Mono');
-    expect(allowedSizes).toContain(style[1]);
-    titleStyle ??= style;
-    expect(style, path).toEqual(titleStyle);
+    const size = await page.locator('h1.title').evaluate((el) => getComputedStyle(el).fontSize);
+    expect(size, path).toBe(phone ? '38px' : path.startsWith('/notes/') ? '48px' : '52px');
   }
 });
 
-test('reading text has four Paper Mono widths and navigation retains fixed letter widths', async ({ page }) => {
+test('keys and code are set in Paper Mono', async ({ page }) => {
+  await page.goto('/about');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  expect(await page.locator('.kbd, kbd').first().evaluate((el) => getComputedStyle(el).fontSize)).toMatch(/^1[5-7]/);
   await page.goto('/notes/ai-as-the-ultimate-hub');
-  const widths = await page.evaluate(async () => {
-    await document.fonts.ready;
-    function measure(selector: string) {
-      const parent = document.querySelector(selector)!;
-      const probe = document.createElement('span');
-      probe.style.cssText = 'position:absolute; white-space:pre; width:max-content; letter-spacing:normal';
-      parent.append(probe);
-      const em = parseFloat(getComputedStyle(probe).fontSize);
-      const result = ['i', 'r', 'n', 'm'].map((letter) => {
-        probe.textContent = letter.repeat(32);
-        return Math.round(probe.getBoundingClientRect().width / (32 * em) * 1000);
-      });
-      probe.remove();
-      return result;
-    }
-    return { reading: measure('.article .prose p'), heading: measure('article h1'), nav: measure('.navlink') };
+  // No published note has a block of code, so one is put in.
+  const family = await page.locator('.prose').evaluate((prose) => {
+    prose.insertAdjacentHTML('beforeend', '<div class="code"><pre tabindex="0"><code>let a;</code></pre></div>');
+    return getComputedStyle(prose.querySelector('pre code')!).fontFamily;
   });
-  expect(widths.reading).toEqual([303, 454, 606, 758]);
-  expect(widths.heading).toEqual(widths.reading);
-  expect(widths.nav).toEqual([606, 606, 606, 606]);
+  expect(family).toMatch(/^"Paper Mono"/);
 });

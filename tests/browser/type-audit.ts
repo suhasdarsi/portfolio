@@ -34,8 +34,9 @@ export async function collectText(page: Page): Promise<TextStyle[]> {
       if (!el.getClientRects().length) continue;
       const style = getComputedStyle(el);
       if (style.visibility === 'hidden') continue;
-      seen.add(el);
       const size = parseFloat(style.fontSize);
+      if (!size) continue; // an arrow the font has no glyph for: hidden, with an icon in its place
+      seen.add(el);
       const describe = (e: Element) => e.tagName.toLowerCase() + (e.id ? `#${e.id}` : '') + (typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/).slice(0, 2).join('.')}` : '');
       out.push({
         family: style.fontFamily.split(',')[0].replace(/["']/g, '').trim(),

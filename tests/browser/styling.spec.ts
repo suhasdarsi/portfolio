@@ -177,7 +177,7 @@ test.describe('theme', () => {
 });
 
 test.describe('fonts', () => {
-  test('Paper Mono loads with no failed font request', async ({ page }) => {
+  test('Podkova loads with no failed font request', async ({ page }) => {
     const fonts: { url: string; status: number }[] = [];
     page.on('response', (r) => {
       if (/\.woff2?(\?|$)/.test(r.url())) fonts.push({ url: r.url(), status: r.status() });
@@ -187,10 +187,10 @@ test.describe('fonts', () => {
     expect(fonts.length).toBeGreaterThan(0);
     expect(fonts.filter((f) => f.status >= 400)).toEqual([]);
     const loaded = await page.evaluate(() => ({
-      body: document.fonts.check('16px "Paper Mono"', 'Hello'),
+      body: document.fonts.check('16px Podkova', 'Hello'),
       family: getComputedStyle(document.body).fontFamily,
     }));
-    expect(loaded.family).toMatch(/^"?Paper Mono"?,/);
+    expect(loaded.family).toMatch(/^Podkova,/);
     expect(loaded.body).toBe(true);
   });
 });
@@ -217,18 +217,29 @@ test.describe('motion', () => {
 
   test('without the reduced-motion setting every declared transition and animation is 300ms or shorter', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const path of ['/about', '/notes', '/apps', '/uses', '/swatchbook', '/pocket-card']) {
+    for (const path of ['/about', '/notes', '/apps', '/grove', '/printables', '/no-such-page-for-styling-check', '/uses', '/swatchbook', '/pocket-card']) {
       await page.goto(path);
       expect(await longMotion(page), path).toEqual([]);
     }
   });
 
-  test('the home page goes over 300ms only for the net, the words that sag with it and the preview card', async ({ page }) => {
+  test('nothing in a note moves by itself', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const path of [note, '/notes/rethinking-ai-safety-through-network-science', '/notes/the-attacker-doesnt-sleep-anymore']) {
+      await page.goto(path);
+      expect(await longMotion(page), path).toEqual([]);
+      // Every drawing's own clock is stopped, and its travelling dots are out of sight.
+      expect(await page.locator('.prose .fig svg').evaluateAll((svgs) => svgs.filter((svg) => svg.querySelector('animate, animateMotion') && !(svg as SVGSVGElement).animationsPaused()).length), path).toBe(0);
+      await expect(page.locator('.fig :is(.gf-dot, .gf-hit, .hf-dot, .ill-dot):visible')).toHaveCount(0);
+    }
+  });
+
+  test('the home page goes over 300ms only for the net, the words that sag with it, the preview card and the profiles', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(HOME);
     // Words spring back in 550ms, a link's shape turns in 500ms, a thread draws in 900ms after a wait of up to 760ms and
     // a bead pops in 450ms after up to 830ms, so the opening's drawing is over before the hub drops at 1750ms.
-    const allowed: [RegExp, number][] = [[/^span\.w$/, 660], [/^svg\.w$/, 660], [/^line\..*\bdraw\b/, 1750], [/^g\.in$/, 1750], [/^div\.preview$/, 800]];
+    const allowed: [RegExp, number][] = [[/^span\.w$/, 660], [/^svg\.w$/, 660], [/^line\..*\bdraw\b/, 1750], [/^g\.in$/, 1750], [/^div\.preview$/, 800], [/^svg\.$/, 500]];
     const tooLong = (found: { el: string; ms: number }[]) => found.filter(({ el, ms }) => !allowed.some(([name, max]) => name.test(el) && ms <= max));
     expect(tooLong(await longMotion(page)), 'during the opening').toEqual([]);
     await expect(page.locator('[data-hub-toggle]')).toHaveAttribute('aria-disabled', 'false', { timeout: 12_000 });

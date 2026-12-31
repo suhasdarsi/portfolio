@@ -3,9 +3,10 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { apps } from '../../src/site/sections';
 import { site } from '../../src/site/site';
 
-const LOOSE = 'The hub came loose. Its neighbours tied new threads and hold every link.';
-const TIED = 'The hub is back, and most threads run through it again.';
-const keys = ['superalign', 'latest', 'notes', 'apps', 'printables', 'about', 'email', 'linkedin', 'x'];
+const LOOSE = 'The hub came loose. Its neighbours hold every link.';
+const TIED = 'The hub is back and holds the middle again.';
+// In the order of the letter, which is the order of the beads. "The internet" is a button that opens LinkedIn and X.
+const keys = ['superalign', 'notes', 'apps', 'about', 'email', 'internet'];
 
 const net = (page: Page) => page.locator('svg.net:visible');
 const button = (page: Page) => page.locator('[data-hub-toggle]');
@@ -26,8 +27,8 @@ async function expectSettled(page: Page, state: 'loose' | 'tied') {
   await expect(page.locator('.letter')).not.toHaveClass(/\bsag\b/);
   expect(await page.locator('.letter .w').evaluateAll((words) => words.filter((word) => (word as HTMLElement).style.top).length)).toBe(0);
   await expect(net(page)).toHaveCount(1);
-  await expect(net(page).locator('line.spoke:not(.gone)')).toHaveCount(state === 'loose' ? 0 : 7);
-  await expect(net(page).locator('line.catch:not(.gone)')).toHaveCount(state === 'loose' ? 7 : 0);
+  await expect(net(page).locator('line.spoke:not(.gone)')).toHaveCount(state === 'loose' ? 0 : 4);
+  await expect(net(page).locator('line.catch:not(.gone)')).toHaveCount(state === 'loose' ? 3 : 0);
   await expect(net(page).locator('line.draw, .bead.pop, .bead.held')).toHaveCount(0);
   // Still: a pulled or lifted bead may take a few seconds more to swing out.
   await expect.poll(async () => {
@@ -46,57 +47,40 @@ const countFrames = (page: Page) => page.addInitScript(() => {
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { frames: number }).frames);
 
 test.describe('the letter', () => {
-  test('says who Suhas is, takes its addresses from the site data, and has nine links with one bead each', async ({ page }) => {
+  test('says who Suhas is, takes its addresses from the site data, and has six links with one bead each, in the same order', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hi, I’m Suhas.');
     await expect(page.locator('.lead')).toHaveText(site.headline);
-    const links = page.locator('.letter a');
+    await expect(page.locator('.letter p').nth(1)).toHaveText('I co-founded SuperAlign, where we help security teams see, understand and control AI adoption.');
+    await expect(page.locator('.letter p').nth(2)).toHaveText('I write notes on how failures spread, and I make tiny apps. There is more about me, too.');
+    const links = page.locator('.letter .l');
     expect(await links.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.link))).toEqual(keys);
-    const href = (key: string) => page.locator(`.letter a[data-link="${key}"]`);
+    const href = (key: string) => page.locator(`.letter .l[data-link="${key}"]`);
     await expect(href('superalign')).toHaveAttribute('href', site.company.url);
     await expect(href('superalign')).toHaveText(site.company.name);
     await expect(href('email')).toHaveAttribute('href', `mailto:${site.email}`);
     await expect(href('email')).toHaveText(site.email);
-    await expect(href('linkedin')).toHaveAttribute('href', site.linkedin);
-    await expect(href('x')).toHaveAttribute('href', site.x);
-    for (const [key, path] of [['notes', '/notes'], ['apps', '/apps'], ['printables', '/printables'], ['about', '/about']]) await expect(href(key)).toHaveAttribute('href', path);
+    await expect(page.getByRole('button', { name: 'the internet: LinkedIn and X' })).toHaveAttribute('data-link', 'internet');
+    const profiles = page.locator('.profiles a');
+    expect(await profiles.evaluateAll((els) => els.map((el) => [el.getAttribute('aria-label'), el.getAttribute('href'), el.getAttribute('target'), el.getAttribute('rel')]))).toEqual([
+      ['LinkedIn, opens in a new tab', site.linkedin, '_blank', 'noopener noreferrer'],
+      ['X, opens in a new tab', site.x, '_blank', 'noopener noreferrer'],
+    ]);
+    for (const [key, path] of [['notes', '/notes'], ['apps', '/apps'], ['about', '/about']]) await expect(href(key)).toHaveAttribute('href', path);
     // Links that leave the site open a tab and say so.
-    for (const key of ['superalign', 'linkedin', 'x']) {
-      await expect(href(key)).toHaveAttribute('target', '_blank');
-      await expect(href(key)).toHaveAttribute('rel', 'noopener noreferrer');
-      await expect(href(key)).toHaveAccessibleDescription(/Opens in a new tab\.$/);
-    }
+    await expect(href('superalign')).toHaveAttribute('target', '_blank');
+    await expect(href('superalign')).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(href('superalign')).toHaveAccessibleDescription(/Opens in a new tab\.$/);
     for (const app of apps) await expect(href('apps')).toHaveAccessibleDescription(new RegExp(app.title));
     await expect(page.locator('a[href*="booking"]')).toHaveCount(0);
     // One bead per link in each drawing, with the same shape and colour.
     for (const name of ['wide', 'phone']) {
-      expect((await page.locator(`.net.${name} .bead[data-link]`).evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.link!))).sort()).toEqual([...keys].sort());
+      expect((await page.locator(`.net.${name} .bead[data-link]`).evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.link!)))).toEqual(keys);
       for (const key of keys) {
-        const look = (selector: string) => page.locator(selector).evaluate((el) => `${el.tagName} ${el.getAttribute('class')}`);
-        expect(await look(`.net.${name} .bead[data-link="${key}"] .in > *`), key).toBe(await look(`.letter a[data-link="${key}"] svg > *`));
+        const look = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((el) => `${el.tagName} ${el.getAttribute('class')}`).join());
+        expect(await look(`.net.${name} .bead[data-link="${key}"] .in > *`), key).toBe(await look(`.letter .l[data-link="${key}"] svg > *`));
       }
     }
-  });
-
-  test('the newest note comes from the notes data', async ({ page, request }) => {
-    const [newest] = (await (await request.get('/search.json')).json()) as { title: string; href: string; description: string }[];
-    await page.goto('/notes');
-    const row = page.locator('.cat-row').first();
-    await expect(row).toHaveAttribute('href', newest.href);
-    const day = new Date((await row.locator('time').getAttribute('datetime'))!);
-    const straight = (text: string) => text.replaceAll('’', "'");
-    await page.goto('/');
-    const link = page.locator('a[data-link="latest"]');
-    await expect(link).toHaveAttribute('href', newest.href);
-    expect(straight(await link.innerText())).toBe(straight(newest.title));
-    const written = day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    expect(straight((await page.locator('#about-latest').textContent())!)).toBe(straight(`${newest.description} ${written}.`));
-    const preview = await page.locator('template[data-preview="latest"]').evaluate((el: HTMLTemplateElement) => ({ title: el.content.querySelector('b')!.textContent!, picture: el.content.querySelectorAll('svg > *').length }));
-    expect(straight(preview.title)).toBe(straight(newest.title));
-    // The same drawing as at the top of the note, unless the note has a banner of its own.
-    await page.goto(newest.href);
-    const cover = page.locator('.g-cover.banner:not(.has-lanes) svg');
-    if (await cover.count()) expect(await cover.evaluate((svg) => svg.children.length)).toBe(preview.picture);
   });
 
   test('has no top bar, footer or search, and leads to the pages that do', async ({ page }) => {
@@ -109,24 +93,32 @@ test.describe('the letter', () => {
     await page.locator('a[data-link="about"]').click();
     await expect(page).toHaveURL(/\/about$/);
     await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
-    for (const name of ['Uses', 'RSS']) await expect(page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name })).toBeVisible();
+    for (const name of ['Home', 'Uses', 'RSS']) await expect(page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name })).toBeVisible();
   });
 
-  test('fits every width, even with a very long title', async ({ page }) => {
+  test('letter, net and button fit without scrolling on common screens', async ({ page }) => {
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      expect(await page.evaluate(() => document.documentElement.scrollHeight), `${width} by ${height}`).toBeLessThanOrEqual(height);
+    }
+  });
+
+  test('fits every width, even with a very long link', async ({ page }) => {
     for (const width of [1440, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
       const overflow = () => page.evaluate(() => {
         const column = document.querySelector('.letter')!.getBoundingClientRect();
-        const wide = [...document.querySelectorAll('.letter a, .letter .w')].filter((el) => [...el.getClientRects()].some((line) => line.right > column.right + 1));
+        const wide = [...document.querySelectorAll('.letter .l, .letter .w')].filter((el) => [...el.getClientRects()].some((line) => line.right > column.right + 1));
         return { page: document.documentElement.scrollWidth - innerWidth, text: wide.map((el) => el.textContent) };
       });
       expect(await overflow(), `${width}px`).toEqual({ page: 0, text: [] });
       const { scroll, inner } = await page.evaluate(() => ({ scroll: document.body.scrollWidth, inner: innerWidth }));
       expect(scroll, `${width}px`).toBeLessThanOrEqual(inner);
-      // The title's words after the first; the build keeps the first word on the line with its shape only when it is short.
-      await page.locator('a[data-link="latest"]').evaluate((link) => link.append(' What Happens When Every Agent in the Organization Quietly Routes Its Requests Through Supercalifragilisticexpialidociousnessnessnessness'));
-      expect(await overflow(), `${width}px with a long title`).toEqual({ page: 0, text: [] });
+      // The build keeps a link's first word on the line with its shape only when it is short.
+      await page.locator('a[data-link="notes"]').evaluate((link) => link.append(' What Happens When Every Agent in the Organization Quietly Routes Its Requests Through Supercalifragilisticexpialidociousnessnessnessness'));
+      expect(await overflow(), `${width}px with a long link`).toEqual({ page: 0, text: [] });
     }
   });
 
@@ -173,7 +165,7 @@ test.describe('the net', () => {
     await expect(net(page).locator('line.draw').first()).toBeAttached();
     await expect(page.locator('.letter')).toHaveClass(/\bsag\b/, { timeout: 5000 });
     for (const key of keys) {
-      const reachable = await page.locator(`a[data-link="${key}"]`).evaluate((link) => {
+      const reachable = await page.locator(`.letter .l[data-link="${key}"]`).evaluate((link) => {
         link.scrollIntoView({ block: 'center' });
         const line = link.getClientRects()[0];
         const hit = document.elementFromPoint(line.x + line.width / 2, line.y + line.height / 2);
@@ -216,7 +208,7 @@ test.describe('the net', () => {
     await page.goto('/');
     await expectSettled(page, 'loose');
     const before = await beads(page);
-    const bead = net(page).locator('.bead[data-link="latest"]');
+    const bead = net(page).locator('.bead[data-link="apps"]');
     await bead.scrollIntoViewIfNeeded();
     const box = (await bead.boundingBox())!;
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -229,13 +221,15 @@ test.describe('the net', () => {
     await page.mouse.up();
     await expect(bead).not.toHaveClass(/\bheld\b/);
     // The loose hub (last) may have been nudged along the floor.
-    await expect.poll(async () => apart(before.slice(0, 9), (await beads(page)).slice(0, 9)), { timeout: 10_000 }).toBeLessThan(4);
+    await expect.poll(async () => apart(before.slice(0, 6), (await beads(page)).slice(0, 6)), { timeout: 10_000 }).toBeLessThan(4);
     await expectSettled(page, 'loose');
   });
 
   test('on a phone a swipe up from a bead scrolls the page, and a sideways pull moves the bead', async ({ page }) => {
     test.skip(!isPhone(page), 'touch');
     await moving(page);
+    // The whole page fits a tall phone, so this one is short enough to scroll.
+    await page.setViewportSize({ width: 390, height: 560 });
     await page.goto('/');
     await expectSettled(page, 'loose');
     const touch = await page.context().newCDPSession(page);
@@ -261,9 +255,9 @@ test.describe('the net', () => {
 
     await net(page).evaluate((svg) => svg.scrollIntoView({ block: 'end' }));
     const before = await beads(page), rest = await page.evaluate(() => scrollY);
-    await swipe(110, 0, async () => { expect(apart(before, await beads(page))).toBeGreaterThan(20); });
+    await swipe(110, 0, async () => { expect(apart(before, await beads(page))).toBeGreaterThan(60); });
     expect(await page.evaluate(() => scrollY)).toBe(rest);
-    await expect.poll(async () => apart(before.slice(0, 9), (await beads(page)).slice(0, 9)), { timeout: 10_000 }).toBeLessThan(4);
+    await expect.poll(async () => apart(before.slice(0, 6), (await beads(page)).slice(0, 6)), { timeout: 10_000 }).toBeLessThan(4);
     await expectSettled(page, 'loose');
   });
 
@@ -325,15 +319,21 @@ test.describe('the net', () => {
     expect(apart([...still].map(([, x, y]) => [Number(x), Number(y)]), await beads(page))).toBeLessThan(0.5);
   });
 
-  test('without JavaScript the letter, all nine links and a still net show, and the controls do not', async ({ browser, baseURL, viewport }) => {
+  test('without JavaScript the letter, all six links, both profiles and a still net show, and the controls do not', async ({ browser, baseURL, viewport }) => {
     const context = await (browser as Browser).newContext({ javaScriptEnabled: false, viewport, reducedMotion: 'no-preference' });
     const page = await context.newPage();
     await page.goto(baseURL + '/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    for (const key of keys) await expect(page.locator(`.letter a[data-link="${key}"]`)).toBeVisible();
+    for (const key of keys) await expect(page.locator(`.letter .l[data-link="${key}"]`)).toBeVisible();
+    // The browser opens the row itself.
+    await expect(page.getByRole('link', { name: 'X, opens in a new tab' })).toBeHidden();
+    await page.getByRole('button', { name: 'the internet' }).click();
+    for (const name of ['LinkedIn', 'X']) await expect(page.getByRole('link', { name: `${name}, opens in a new tab` })).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.profiles')).toBeHidden()
     await expect(net(page)).toHaveCount(1);
     for (const bead of await net(page).locator('.bead').all()) await expect(bead).toBeVisible();
-    for (const control of ['[data-hub-toggle]', '[data-net-status]', '[data-copy-address]', '[data-theme-toggle]']) await expect(page.locator(control)).toBeHidden();
+    for (const control of ['[data-hub-toggle]', '[data-net-status]', '[data-theme-toggle]']) await expect(page.locator(control)).toBeHidden();
     await context.close();
   });
 });
@@ -364,7 +364,7 @@ test.describe('controls', () => {
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
     // The keyboard opens it too, and it stays while pointed at.
-    await page.locator('a[data-link="printables"]').focus();
+    await page.locator('a[data-link="apps"]').focus();
     await page.keyboard.press('Tab');
     await expect(preview).toContainText('Background and current work.');
     await preview.hover();
@@ -375,23 +375,87 @@ test.describe('controls', () => {
     await expectSettled(page, 'loose');
   });
 
-  test('copies the address, and selects it when the browser refuses', async ({ page }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => {
-        if ((window as unknown as { refuse?: boolean }).refuse) throw new Error('denied');
-        (window as unknown as { copied: string }).copied = text;
-      } } });
-    });
+  const phrase = (page: Page) => page.locator('button[data-link="internet"]');
+  const row = (page: Page) => page.locator('.profiles');
+  const profile = (page: Page, name: string) => page.getByRole('link', { name: `${name}, opens in a new tab` });
+
+  test('"the internet" opens on pointing and closes on leaving; a click keeps it open until Escape or a click elsewhere', async ({ page }) => {
+    test.skip(isPhone(page), 'a mouse');
+    await moving(page);
     await page.goto('/');
-    const copy = page.locator('[data-copy-address]');
-    await copy.click();
-    await expect(copy).toHaveText('Copied');
-    expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe(site.email);
-    await expect(copy).toHaveText('Copy address', { timeout: 4000 });
-    await page.evaluate(() => { (window as unknown as { refuse: boolean }).refuse = true; });
-    await copy.click();
-    await expect(copy).toHaveText('Selected, now copy');
-    expect(await page.evaluate(() => String(getSelection()))).toBe(site.email);
-    await expect(copy).toHaveText('Copy address', { timeout: 4000 });
+    await expectSettled(page, 'loose');
+    await phrase(page).hover();
+    await expect(row(page)).toBeVisible();
+    await expect(net(page).locator('.bead.on')).toHaveAttribute('data-link', 'internet');
+    await page.waitForTimeout(400);
+    // Two 48px circles, 14px apart, below the phrase, so they cover none of the letter.
+    const [linkedin, x, words] = [(await profile(page, 'LinkedIn').boundingBox())!, (await profile(page, 'X').boundingBox())!, (await phrase(page).boundingBox())!];
+    expect([linkedin.width, linkedin.height, x.width, x.height].map(Math.round)).toEqual([48, 48, 48, 48]);
+    expect(Math.round(x.x - linkedin.x - linkedin.width)).toBe(14);
+    expect(linkedin.y).toBeGreaterThanOrEqual(words.y + words.height);
+    expect(Math.abs((linkedin.x + x.x + x.width) / 2 - (words.x + words.width / 2))).toBeLessThan(60);
+    // The pointer can cross to a profile without the row closing.
+    await profile(page, 'LinkedIn').hover();
+    await page.waitForTimeout(400);
+    await expect(row(page)).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(row(page)).toBeHidden();
+    await expect(net(page).locator('.bead.on')).toHaveCount(0);
+
+    await phrase(page).click();
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(400);
+    await expect(row(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(row(page)).toBeHidden();
+    await phrase(page).click();
+    await expect(row(page)).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(row(page)).toBeHidden();
+  });
+
+  test('"the internet" opens and closes with a tap', async ({ page }) => {
+    test.skip(!isPhone(page), 'touch');
+    await page.goto('/');
+    for (const again of [1, 2]) {
+      await phrase(page).tap();
+      await expect(row(page), `time ${again}`).toBeVisible();
+      for (const name of ['LinkedIn', 'X']) await expect(profile(page, name)).toBeInViewport({ ratio: 1 });
+      await page.locator('h1').tap();
+      await expect(row(page)).toBeHidden();
+    }
+  });
+
+  test('"the internet" works from the keyboard: Enter opens it, Tab reaches both profiles, and Escape or tabbing on closes it', async ({ page }) => {
+    await page.goto('/');
+    for (const key of ['Enter', 'Space']) {
+      await phrase(page).focus();
+      await page.keyboard.press(key);
+      await expect(row(page)).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(profile(page, 'LinkedIn')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(row(page)).toBeHidden();
+      await expect(phrase(page)).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(profile(page, 'X')).toBeFocused();
+    await expect(row(page)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(button(page)).toBeFocused();
+    await expect(row(page)).toBeHidden();
+  });
+
+  test('with no room below, the profiles open above the phrase and stay with it', async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+    await page.goto('/');
+    await phrase(page).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + scrollY - innerHeight + 12));
+    await phrase(page).focus();
+    await page.keyboard.press('Enter');
+    const gap = async () => { const a = (await profile(page, 'LinkedIn').boundingBox())!, b = (await phrase(page).boundingBox())!; return b.y - a.y - a.height; };
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    await expect(profile(page, 'LinkedIn')).toBeInViewport({ ratio: 1 });
   });
 });

@@ -8,11 +8,16 @@ priv fn note_html(markdown: str) -> str needs { std.sys.Fs } fails { SiteError, 
 
 test "notes' own syntax becomes HTML" {
     provide { std.sys.MemFs } {
-        assert note_html("[[Other]] and [[Missing <x>]]")? == "<p><a href=\"/notes/other\" class=\"wikilink\">Other</a> and <span class=\"wikilink unwritten\" title=\"This note isn’t published yet\">Missing &lt;x&gt;</span></p>"
+        assert note_html("[[Other]] and [[Missing <x>]]")? == "<p><a href=\"/notes/other\" class=\"wikilink\"><i class=\"sdot\"></i>Other</a> and <span class=\"wikilink unwritten\" title=\"This note isn’t published yet\">Missing &lt;x&gt;</span></p>"
         let callout = note_html("> [!tip]+ Go **on**\n> body\n>\n> > [!note]\n> > in")?
         assert callout.contains("<aside class=\"callout callout-tip\">\n<p class=\"callout-title\">Go <strong>on</strong></p>\n<p>body</p>")
         assert callout.contains("<aside class=\"callout callout-note\">\n<p class=\"callout-title\">Note</p>\n<p>in</p>")
         assert note_html("a ==b & c== d")? == "<p>a <mark>b &amp; c</mark> d</p>"
+        // A table and a block of code scroll inside a frame the keyboard can reach.
+        let table = note_html("|a|\n|-:|\n|b|")?
+        assert table.starts_with("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table>") && table.ends_with("</table></div>")
+        let code = note_html("```js\na \"b\"\n```\n\nafter")?
+        assert code.starts_with("<div class=\"code\"><pre tabindex=\"0\"><code class=\"language-js\">a &quot;b&quot;\n</code></pre></div>") && code.ends_with("<p>after</p>")
         assert note_html("- [x] done")?.contains("<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input")
         assert note_html("|a|\n|-:|\n|b|")?.contains("<td style=\"text-align: right\">b</td>")
     }
@@ -33,7 +38,7 @@ test "quotes curl in prose, and scripts and embeds are left alone" {
         assert note_html("<script>let a = \"--\" == b;</script>")? == "<script>let a = \"--\" == b;</script>"
         assert note_html("<iframe src=\"https://e.org\"></iframe>")? == "<iframe src=\"https://e.org\"></iframe>"
         assert note_html("\\<iframe\\>")?.contains("&lt;iframe&gt;")
-        assert note_html("```js\na \"b\"\n```")?.contains("data-language=\"js\"><code>a &quot;b&quot;</code></pre>")
+        assert note_html("```js\na \"b\" -- c\n```")?.contains("a &quot;b&quot; -- c")
     }
 }
 

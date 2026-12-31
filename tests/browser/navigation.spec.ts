@@ -68,7 +68,7 @@ test('the graph of every note names its hub, has a node for every note, and keep
   await expect(drawing.locator(`.name[data-for="${await target.getAttribute('data-id')}"]`)).toBeVisible();
 });
 
-test('the graph zooms to show names that never cover each other, keeps dots and names at size, and pans without opening a note', async ({ page }, testInfo) => {
+test('the graph zooms to show names that never cover each other, keeps beads and names at size, and pans without opening a note', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the graph is hidden on phones');
   await page.goto('/notes');
   const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
@@ -76,7 +76,8 @@ test('the graph zooms to show names that never cover each other, keeps dots and 
   await drawing.scrollIntoViewIfNeeded();
   const zoomIn = graph.getByRole('button', { name: 'Zoom in' });
   const whole = graph.getByRole('button', { name: 'Show the whole graph' });
-  // Every note has a colour from its series, with no key under the drawing.
+  // Every note has its series' bead; the key is under the page's intro, not the drawing.
+  await expect(page.getByRole('list', { name: 'Series' }).getByRole('listitem').last()).toHaveText('No series');
   await expect(graph.locator('a.node-group[data-series]')).not.toHaveCount(0);
   await expect(graph.locator('.graph-key')).toHaveCount(0);
   await expect(whole).toBeDisabled();
@@ -87,7 +88,7 @@ test('the graph zooms to show names that never cover each other, keeps dots and 
   // Zoomed in, the notes spread apart but a dot is the size it was.
   await expect(drawing).toHaveClass(/\bnames-all\b/);
   expect(Math.abs((await dot.boundingBox())!.width - size)).toBeLessThan(1);
-  // Names are out, every one at 15px, inside the frame and clear of every other name shown.
+  // Names are out, every one at 17px, inside the frame and clear of every other name shown.
   const shown = await drawing.evaluate((svg) => {
     const frame = svg.getBoundingClientRect();
     return [...svg.querySelectorAll<SVGTextElement>('.name, .hub text')].filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => {
@@ -98,7 +99,7 @@ test('the graph zooms to show names that never cover each other, keeps dots and 
   const names = shown.filter((name) => name.id !== 'hub');
   expect(names.length).toBeGreaterThan(0);
   for (const name of names) {
-    expect(name.size).toBe(15);
+    expect(name.size).toBe(17);
     expect(name.inside, name.id).toBe(true);
   }
   for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
@@ -143,7 +144,7 @@ test('the zoom buttons sit inside the graph, in a corner kept clear of every not
     expect(bar.y, `${width}`).toBeGreaterThan(frame.y + frame.height / 2);
     expect(bar.x + bar.width, `${width}`).toBeLessThanOrEqual(frame.x + frame.width);
     expect(bar.y + bar.height, `${width}`).toBeLessThanOrEqual(frame.y + frame.height);
-    for (const el of await drawing.locator('.node, .hub text, .pill').all()) {
+    for (const el of await drawing.locator('.node, .here, .hub text').all()) {
       const b = (await el.boundingBox())!;
       expect(b.x < bar.x + bar.width && bar.x < b.x + b.width && b.y < bar.y + bar.height && bar.y < b.y + b.height, `${width}px: something under the buttons`).toBe(false);
     }
@@ -166,7 +167,7 @@ test('every visible dot opens its own note at each graph size', async ({ page },
   }
 });
 
-test('graph names stay at 15px and targets at 44px or more at every width, on the notes list and on a note', async ({ page }, testInfo) => {
+test('graph names stay at 17px and targets at 44px or more at every width, on the notes list and on a note', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
   const measure = () => page.evaluate(() => {
     const svg = [...document.querySelectorAll<SVGSVGElement>('.graph svg.art')].find((s) => s.getBoundingClientRect().width > 0)!;
@@ -175,7 +176,7 @@ test('graph names stay at 15px and targets at 44px or more at every width, on th
       shown: document.querySelectorAll('.graph svg.art').length - [...document.querySelectorAll('.graph svg.art')].filter((s) => !s.getBoundingClientRect().width).length,
       // Names ready to show: the hub's, and one per other note.
       names: svg.querySelectorAll('text').length,
-      text: 15 * scale,
+      text: parseFloat(getComputedStyle(svg.querySelector('text')!).fontSize) * scale,
       hit: Math.min(...[...svg.querySelectorAll('.hit')].map((hit) => hit.getBoundingClientRect().width)),
       // The drawing is a plain block, not a second sticky element in the rail.
       position: getComputedStyle(svg).position,
@@ -194,7 +195,7 @@ test('graph names stay at 15px and targets at 44px or more at every width, on th
     const all = await measure();
     expect(all.shown, `${width}px: one drawing shown`).toBe(1);
     expect(all.names, `${width}px: every note has a name`).toBe(await page.getByRole('navigation', { name: 'Graph of all notes' }).getByRole('link').count());
-    expect(all.text, `${width}px: names at 15px`).toBeGreaterThanOrEqual(14.9);
+    expect(all.text, `${width}px: names at 17px`).toBeGreaterThanOrEqual(16.9);
     expect(all.hit, `${width}px: targets 44px or more`).toBeGreaterThanOrEqual(44);
     // Known: in the narrower drawing (901 to 1179px) a neighbour's target covers the edge of the hub's name.
     if (width >= 1180) expect(all.stolen, `${width}px: names tap through to their own note`).toEqual([]);
@@ -202,8 +203,41 @@ test('graph names stay at 15px and targets at 44px or more at every width, on th
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/notes/ai-as-the-ultimate-hub');
   const local = await measure();
-  expect(local.text).toBeGreaterThanOrEqual(14.9);
+  expect(local.text).toBeGreaterThanOrEqual(16.7); // the rail is 4px narrower than the drawing, for its focus rings
   expect(local.names).toBeGreaterThan(1);
   expect(local.position).toBe('static');
   expect(local.stolen).toEqual([]);
+});
+
+test('the keyboard goes from the search button into the graph\'s own controls and links, never to the drawing itself', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the graph is hidden on phones');
+  for (const path of ['/notes', '/notes/ai-as-the-ultimate-hub']) {
+    await page.goto(path);
+    const graph = page.locator('.graph');
+    const links = graph.locator('svg.art:visible a');
+    // From just before the first bead: the next stop is the bead, and its ring shows.
+    await page.evaluate(() => {
+      const first = [...document.querySelectorAll('.graph svg.art')].find((svg) => svg.getBoundingClientRect().width)!;
+      const stop = document.createElement('button');
+      first.before(stop);
+      stop.focus();
+    });
+    await page.keyboard.press('Tab');
+    await expect(links.first(), path).toBeFocused();
+    expect(await links.first().locator('.hit').evaluate((ring) => getComputedStyle(ring).stroke)).not.toBe('none');
+    await expect(graph.locator('svg.focused')).not.toHaveCount(0);
+    expect(await page.locator('.graph svg.art').evaluateAll((svgs) => svgs.map((svg) => (svg as SVGSVGElement).tabIndex))).not.toContain(0);
+  }
+});
+
+test('the header marks the page you are on with its bead, and the footer leads home', async ({ page }) => {
+  for (const [path, bead] of [['/notes', 'square'], ['/notes/ai-as-the-ultimate-hub', 'square'], ['/apps', 'ring'], ['/about', 'diamond'], ['/printables', 'sheet'], ['/uses', 'plus']]) {
+    await page.goto(path);
+    await expect(page.locator('header .mk')).toHaveCount(1);
+    await expect(page.locator('header a[aria-current="page"] .mk')).toHaveClass(`mk ${bead}`);
+  }
+  await page.goto('/missing-page');
+  await expect(page.locator('header .mk')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name: 'Home' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });

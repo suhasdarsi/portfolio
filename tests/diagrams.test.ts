@@ -32,7 +32,6 @@ test('%% animate draws an accessible network SVG, and leaves other flowcharts al
   expect(html).toMatch(/^<figure class="fig"><svg class="gf" viewBox="0 0 \d+ \d+"[^>]* role="img"><title>T<\/title><desc>D\.<\/desc>/);
   expect(html.match(/class="gf-link"/g)).toHaveLength(2);
   expect(html.match(/class="gf-arrow"/g)).toHaveLength(2);
-  expect(html).toContain('class="gf-pulse"');
   expect(render('flowchart LR\n  A --> b[B] --> c[C]')).toContain('class="fig-panels"');
 });
 
@@ -59,5 +58,4 @@ test('subgraphs become titled panels inside one labelled image', () => {
   expect(html).toMatch(/<div class="gf-panels" role="img" aria-label="T\. D\.">/);
   expect(html.match(/<svg class="gf"[^>]*aria-hidden="true"/g)).toHaveLength(2);
   expect(html).toContain('<span class="panel-t">Second</span>');
-  expect(html).not.toContain('gf-pulse alert'); // a hub whose links are all cut doesn't pulse
 });

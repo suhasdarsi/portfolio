@@ -180,7 +180,7 @@ fn home_page(site: Site) -> PageFile {
             <p class="lead">$HEADLINE</p>
             <p>I co-founded ${bead_link("superalign", COMPANY_URL, COMPANY)}, where we help security teams see, understand and control AI adoption.</p>
             <p>I write ${bead_link("notes", "/notes", "notes")} on how failures spread, and I make ${bead_link("apps", "/apps", "tiny apps")}. There is more ${bead_link("about", "/about", "about me")}, too.</p>
-            <p>Email me at ${bead_link("email", "mailto:$EMAIL", EMAIL)}, or find me on <button type="button" class="l" data-link="internet" popovertarget="profiles"><span class="keep">${link_mark("internet")}the internet</span><span class="vh">: LinkedIn and X</span></button>$profiles.</p>
+            <p>Email me at ${bead_link("email", "mailto:$EMAIL", EMAIL)}, or find me on <button type="button" class="l" data-link="internet" popovertarget="profiles" aria-label="the internet: LinkedIn and X"><span class="keep">${link_mark("internet")}the internet</span></button>$profiles.</p>
           </div>
           <div class="net-stage">$nets</div>
           <div class="bar needs-js">

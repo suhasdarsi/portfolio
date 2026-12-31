@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
  * tests/browser/styling.spec.ts.
  *
  * Already covered elsewhere and NOT repeated here:
- *   - type scale 15/18/22/28/44/80px: tests/browser/typography.spec.ts
+ *   - type scale: tests/browser/typography.spec.ts
  *   - axe contrast and general a11y: tests/browser/site.spec.ts
  *   - reading controls: tests/browser/reading.spec.ts; swatch page: tests/browser/swatchbook.spec.ts
  *   - single column and mobile gutters: tests/browser/styling.spec.ts
@@ -30,15 +30,9 @@ const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g;
 
 /* Colour literals that are allowed outside the token definitions. One entry per file and value, each with a reason. */
 const COLOUR_ALLOWLIST: Record<string, string[]> = {
-  // QR code modules must be true white and near-black to scan reliably, whatever the theme.
-  'src/pages/apps.astro': ['#ffffff', '#16171a'],
-  'src/pages/pocket-card.astro': ['#ffffff'],
-  // White text on the accent-filled "Open and fill in" button; accent is dark enough in both themes for white to pass contrast.
-  'src/pages/printables/index.astro': ['#ffffff'],
-  // The printables thumbnail draws a printed sheet, so it keeps the sheet's own paper and ink colours in both themes.
-  // White text on the accent-filled hub node and the takeaway button; accent is dark enough in both themes for white to pass contrast.
-  // The rest draw the printables mini sheet, a printed page that keeps its own paper and ink colours in both themes.
-  'src/styles/site.css': ['#ffffff', 'rgba(0,0,0,.35)', '#fdfcf9', 'rgba(30,28,22,.35)', '#2f3e9e', '#2b2b28', '#e4e1dc', '#45443f', '#d9d5cd'],
+  // White paper and near-black ink for the QR code, whatever the theme; GOV.UK's own blue on its spine (Apps); and the
+  // printables mini sheet, a printed page that keeps its own paper and ink colours.
+  'src/styles/site.css': ['#fff', '#16171a', '#1d70b8', '#fdfcf9', '#d9d5cd', '#2b2b28', '#e4e1dc', '#2f3e9e', '#45443f'],
 };
 
 /* Colour tokens that are deliberately the same in light and dark. */
@@ -115,7 +109,7 @@ describe('design tokens', () => {
     for (const token of ['--bg', '--surface', '--soft', '--ink', '--body', '--muted', '--faint', '--line', '--line-strong', '--accent', '--accent-text', '--alert']) {
       expect(light.has(token), `${token} missing from .sd`).toBe(true);
     }
-    expect(stripComments(css)).toMatch(/\.sd\s*\{[^}]*font-size:\s*15px/);
+    expect(stripComments(css)).toMatch(/\.sd\s*\{[^}]*font:\s*400 17px\/1\.45/);
   });
 
   it('every var(--x) used by live styles is defined somewhere in live styles or inline', () => {
@@ -138,7 +132,7 @@ describe('design tokens', () => {
 describe('dark mode tokens', () => {
   const css = readFileSync(SITE_CSS, 'utf8');
   const light = customProps(ruleBody(css, '.sd'));
-  const dark = customProps(ruleBody(css, '.sd.dark, .dark .sd'));
+  const dark = customProps(ruleBody(css, '.dark .sd'));
 
   it('every colour token is redefined for dark, unless listed as invariant', () => {
     const colourTokens = [...light].filter(([, v]) => /^#|^rgb|^hsl/.test(v)).map(([k]) => k);
@@ -152,16 +146,26 @@ describe('dark mode tokens', () => {
     expect(same).toEqual([]);
   });
 
-  it('every colour of the home page has a light and a dark value', () => {
-    const home = styleBlocks(readFileSync(join(SRC, 'pages', 'index.astro'), 'utf8'));
-    const day = customProps(ruleBody(home, '.sd.letter-page')), night = customProps(ruleBody(home, '.dark .sd.letter-page'));
-    expect(day.size).toBeGreaterThan(8);
-    expect([...night.keys()].sort()).toEqual([...day.keys()].sort());
-    expect([...day].filter(([k, v]) => night.get(k) === v)).toEqual([]);
+  it('text colours reach 4.5:1 on every background they sit on, and shapes and threads 3:1, in light and dark', () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    for (const [theme, tokens] of [['light', light], ['dark', dark]] as const) {
+      const value = (token: string): string => { const v = tokens.get(token) ?? light.get(token)!; return v.startsWith('var(') ? value(v.slice(4, -1)) : v; };
+      const low: string[] = [];
+      const need = (min: number, over: string[], under: string[]) => { for (const a of over) for (const b of under) { const r = ratio(value(a), value(b)); if (r < min) low.push(`${a} on ${b}: ${r.toFixed(2)}`); } };
+      need(4.5, ['--ink', '--muted', '--c2-text', '--c3-text', '--c4-text', '--alert-text'], ['--bg', '--card', '--soft']);
+      // Words on a filled button, hub or failed node.
+      need(4.5, ['--bg'], ['--ink', '--c3', '--alert']);
+      need(3, ['--thread', '--c2', '--c3', '--c4', '--alert', '--focus'], ['--bg']);
+      expect(low, theme).toEqual([]);
+    }
   });
 
   it('dark mode declares color-scheme so form controls and scrollbars follow', () => {
-    expect(ruleBody(css, '.sd.dark, .dark .sd')).toMatch(/color-scheme:\s*dark/);
+    expect(ruleBody(css, '.dark .sd')).toMatch(/color-scheme:\s*dark/);
   });
 
   it('the theme is set before paint from storage or prefers-color-scheme, and the button flips the same class', () => {
@@ -183,10 +187,8 @@ describe('colour literals and !important', () => {
       let text = stripComments(css);
       if (file === 'src/styles/site.css') {
         // The two token blocks are where literals belong.
-        text = text.split('\n').filter((l) => !/^\.sd(\.dark, \.dark \.sd)? \{ --/.test(l)).join('\n');
+        text = text.replace(/(^|\n)(\.dark )?\.sd \{\s*--[^}]*\}/g, '');
       }
-      // The home page has its own colours, in two token blocks of its own.
-      if (file === 'src/pages/index.astro') text = text.split('\n').filter((l) => !/^\s*(\.dark )?\.sd\.letter-page \{ --/.test(l)).join('\n');
       const allowed = (COLOUR_ALLOWLIST[file] ?? []).map((v) => v.toLowerCase());
       for (const m of text.matchAll(COLOUR_LITERAL)) {
         let value = m[0];
@@ -210,25 +212,21 @@ describe('fonts', () => {
   const css = readFileSync(SITE_CSS, 'utf8');
   const faces = [...css.matchAll(/@font-face\s*\{[^}]*\}/g)].map((m) => m[0]);
 
-  it('Paper Mono is declared with swap, and their files exist in public/ and dist/', () => {
+  it('Podkova and Paper Mono are declared once, with swap, from the site\'s own files, with Podkova\'s licence beside it', () => {
     const families = faces.map((f) => f.match(/font-family:\s*"([^"]+)"/)?.[1]);
-    expect(families).toEqual(['Paper Mono']);
+    expect(families).toEqual(['Podkova', 'Paper Mono']);
     for (const face of faces) {
       expect(face).toMatch(/font-display:\s*swap/);
       const url = face.match(/url\("([^"]+)"\)/)![1];
       expect(existsSync(join(ROOT, 'public', url)), `public${url}`).toBe(true);
       expect(existsSync(join(DIST, url)), `dist${url} (run bun run build)`).toBe(true);
     }
-  });
-
-  it('Podkova is declared on the home page only, from the site\'s own files, with its licence beside it', () => {
-    const declared = liveCss().filter(({ css: c }) => /font-family:\s*"?Podkova/.test(c)).map(({ file }) => file);
-    expect(declared).toEqual(['src/pages/index.astro']);
-    for (const dir of [join(ROOT, 'public'), DIST]) for (const file of ['podkova.woff2', 'Podkova-OFL.txt']) expect(existsSync(join(dir, 'fonts', file)), file).toBe(true);
+    expect(liveCss().filter(({ css: c }) => /@font-face/.test(c)).map(({ file }) => file)).toEqual(['src/styles/site.css']);
+    expect(existsSync(join(DIST, 'fonts', 'Podkova-OFL.txt'))).toBe(true);
   });
 
   it('every font-family stack ends with a generic fallback', () => {
-    const stacks = [...stripComments(css).replace(/@font-face\s*\{[^}]*\}/g, '').matchAll(/font-family:\s*([^;}]+)[;}]/g)].map((m) => m[1].trim());
+    const stacks = [...stripComments(css).replace(/@font-face\s*\{[^}]*\}/g, '').matchAll(/font(?:-family)?:\s*(?:[\w. ]+px\/[\d.]+ )?([^;}]+)[;}]/g)].map((m) => m[1].trim());
     expect(stacks.length).toBeGreaterThan(0);
     for (const stack of stacks) {
       if (stack === 'inherit') continue;
@@ -239,9 +237,12 @@ describe('fonts', () => {
     }
   });
 
-  it('the interface and headings use Paper Mono', () => {
-    expect(ruleBody(css, '.sd')).toMatch(/font-family:\s*"Paper Mono",\s*monospace/);
-    expect(stripComments(css)).toMatch(/h1, h2, h3[^{]*\{\s*font-family:\s*"Paper Mono",\s*monospace/);
+  it('everything is set in Podkova, and only code and the drawn sheet in Paper Mono', () => {
+    expect(ruleBody(css, '.sd')).toMatch(/font:\s*400 17px\/1\.45 Podkova/);
+    const rules = liveCss().flatMap(({ css: c }) => [...stripComments(c).replace(/@font-face\s*\{[^}]*\}/g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]);
+    const mono = rules.filter(([, , body]) => body.includes('Paper Mono')).map(([, selector]) => selector.trim());
+    expect(mono.length).toBeGreaterThan(0);
+    expect(mono.filter((selector) => !/\b(code|pre|kbd|mini-n)\b/.test(selector))).toEqual([]);
   });
 
   it('every built page links the stylesheet that carries the font-face rules', () => {

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { markdownToHtml } from 'satteri';
 import { obsidianSyntaxPlugin, stripComments } from '../src/notes/obsidian.mjs';
+import { framesPlugin } from '../src/notes/frames.mjs';
 import { wikilinkRoutesPlugin } from '../src/notes/wikilinks.mjs';
 import { NOTES_DIRECTORY, noteId, noteTitle, today, withNoteDefaults } from '../src/notes/publishing.mjs';
 
@@ -22,6 +23,7 @@ const render = async (markdown: string) =>
   (await Promise.resolve(markdownToHtml(markdown, {
     features: { wikilinks: true },
     mdastPlugins: [obsidianSyntaxPlugin(), wikilinkRoutesPlugin()],
+    hastPlugins: [framesPlugin()],
     fileURL: note,
   }))).html;
 
@@ -55,7 +57,7 @@ it('takes the title from the file name and the date from the day of publishing',
 
 it('links live notes and shows links to unwritten notes as text', async () => {
   const html = await render('[[AI as the Ultimate Hub]], [[Not written <yet>]], [web](https://example.com), [top](#top), [file](report.pdf), [[Note: with colon]]');
-  expect(html).toContain('<a href="/notes/ai-as-the-ultimate-hub" class="wikilink">');
+  expect(html).toContain('<a href="/notes/ai-as-the-ultimate-hub" class="wikilink"><i class="sdot" data-series="1"></i>');
   expect(html).toContain('<span class="wikilink unwritten" title="This note isn’t published yet">Not written &lt;yet&gt;</span>');
   expect(html).toContain('<a href="https://example.com">web</a>');
   expect(html).toContain('<a href="#top">top</a>');
@@ -84,6 +86,11 @@ it('renders highlights and never publishes comments', async () => {
 it('finds embedded images anywhere in the vault and links embedded notes', async () => {
   const html = await render('![[Pasted image 7.png|300]]\n\n![[small-world-networks-and-hubs]]');
   expect(html).toMatch(/<img src="\.\/attachments-test-\d+\/Pasted%20image%207\.png" alt="Pasted image 7">/);
-  expect(html).toContain('<a class="wikilink" href="/notes/small-world-networks-and-hubs">');
+  expect(html).toContain('<a class="wikilink" href="/notes/small-world-networks-and-hubs"><i class="sdot" data-series="1"></i>');
   await expect(render('![[missing.png]]')).rejects.toThrow('"missing.png" is not in content');
+});
+
+it('a table and a block of code scroll inside a frame the keyboard can reach', async () => {
+  expect(await render('|a|\n|-|\n|b|')).toMatch(/^<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>[\s\S]*<\/table><\/div>\s*$/);
+  expect(await render('```js\nlet a;\n```')).toMatch(/^<div class="code"><pre tabindex="0"><code[^>]*>let a;\n<\/code><\/pre><\/div>\s*$/);
 });

@@ -45,8 +45,10 @@ html:not(.js) .needs-js, html:not(.js) .letter-page .theme { display: none; }
 .pointing .bead:not(.on) .in { opacity: .35; }
 @media (prefers-reduced-motion: no-preference) {
   .sd.letter-page { transition: background-color .2s; }
-  /* A finger may pull a bead sideways; up and down still scrolls the page, and two fingers still zoom it. */
-  .net-on .bead { cursor: grab; touch-action: pan-y pinch-zoom; }
+  /* A finger may pull a bead sideways; up and down still scrolls the page, and two fingers still zoom it. Set on the
+     whole drawing: Chromium ignores touch-action on a shape inside it. */
+  .net-on .net { touch-action: pan-y pinch-zoom; }
+  .net-on .bead { cursor: grab; }
   .net-on .bead.held { cursor: grabbing; }
   /* Until the script is ready the still net would only flash before the opening. If it never comes, the net shows. */
   .js:not(.net-on) .net { visibility: hidden; animation: net-late 0s 3s forwards; }

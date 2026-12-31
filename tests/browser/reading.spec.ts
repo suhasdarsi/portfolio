@@ -1,20 +1,28 @@
 import { test, expect } from '@playwright/test';
 import { expectEmailButtons } from './contact';
 const note = '/notes/ai-as-the-ultimate-hub';
-test('readers can jump to a section from the contents rail beside the text, which is hidden on phones', async ({ page }) => {
+test('readers can jump to a section from the contents list: beside the text, or in a closed row before it on phones', async ({ page }) => {
   await page.goto(note);
-  const guide = page.getByRole('navigation', { name: 'In this note' });
-  if ((page.viewportSize()?.width ?? 0) < 760) {
-    await expect(guide).toBeHidden();
-    await expect(page.locator('.prose h2').first()).toBeVisible();
-    return;
+  const rail = page.getByRole('navigation', { name: 'In this note' });
+  const row = page.locator('details.contents');
+  const phone = page.viewportSize()!.width <= 1000;
+  await expect(phone ? row : rail).toBeVisible();
+  await expect(phone ? rail : row).toBeHidden();
+  const guide = phone ? page.getByRole('navigation', { name: 'On this page' }) : rail;
+  if (phone) {
+    await expect(guide.getByRole('link').first()).toBeHidden();
+    await row.locator('summary').click();
   }
-  const link = guide.getByRole('link').first();
-  await expect(guide.getByText('On this page')).toBeVisible();
-  const href = await link.getAttribute('href');
+  // The second section: the first is already under the top of a short window.
+  const link = guide.getByRole('link').nth(1);
+  const href = (await link.getAttribute('href'))!;
   await link.click();
-  await expect(page).toHaveURL(new RegExp(href! + '$'));
-  await expect(page.locator(href!)).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(href + '$'));
+  await expect(page.locator(href)).toBeInViewport();
+  // Read, being read, ahead: the list marks the place.
+  await expect(page.locator('.rail .guide a[aria-current]')).toHaveAttribute('href', href);
+  await expect(page.locator('.rail .guide a').first()).toHaveClass(/\bpast\b/);
+  if (phone) await expect(row).not.toHaveAttribute('open');
 });
 test('a note lists its linked notes in one list, on every screen size', async ({ page }) => {
   await page.goto(note);
@@ -51,9 +59,10 @@ test('note text stays comfortable with blocked storage', async ({ page }) => {
       leading: parseFloat(s.lineHeight) / parseFloat(s.fontSize),
     };
   });
-  expect(type.family).toContain('Paper Mono');
-  expect(type.size).toBe(18);
-  expect(type.leading).toBeGreaterThanOrEqual(1.6);
+  expect(type.family).toContain('Podkova');
+  const phone = page.viewportSize()!.width <= 760;
+  expect(type.size).toBe(phone ? 19 : 21);
+  expect(type.leading).toBeCloseTo(phone ? 1.55 : 1.58, 2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 test('copying a note uses its canonical URL and announces success', async ({ page }) => {
@@ -81,7 +90,13 @@ test('section navigation and article content work without JavaScript', async ({ 
     await expect(
       page.getByRole('navigation', { name: 'In this note' }).getByRole('link').first()
     ).toBeVisible();
+  } else {
+    await page.locator('details.contents summary').click();
+    await expect(page.getByRole('navigation', { name: 'On this page' }).getByRole('link').first()).toBeVisible();
   }
+  // A drawing rests finished, and there is no button that could not work.
+  await expect(page.locator('.play, .copy-code')).toHaveCount(0);
+  await expect(page.locator('.fig :is(.gf-dot, .gf-hit, .hf-dot, .ill-dot):visible')).toHaveCount(0);
   await expect(page.locator('.prose p').first()).toBeVisible();
   await context.close();
 });
@@ -101,15 +116,94 @@ test('clipboard failure gives a useful fallback', async ({ page }) => {
     'Copy the address from your browser'
   );
 });
-test('the reading progress bar fills as the reader reaches the end of the note', async ({ page }) => {
-  await page.goto(note);
-  const width = () => page.locator('#reading-progress').evaluate((bar) => bar.getBoundingClientRect().width / innerWidth);
-  expect(await width()).toBeLessThan(0.1);
-  await page.evaluate(() => {
-    const article = document.querySelector('article')!;
-    scrollTo(0, article.getBoundingClientRect().bottom + scrollY - innerHeight);
+test('a drawing plays only when asked, for nine seconds or until Stop, and never with reduced motion', async ({ page }) => {
+  await page.goto('/notes/rethinking-ai-safety-through-network-science');
+  const figure = page.locator('.fig:has(.play)').first();
+  await expect(figure.locator('.play')).toBeHidden(); // this project asks for reduced motion
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const button = figure.locator('.play');
+  const paused = () => figure.locator('svg.gf').first().evaluate((svg: SVGSVGElement) => svg.animationsPaused());
+  const rests = async () => {
+    await expect(button).toHaveText('Play the drawing');
+    await expect(figure).not.toHaveClass(/\bplaying\b/);
+    expect(await paused()).toBe(true);
+    await expect(figure.locator(':is(.gf-dot, .gf-hit, .hf-dot):visible')).toHaveCount(0);
+  };
+  await rests();
+  await page.clock.install();
+  await button.click();
+  await expect(button).toHaveText('Stop');
+  await expect(figure).toHaveClass(/\bplaying\b/);
+  expect(await paused()).toBe(false);
+  await page.clock.runFor(8900);
+  await expect(button).toHaveText('Stop');
+  await page.clock.runFor(200);
+  await rests();
+  // Stop ends it early, and the run that was stopped does not end the next one.
+  await button.click();
+  await page.clock.runFor(5000);
+  await button.click();
+  await rests();
+  await button.click();
+  await page.clock.runFor(5000);
+  await expect(button).toHaveText('Stop');
+  // Asking for less motion while it plays stops it.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(figure).not.toHaveClass(/\bplaying\b/);
+  await expect(button).toBeHidden();
+});
+test('a wide table scrolls inside a labelled frame the keyboard can reach, and the page stays put', async ({ page }) => {
+  for (const slug of ['the-eu-can-now-ask-your-ai-vendor-questions', 'your-ai-agent-has-a-badge-who-takes-it-back']) {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`/notes/${slug}`);
+    const frame = page.getByRole('region', { name: 'Table' }).first();
+    await frame.focus();
+    await expect(frame).toBeFocused();
+    const { inner, outer } = await frame.evaluate((el) => ({ inner: el.scrollWidth, outer: el.clientWidth }));
+    if (inner > outer) {
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
+test('a block of code has a Copy button that is always in view and says how it went', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => {
+      if ((window as unknown as { refuse?: boolean }).refuse) throw new Error('denied');
+      (window as unknown as { copied: string }).copied = text;
+    } } });
   });
-  await expect.poll(width).toBeGreaterThan(0.99);
+  // No published note has a block of code, so one is put in the page on its way to the browser.
+  await page.route('**' + note, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/(<div class="prose"[^>]*>)/, `$1<div class="code"><pre tabindex="0"><code>${'long '.repeat(60)}\n</code></pre></div>`) });
+  });
+  await page.goto(note);
+  const button = page.getByRole('button', { name: 'Copy', exact: true });
+  await expect(button).toBeInViewport();
+  await button.click();
+  const block = page.locator('.code');
+  await expect(block.getByRole('button')).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe('long '.repeat(60) + '\n');
+  await expect(button).toBeVisible({ timeout: 4000 });
+  await page.evaluate(() => { (window as unknown as { refuse: boolean }).refuse = true; });
+  await button.click();
+  await expect(block.getByRole('button')).toHaveText('Copy failed');
+  // Long lines scroll inside; the button stays at the edge.
+  const before = (await block.getByRole('button').boundingBox())!.x;
+  expect(await block.locator('pre').evaluate((pre) => { pre.scrollLeft = 200; return pre.scrollLeft; })).toBeGreaterThan(0);
+  expect((await block.getByRole('button').boundingBox())!.x).toBe(before);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+test('a link to another note starts with that note\'s series bead, and a link elsewhere does not', async ({ page }) => {
+  await page.goto('/notes');
+  const series = Object.fromEntries(await page.locator('a.cat-row').evaluateAll((rows) => rows.map((row) => [row.getAttribute('href')!, row.querySelector('.sdot')!.getAttribute('data-series')])));
+  await page.goto(note);
+  const links = await page.locator('.prose a.wikilink, .connected a').evaluateAll((els) => els.map((el) => ({ href: el.getAttribute('href')!.split('#')[0], bead: el.firstElementChild?.matches('.sdot') ? el.firstElementChild.getAttribute('data-series') : 'missing' })));
+  expect(links.length).toBeGreaterThan(4);
+  for (const { href, bead } of links) expect(bead, href).toBe(series[href]);
+  await expect(page.locator('.prose a[href^="http"] .sdot')).toHaveCount(0);
 });
 test('a note opens with a way back, its name and its description; its growth stage and planting day follow the text', async ({ page }) => {
   await page.goto(note);

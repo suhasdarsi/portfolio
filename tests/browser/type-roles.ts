@@ -8,7 +8,6 @@ export interface Role {
   name: string;
   /** Where the role is used, for the failure message. */
   use: string;
-  families: string[];
   /** Sizes in px on screens 760px and wider, and on narrower ones. */
   desktop: number[];
   phone: number[];
@@ -17,32 +16,41 @@ export interface Role {
   leading: number[];
   /** Letter spacing in em. */
   tracking: number[];
-  upper?: boolean;
   /** Only on the home page, which uses no other roles. */
   home?: true;
 }
 
-const MONO = ['Paper Mono'];
-const LETTER = ['Podkova'];
+/** One typeface for everything but code, which is not checked. */
+const FAMILY = 'Podkova';
 
 export const roles: Role[] = [
-  { name: 'Interface text', use: 'navigation, dates, buttons and labels', families: MONO, desktop: [15], phone: [15], weights: [400, 500, 600], leading: [1.5, 1.6], tracking: [0] },
-  { name: 'Wordmark', use: 'site name in the header', families: MONO, desktop: [18], phone: [18], weights: [600], leading: [1.5], tracking: [-0.02] },
-  { name: 'Label', use: 'small capital labels', families: MONO, desktop: [15], phone: [15], weights: [400, 500, 600], leading: [1.5, 1.6], tracking: [0.06], upper: true },
-  { name: 'Heading', use: 'card titles and section headings', families: MONO, desktop: [22], phone: [22], weights: [550], leading: [1.3], tracking: [-0.02] },
-  { name: 'Description', use: 'summaries and footnotes', families: MONO, desktop: [16], phone: [16], weights: [400], leading: [1.5, 1.6], tracking: [0] },
-  { name: 'Catalogue title', use: 'monthly note list', families: MONO, desktop: [18], phone: [18], weights: [500], leading: [1.5], tracking: [-0.01] },
-  { name: 'Reading text', use: 'note text and the About bio', families: MONO, desktop: [18], phone: [18], weights: [400, 500], leading: [1.6], tracking: [0] },
-  { name: 'Intro', use: 'the paragraph under a page title', families: MONO, desktop: [20], phone: [18], weights: [400], leading: [1.5], tracking: [0] },
-  { name: 'Note heading', use: 'h2 inside a note', families: MONO, desktop: [28], phone: [24], weights: [550], leading: [1.25], tracking: [-0.025] },
-  { name: 'Page title', use: 'page titles', families: MONO, desktop: [48], phone: [34], weights: [500], leading: [1.12], tracking: [-0.035] },
-  { name: 'Subheading', use: 'h3 inside a note', families: MONO, desktop: [22], phone: [18], weights: [600], leading: [1.3], tracking: [-0.01] },
-  { name: 'Home greeting', use: 'the first line of the letter', families: LETTER, desktop: [60], phone: [44], weights: [400], leading: [1.05], tracking: [-0.015], home: true },
-  { name: 'Home lead', use: 'the line under the greeting', families: LETTER, desktop: [27], phone: [23], weights: [400], leading: [1.35], tracking: [0], home: true },
-  { name: 'Home letter', use: 'the letter', families: LETTER, desktop: [21], phone: [19], weights: [400], leading: [1.5], tracking: [0], home: true },
-  { name: 'Home copy button', use: 'beside the email address', families: LETTER, desktop: [16.8], phone: [15.2], weights: [400], leading: [1.5], tracking: [0], home: true },
-  { name: 'Home status', use: 'the button and sentence under the net', families: LETTER, desktop: [17], phone: [17], weights: [400], leading: [1.35], tracking: [0], home: true },
-  { name: 'Home small control', use: 'the theme switch and the skip link', families: LETTER, desktop: [15], phone: [15], weights: [400], leading: [1.5], tracking: [0], home: true },
+  { name: 'Interface text', use: 'navigation, buttons, chips and labels', desktop: [17], phone: [17], weights: [400, 600], leading: [1.45], tracking: [0] },
+  { name: 'List label', use: 'contents list and dates in the notes list', desktop: [17], phone: [16, 17], weights: [400], leading: [1.3], tracking: [0] },
+  { name: 'Figure label', use: 'boxes and titles in a diagram', desktop: [17], phone: [17], weights: [400, 600], leading: [1.4], tracking: [0] },
+  { name: 'Wordmark and month', use: 'site name in the header, months in the notes list', desktop: [21], phone: [21], weights: [400], leading: [1.45], tracking: [0] },
+  { name: 'Linked note', use: 'the linked notes in the rail', desktop: [18], phone: [18], weights: [400], leading: [1.3], tracking: [0] },
+  { name: 'Description', use: 'summaries, captions and tables', desktop: [18], phone: [18], weights: [400, 600], leading: [1.42], tracking: [0] },
+  { name: 'Row description', use: 'notes list on a phone', desktop: [18], phone: [18], weights: [400], leading: [1.4], tracking: [0] },
+  { name: 'Reference', use: 'footnotes', desktop: [18], phone: [18], weights: [400], leading: [1.5], tracking: [0] },
+  { name: 'Footnote number', use: 'the ring in the text, and on a second way back', desktop: [14], phone: [14], weights: [400, 500], leading: [1], tracking: [0] },
+  { name: 'Row', use: 'lists of links', desktop: [19, 20], phone: [19, 20], weights: [400], leading: [1.45], tracking: [0] },
+  { name: 'Note name', use: 'note titles in lists and links', desktop: [20], phone: [20], weights: [400], leading: [1.3], tracking: [0] },
+  { name: 'Note text', use: 'the text of a note', desktop: [21], phone: [19], weights: [400, 600], leading: [1.58, 1.55], tracking: [0] },
+  { name: 'Letter text', use: 'the About page', desktop: [21], phone: [19], weights: [400], leading: [1.5], tracking: [0] },
+  { name: 'Section heading', use: 'card titles and section headings', desktop: [25], phone: [25], weights: [400], leading: [1.24], tracking: [0] },
+  { name: 'Figure of speed', use: 'the numbers on Grove’s page', desktop: [31], phone: [31], weights: [400], leading: [1.24], tracking: [0] },
+  { name: 'Note heading', use: 'h2 inside a note', desktop: [31], phone: [27], weights: [400], leading: [1.2], tracking: [-0.01] },
+  { name: 'Subheading', use: 'h3 inside a note', desktop: [24], phone: [22], weights: [400], leading: [1.3], tracking: [0] },
+  { name: 'Note intro', use: 'the paragraph under a note’s title', desktop: [24], phone: [22], weights: [400], leading: [1.36], tracking: [0] },
+  { name: 'Page intro', use: 'the paragraph under a page title', desktop: [25], phone: [22], weights: [400], leading: [1.36], tracking: [0] },
+  { name: 'Letter intro', use: 'the paragraph under “About”', desktop: [27], phone: [22], weights: [400], leading: [1.35], tracking: [0] },
+  { name: 'Page title', use: 'page titles', desktop: [52], phone: [38], weights: [400], leading: [1.06], tracking: [-0.015] },
+  { name: 'Note title', use: 'the title of a note', desktop: [48], phone: [38], weights: [400], leading: [1.08], tracking: [-0.015] },
+  { name: 'Home greeting', use: 'the first line of the letter', desktop: [60], phone: [42], weights: [400], leading: [1.05], tracking: [-0.015], home: true },
+  { name: 'Home lead', use: 'the line under the greeting', desktop: [27], phone: [23], weights: [400], leading: [1.35], tracking: [0], home: true },
+  { name: 'Home letter', use: 'the letter', desktop: [21], phone: [19], weights: [400], leading: [1.5], tracking: [0], home: true },
+  { name: 'Home status', use: 'the button and sentence under the net', desktop: [17], phone: [17], weights: [400], leading: [1.35], tracking: [0], home: true },
+  { name: 'Home small control', use: 'the theme switch', desktop: [15], phone: [15], weights: [400], leading: [1.5], tracking: [0], home: true },
 ];
 
 const near = (value: number, allowed: number[], slack: number) => allowed.some((a) => Math.abs(a - value) <= slack);
@@ -51,18 +59,18 @@ const near = (value: number, allowed: number[], slack: number) => allowed.some((
 function problems(text: TextStyle, role: Role, phone: boolean): string[] {
   const sizes = phone ? role.phone : role.desktop;
   const wrong: string[] = [];
-  if (!role.families.includes(text.family)) wrong.push(`typeface ${text.family} (expected ${role.families[0]})`);
+  if (text.family !== FAMILY) wrong.push(`typeface ${text.family} (expected ${FAMILY})`);
   if (!sizes.includes(text.size)) wrong.push(`size ${text.size}px (expected ${sizes.join(' or ')}px)`);
   if (!role.weights.includes(text.weight)) wrong.push(`weight ${text.weight} (expected ${role.weights.join(', ')})`);
   if (!near(text.leading, role.leading, 0.011)) wrong.push(`line height ${text.leading || 'browser default'} (expected ${role.leading.join(' or ')})`);
   if (!near(text.tracking, role.tracking, 0.002)) wrong.push(`letter spacing ${text.tracking}em (expected ${role.tracking.join(' or ')}em)`);
-  if (text.upper !== Boolean(role.upper)) wrong.push(text.upper ? 'capitals (not expected)' : 'not in capitals');
+  if (text.upper) wrong.push('capitals (not expected)');
   return wrong;
 }
 
 /** Undefined when the text fits a role; otherwise the nearest role and what differs from it. */
 export function check(text: TextStyle, phone: boolean, home = false): { role: Role; wrong: string[] } | undefined {
-  if (text.code) return undefined; // code keeps the browser's monospace face
+  if (text.code) return undefined; // Paper Mono, checked in typography.spec.ts
   let best: { role: Role; wrong: string[] } | undefined;
   for (const role of roles) {
     if (Boolean(role.home) !== home) continue;
