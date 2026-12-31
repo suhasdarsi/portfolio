@@ -73,8 +73,9 @@ typed, searched and published in feeds with straight ones.
 
 ## Shared parts
 
-- **Frame:** 1180px of content with 24px side padding. Home, About and page-not-found use a centred 676px letter column, and every
-  other page but a note starts its line, title, intro and footer on that column's left edge (`--edge`). Wider content uses the full frame.
+- **Frame:** one left edge on every page (`--edge`): the line, title, intro, content and footer all start where the home page's
+  centred 676px letter does. Text keeps that column's width. Wide content (the notes list with its drawing, cards, columns,
+  pictures) grows to the right only, up to 928px. Titles start 56px below the line, 36px at 760px and below.
 - **The line:** in place of a menu, every page but home opens with "Suhas / notes": home, then the section, marked up as
   breadcrumbs. 17px, muted, 44px targets, its middle 34px down. The slash is a short thread with the section's bead on it. On the
   section's own page the second part is ink and not a link. Pointing at or focusing a part turns it ink with a thread under it,
@@ -123,7 +124,8 @@ A short letter held by a small net. No header, footer or search. It is the only 
 ## The notes list
 
 - Rows by month: bead, title, date, and one line (`line` in the note, or its description).
-- Beside it, from 901px, the drawing of the note last pointed at, or every note as a net. Below that, only the net, after the list.
+- The months, thread and beads start on the title's left edge.
+- Beside them, from 1001px, the drawing of the note last pointed at, or every note as a net. Below that, only the net, after the list.
 
 ## Movement
 

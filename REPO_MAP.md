@@ -1,4 +1,4 @@
-<!-- commit: 2e2ecb48 -->
+<!-- commit: 418cff53 -->
 # suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Grove's landing page
 
 ## Stack
@@ -24,13 +24,14 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
 - `src/site/` — `site.ts` (name, URL, profiles, `roles`, `absoluteUrl`, `isIndexed`), `sections.ts` (the sections in the line at the
   top of a page; footer, search and llms.txt links), `structured-data.ts`, `format.ts` (`curl`, dates), `theme.ts`.
 - `src/notes/` — `publishing.mjs` (`noteHref`, draft rule), `notes.ts` (`getNotes`, links, reading time), `series.mjs` (which bead a series
-  has), `openings.ts` + `playable.ts` (the labelled drawing at the top of each note and
-  beside the notes list; `playable.ts` is the part the browser uses), `cover.ts` (small covers, for previews), `graph.ts` (layout of the note graph), `share-card.ts` (og:image; its address and alt
-  text are in `src/site/share-image.ts`). Markdown plugins:
-  `wikilinks.mjs`, `obsidian.mjs` (callouts, highlights, comments, embeds, inlined `.svg`), `frames.mjs` (scrolling frames for tables and
-  code), `diagrams.mjs` + `netfig.mjs` (mermaid → figures; `%% animate` makes one that can play).
-- `src/components/` — note page parts: `Opening`, `PlayOpening`, `ReadingGuide`, `NoteGraph`, `NoteSheets` (beside the notes list), `NotePreviews`, `PlayFigures`, `CopyCode`, `ContactCta`; `site/` has
-  `SiteHeader` (the line "Suhas / notes", no menu), footer, search, theme button and `HubMark` (the site's mark).
+  has), `openings.ts` + `playable.ts` (the labelled drawing at the top of each note and beside the notes list; `playable.ts` is the
+  part the browser uses), `cover.ts` (small covers, for previews and share images), `graph.ts` (layout of the note graph),
+  `share-card.ts` (og:image; its address and alt text are in `src/site/share-image.ts`). Markdown plugins: `wikilinks.mjs`,
+  `obsidian.mjs` (callouts, highlights, comments, embeds, inlined `.svg`), `frames.mjs` (scrolling frames for tables and code),
+  `diagrams.mjs` + `netfig.mjs` (mermaid → figures; `%% animate` makes one that can play).
+- `src/components/` — note page parts: `Opening`, `PlayOpening`, `ReadingGuide`, `NoteGraph`, `NoteSheets` (beside the notes list),
+  `NotePreviews`, `PlayFigures`, `CopyCode`, `ContactCta`; `site/` has `SiteHeader` (the line "Suhas / notes", no menu), footer,
+  search, theme button and `HubMark` (the site's mark).
 - `src/search/`, `src/pocket-card/`, `src/swatchbook/`, `src/printables/` — each feature's data and logic.
 - `content/` — the Obsidian vault: every `.md` is a note, except in folders starting with `_` or `.`.
 - `blood/` — the same site in Blood, and the one visitors see (own README and tests). Its `styles/`, `scripts/`, `data/` are copies.
@@ -52,6 +53,7 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
 - A note's file name is its title and address (`title` / `slug` override); `line` is its one-line description for
   lists. `notes publish` writes `pubDate`. A `[[link]]` to a draft is
   plain text. Titles are curled (`curl`) wherever they show, but stay straight in search, feeds and structured data.
+- Every direct child of `main` starts on `--edge` (`.page > main > *` in `site.css`; tested on every page): don't give a page its own left margin.
 - Series, shapes and colours: a series keeps one bead everywhere; three are defined. Red is only for failure.
 - Nothing in a note moves until "Play the drawing"; nothing outside the home page takes over 300ms (tested).
 - Every text must fit a role in `tests/browser/type-roles.ts` (`bun run fonts`); mark drawings of other things `data-type-drawing`.
