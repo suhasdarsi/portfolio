@@ -406,7 +406,7 @@ const PHYSICAL: [(str, str); 11] = [
     ("AirPods Pro 2", "https://www.apple.com/airpods-pro/"),
     ("Amazfit Helio Band", "https://www.amazfit.com"),
     ("Keychron K8 Pro", "https://www.keychron.com/products/keychron-k8-pro"),
-    ("Damoshark M3", "https://www.damoshark.com"),
+    ("Damoshark M3", "https://darmoshark.com/products/darmoshark-m3-kiran-trio-mode-game-mouse"),
     ("HyperX SoloCast", "https://www.hyperx.com/products/hyperx-solocast-usb-microphone"),
     ("INIU 10,000mAh 45W", "https://iniushop.com/collections/iniu-power-bank-10000mah"),
     ("Owala FreeSip 945ml", "https://owalalife.com"),
