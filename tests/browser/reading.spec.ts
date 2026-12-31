@@ -11,7 +11,7 @@ test('with a mouse, beads beside the text open the names of the sections, and a 
   await expect(row).toBeHidden();
   const names = () => beads.locator('.label').first().evaluate((el) => getComputedStyle(el).opacity);
   await beads.scrollIntoViewIfNeeded();
-  // At rest the beads are clear of the text, and of the drawings that reach past it.
+  // At rest the beads are clear of the text and the drawings.
   const edge = await page.locator('.prose > *').evaluateAll((all) => Math.min(...all.map((el) => el.getBoundingClientRect().left)));
   const own = (await beads.locator('ol').boundingBox())!;
   expect(own.x + own.width).toBeLessThanOrEqual(edge);
@@ -276,7 +276,7 @@ test('a note opens with its name, its description, its date and a drawing; its g
   await expect(meta.locator('.stage')).toHaveText(/Seedling|Budding|Evergreen/);
   await expect(meta).toContainText('Planted');
 });
-test('the text is one centred 676px column, and only drawings, figures and tables reach past it', async ({ page, isMobile }) => {
+test('the text is one centred 676px column, and only drawings, figures and tables reach past it, on the right', async ({ page, isMobile }) => {
   test.skip(isMobile, 'on a phone the column is the screen');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(long);
@@ -287,7 +287,20 @@ test('the text is one centred 676px column, and only drawings, figures and table
   for (const part of ['.open-wide', '.prose > .fig', '.prose > .table-wrap']) {
     const box = (await page.locator(part).first().boundingBox())!;
     expect(box.width, part).toBe(796);
-    expect(box.x, part).toBe(text.x - 60);
+    expect(box.x, part).toBe(text.x);
+  }
+});
+test('on a tablet, the row that stays at the top covers the full width of the figures and tables that scroll under it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'one browser is enough: this resizes the window itself');
+  await page.goto(long);
+  for (const width of [1000, 880, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const row = (await page.locator('.contents.long').boundingBox())!;
+    for (const part of ['.prose > .fig', '.prose > .table-wrap']) {
+      const box = (await page.locator(part).first().boundingBox())!;
+      expect(box.x, `${part} at ${width}px`).toBeGreaterThanOrEqual(row.x);
+      expect(box.x + box.width, `${part} at ${width}px`).toBeLessThanOrEqual(row.x + row.width + 0.5);
+    }
   }
 });
 test('pointing at a link to another note previews it, and Escape puts the preview away', async ({ page }) => {

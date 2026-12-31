@@ -39,7 +39,7 @@ The "Suhas / notes" line, the theme button and the footer are placeholders. The 
 Top to bottom: title, summary with date, drawing, sheet hint if any, text, linked notes, email card, small print.
 
 - **Column:** 680px, centred.
-- **Reaching out:** the drawing, figures and tables extend past the text by up to 60px on each side: `--out: clamp(0px, calc(50vw - 380px), 60px)`. Text, code, callouts, quotes and pictures stay in the column.
+- **Reaching out:** the drawing, figures and tables start on the text's left edge and extend past it on the right by up to 120px: `--out: clamp(0px, calc(50vw - 362px), 120px)`. (The prototype has 60px on each side; changed so that every page keeps one left edge.) Text, code, callouts, quotes and pictures stay in the column.
 - **Title:** 48px, 38px on phones. Unchanged.
 - **Summary:** the note's description, word for word, in ink. 23px / 1.4, 21px on phones. Then the date and reading time in `--muted`: "Nov 29, 2026, 9 min read".
 - **Tables:** on phones they run to the right edge of the screen and scroll sideways.

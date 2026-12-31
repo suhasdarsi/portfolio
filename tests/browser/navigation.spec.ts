@@ -344,18 +344,20 @@ test('the keyboard goes from the search button into the graph\'s own controls an
 test('every page has one left edge: the line, title, content and footer, at every width', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
   test.setTimeout(90_000);
-  const paths = ['/about', '/apps', '/printables', '/uses', '/grove', '/swatchbook', '/pocket-card', '/notes', '/notes/ai-as-the-ultimate-hub', '/no-such-page'];
+  const withTable = '/notes/your-ai-agent-has-a-badge-who-takes-it-back'; // and figures
+  const paths = ['/about', '/apps', '/printables', '/uses', '/grove', '/swatchbook', '/pocket-card', '/notes', '/notes/ai-as-the-ultimate-hub', withTable, '/no-such-page'];
   const tops = new Map<string, number>();
   for (const path of paths) {
     await page.goto(path);
+    if (path === withTable) for (const part of ['.opening', '.prose > .fig', '.prose > .table-wrap']) expect(await page.locator(part).count(), part).toBeGreaterThan(0);
     for (const width of [1440, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       const found = await page.evaluate(() => {
         const left = (el: Element) => el.getBoundingClientRect().left;
         const shown = (el: Element) => el.getClientRects().length > 0;
         const edge = left(document.querySelector('.crumbs .word')!);
-        // Every block on the page, the first text under the title, and the footer's words (its links have padding).
-        const blocks = [...document.querySelectorAll('h1, main > *, .cat-mh, .prose, .sec-label h2, .apps > :first-child, .foot > span')].filter(shown);
+        // Every block on the page, and in a note its drawing, figures, tables and their captions, the first text under the title, and the footer's words (its links have padding).
+        const blocks = [...document.querySelectorAll('h1, main > *, .cat-mh, .prose, .prose > *, .opening > *, .prose > .fig .caption, .prose > .table-wrap > table, .sec-label h2, .apps > :first-child, .foot > span')].filter(shown);
         const foot = document.querySelector('.foot ul a')!;
         const out = blocks.filter((el) => Math.abs(left(el) - edge) > 1).map((el) => `${el.tagName}.${el.className} at ${left(el)}, not ${edge}`);
         const footText = left(foot) + parseFloat(getComputedStyle(foot).paddingLeft);

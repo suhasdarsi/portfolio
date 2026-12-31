@@ -75,7 +75,8 @@ typed, searched and published in feeds with straight ones.
 
 - **Frame:** one left edge on every page (`--edge`): the line, title, intro, content and footer all start where the home page's
   centred 676px letter does. Text keeps that column's width. Wide content (the notes list with its drawing, cards, columns,
-  pictures) grows to the right only, up to 928px. Titles start 56px below the line, 36px at 760px and below.
+  pictures) grows to the right only, up to 928px. Two things may sit left of the edge: the contents beads in a note's margin, which
+  are navigation, and a note graph on a 320px phone, which is as wide as the screen. Titles start 56px below the line, 36px at 760px and below.
 - **The line:** in place of a menu, every page but home opens with "Suhas / notes": home, then the section, marked up as
   breadcrumbs. 17px, muted, 44px targets, its middle 34px down. The slash is a short thread with the section's bead on it. On the
   section's own page the second part is ink and not a link. Pointing at or focusing a part turns it ink with a thread under it,
@@ -107,14 +108,15 @@ A short letter held by a small net. No header, footer or search. It is the only 
 ## A note
 
 - One centred 676px column, as wide as the home page's letter: title, summary with the date, opening drawing, text, linked notes,
-  email card, small print. The drawing, figures and tables reach up to 60px past the text on each side (`--out`).
+  email card, small print. The drawing, figures and tables start where the text does and reach up to
+  120px past it on the right (`--out`).
 - **Opening drawing:** labelled, in two layouts: 680 × 360, and 288 × 330 for phones and the notes list. Labels are 17px. Every
   published note needs one. Two can be played with (the badge, small worlds); nothing in them changes until a control is used.
 - **Nothing moves by itself.** A figure rests in its finished state. "Play the drawing" runs it for up to 9 seconds, "Stop"
   ends it.
 - **Contents:** beads on a thread: hollow ahead, filled behind, larger and ink for the section being read. With a mouse, from
   1001px, they sit in the left margin and pointing or tabbing opens the names. Otherwise a closed "On this page" row comes before
-  the text; with five sections or more it stays at the top of the screen.
+  the text; with five sections or more it stays at the top of the screen, as wide as the figures that scroll under it.
 - **Linked notes:** their graph and a list, at the end, on every screen.
 - **Tables and code** scroll inside a frame the keyboard can reach. Code has a Copy button that is always in view.
 - **Callouts:** a bead on a thread; a red triangle on a red thread for warnings.

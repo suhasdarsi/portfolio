@@ -231,8 +231,8 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 
 /* ---- A note ---------------------------------------------------------------------------------------------------- */
 /* One 676px column, as wide as the letter on the home page. --out: how far the opening drawing, figures and tables reach past
-   the text on each side. */
-.article { --out: clamp(0px, calc(50vw - 380px), 60px); width: min(676px, 100%); margin-inline: auto; }
+   the text, on the right only: they start where it does. */
+.article { --out: clamp(0px, calc(50vw - 362px), 120px); width: min(676px, 100%); margin-inline: auto; }
 .article header { display: grid; gap: 14px; padding-top: 56px; }
 .article .title { font-size: 48px; line-height: 1.08; }
 .article .lede { max-width: none; font-size: 23px; line-height: 1.4; }
@@ -241,9 +241,9 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 /* The opening drawing: wide beside the text column; tall on phones and beside the notes list. Red is only ever the part that failed. */
 .opening { display: grid; gap: 18px; padding-block: 40px 44px; }
 :is(.open-wide, .open-tall) { display: block; width: 100%; height: auto; overflow: visible; }
-.open-wide { width: calc(100% + 2 * var(--out)); margin-inline: calc(-1 * var(--out)); }
+.open-wide { width: calc(100% + var(--out)); }
 .open-tall { max-width: 400px; margin-inline: auto; }
-.opening .open-tall { display: none; }
+.opening .open-tall { display: none; margin-left: 0; }
 :is(.open-wide, .open-tall) text { font-size: 17px; fill: var(--ink); }
 :is(.open-wide, .open-tall) .h { font-weight: 600; }
 :is(.open-wide, .open-tall) .m { fill: var(--muted); }
@@ -355,7 +355,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 
 /* Figures */
 .prose .fig { position: relative; display: grid; gap: 14px; padding: 26px 0 0; font-size: 17px; line-height: 1.4; border-top: 1.6px solid var(--thread); border-bottom: 1.6px solid var(--thread); padding-bottom: 18px; margin-block: 14px; }
-.prose > :is(.fig, .table-wrap) { margin-inline: calc(-1 * var(--out)); }
+.prose > :is(.fig, .table-wrap) { margin-right: calc(-1 * var(--out)); }
 .prose .caption { font-size: 18px; line-height: 1.42; color: var(--muted); }
 .play { justify-self: start; min-height: 44px; padding: 0 16px 0 14px; font-size: 17px; }
 .play svg { width: 12px; height: 12px; fill: currentColor; }
@@ -508,7 +508,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 /* Otherwise: one closed row before the text. In a note with five sections or more it stays at the top of the screen. */
 @media (max-width: 1000px), (hover: none) {
   .contents { display: block; margin-bottom: 28px; border-block: 1px solid var(--line); background: var(--bg); }
-  .contents.long { position: sticky; top: 0; z-index: 5; }
+  .contents.long { position: sticky; top: 0; z-index: 5; margin-right: calc(-1 * var(--out)); } /* as wide as the figures that scroll under it */
   .contents summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; }
   .contents summary::-webkit-details-marker { display: none; }
   .contents summary .now { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
