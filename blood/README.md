@@ -53,13 +53,12 @@ Blood is pre-alpha. On Cloudflare it only runs while the site is being built; `s
 
 The form checks values in the browser too: `scripts/lib/contact.js` repeats the rules in `contact.blood`. Change both
 together. `data/`, `styles/` and `scripts/` are copies of what the Astro
-version keeps in `src/`, so a change to one has to be made in the other while both exist. The
-same goes for a new note's cover: draw it in `cover.blood` and in `src/notes/cover.ts`, or the build stops.
+version keeps in `src/`, so a change to one has to be made in the other while both exist: the stylesheets as they are, the
+scripts as TypeScript compiles them. The two builds give the same HTML, tag for tag. The same goes for a new note's cover: draw it in `cover.blood` and in `src/notes/cover.ts`, or the build stops.
 
 ## Differences from the Astro version
 
 - Images in notes keep their format instead of becoming WebP.
-- Code blocks have the dark box but no syntax colours.
 - Dates on pages are in UTC.
 - `notes publish` keeps back Markdown in hidden folders other than `_templates`, such as `_drafts`.
 - A misspelled `draft` value, or a `%%comment%%` that is never closed, stops the build.

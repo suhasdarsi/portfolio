@@ -1,56 +1,61 @@
-<!-- commit: f1fbd13d -->
+<!-- commit: 3b24d39f -->
 # suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Grove's landing page
 
 ## Stack
-Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS (`src/styles/site.css`), Cloudflare Workers
-static assets + a small Worker for `/api/*`. Markdown via `@astrojs/markdown-satteri` with local wikilink and
-mermaid plugins. Tests: Vitest (unit + build) and Playwright (desktop + Pixel 7).
+Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare Workers static assets + a small Worker for
+`/api/*`. Markdown via `@astrojs/markdown-satteri` with local plugins. Vitest (unit + build) and Playwright (desktop + Pixel 7).
 
 ## Commands
-- install: `bun install` (its `prepare` script points `core.hooksPath` at `scripts/git-hooks`; browsers once: `bunx playwright install chromium`)
-- pre-commit hook: `scripts/git-hooks/pre-commit` runs `bun run lint` + `bun run typecheck` (~2s); tests stay in CI; skip once with `--no-verify`
-- notes: `bun run notes` (what's live, changed, new or draft) · `bun run notes publish` (build check, commit the new/changed/removed notes and their images but never drafts, push when on `main`)
+- install: `bun install` (sets the pre-commit hook: lint + typecheck; browsers once: `bunx playwright install chromium`)
 - dev: `bun run dev` · build: `bun run build` · preview: `bun run preview`
-- typecheck: `bun run typecheck` · lint: `bun run lint` · dead code: `bun run deadcode` (knip)
-- test: `bun run test` (Vitest; builds the site twice; `vitest.config.ts` runs `tests/build.test.ts` first because the `tests/quality` verifiers read the `dist/` it writes) · browser: `bun run test:browser` (builds, serves on 4322)
-- verifiers (need `dist/`): `bun run verify` · everything: `bun run check`
-- Blood version (published; needs Blood 0.0.21, and `blood pkg fetch` in `blood/` once): `bun run build:blood` → `blood/dist/` · in `blood/`: `blood check`, `blood test` · test it: `SITE_DIST=blood/dist bun run test` / `bun run test:browser` (behind `wrangler dev`) · publish: `bun run deploy`
-- Wallet art: `bun scripts/build-pocket-art.ts` · local pass: `bun scripts/build-wallet-pass.ts` · Wallet preview: `bun scripts/preview-wallet.ts`
+- typecheck / lint / dead code: `bun run typecheck` · `bun run lint` · `bun run deadcode`
+- test: `bun run test` (Vitest; builds the site twice) · browser: `bun run test:browser` (builds, serves on 4322) · all: `bun run check`
+- notes: `bun run notes` (what's live, changed, draft) · `bun run notes publish` (checks, commits, pushes on `main`)
+- Blood version, the one published (Blood 0.0.21; `blood pkg fetch` in `blood/` once): `bun run build:blood` → `blood/dist/` · in
+  `blood/`: `blood check`, `blood test` · test its output: `SITE_DIST=blood/dist bun run test` / `test:browser` · publish: `bun run deploy`
+- Wallet: `bun scripts/build-pocket-art.ts` · `bun scripts/build-wallet-pass.ts` · `bun scripts/preview-wallet.ts`
 
 ## Layout
-- `src/pages/` — routes only; each page reads from the feature modules below. Home (`index.astro`) is a letter held by a moving net (`src/home/`): no top bar, footer or search, its own typeface (Podkova) and colours; see "The home page" in `design.md`; the tiny apps are listed on `apps.astro` (`/apps`, the header's Apps link). `grove.astro` (`/grove`) is the landing page for the Grove outliner: screenshots in `public/grove/` are converted from the grove repo's `docs/screenshots`, and both buttons go to GitHub.
-- `src/site/` — bottom layer: `site.ts` (name, URL, email, profiles, `roles`, `absoluteUrl`, `cleanPath`, `isIndexed`), `sections.ts` (apps/pages/nav for header, footer, search, llms.txt), `structured-data.ts`, `format.ts`, `slug.mjs`, `theme.ts` (theme storage key).
-- `src/home/` — the home page's net: `net.ts` (rope simulation, used by the build and the browser), `drawings.ts` (link shapes, the net at rest, preview pictures), `page.ts` (browser behaviour and the net's states). Links in the letter are `BeadLink.astro`. Blood: `home.blood`, `scripts/home.js`, `scripts/lib/net.js`, `styles/home.css`.
-- `src/notes/` — `publishing.mjs` (notes dir, `noteHref`, draft/due-date rule), `notes.ts` (`getNotes`, links, reading time), `wikilinks.mjs`, `obsidian.mjs` (callouts, `==highlights==`, `%%comments%%`, `![[embeds]]` found anywhere in the vault; a local `.svg` alone on a line, e.g. `![alt](illustrations/x.svg)`, is inlined as `<figure class="fig">` and styled by `.ill` in `site.css`: CSS-only motion, `role="img"` + `<title>` required, no `<style>`/script. Editing only the SVG needs `.astro/data-store.json` deleted for a local rebuild to pick it up), `diagrams.mjs` (mermaid → HTML boxes; a lone `:::hub` fanning out to 3+ nodes becomes an animated SVG, `.hubfig`; a flowchart with a `%% animate` line goes to `netfig.mjs`: ranked SVG layout, red wave out of `:::alert` nodes, a dot walking any loop, cut `-.-` links, `.gf` in `site.css`; tests in `tests/diagrams.test.ts`), `cover.ts` (SVG cover diagram per note, for link previews and the top of each note; styles are `.g-cover` in `site.css`; drawn by hand per slug, else from the note's links); `noteBanner` swaps in a labelled, animated drawing at the top of a few notes' own pages (`.lanes`, `.route` in `site.css`), `share-card.ts` (the 1200x630 og:image: title in Geist Serif fitted to ≤3 lines + the note's cover; text is drawn as glyph outlines via `fontkit` from `public/fonts`, so no system fonts are needed; rendered by `src/pages/og/[slug].png.ts`, the site card uses `site.headline` and the all-notes graph).
-- `src/search/` — `index.ts` (entries for `/search.json` and the overlay), `client.ts` (ranking, loader, `liveSearch`).
-- `src/pocket-card/` — `contact.ts` (fields, validation, vCard, `walletPass` identity, `pocketCardColors` used by the pass, the page preview and the artwork), `mark.ts` (Wallet artwork SVG; `bun scripts/build-pocket-art.ts` renders it).
-- `src/swatchbook/design-systems.ts` — Swatchbook data.
-- `src/components/` (`site/`), `src/layouts/` (`SiteLayout`).
-- `content/` — the Obsidian vault and the only place notes live (inlined note illustrations in `content/illustrations/`; `[^1]` footnotes render natively, styled in `.prose` in `site.css`): every `.md` at any depth is a note, except in folders starting with `_` or `.` (`_templates/note.md`, `.obsidian/`); pasted images go to `attachments/`.
-- `blood/` — the same site in Blood, and the one Cloudflare serves (own README and tests). Reads `content/` and `public/`; its `data/`, `styles/`, `scripts/` are copies of what `src/` holds, so a change to `src/` has to be made there too.
-- `worker/` — `index.ts` routes `/api/wallet`; `json-post.ts` is the shared same-origin/JSON/rate-limit/8 KB gate.
-- `scripts/` — local Wallet tooling (`wallet-credentials.ts`, `dist-assets.ts`), `notes.ts` (the `notes` command), `git-hooks/pre-commit`.
-- `tests/` — unit/build tests; `tests/browser/` Playwright; `tests/quality/` SEO/AEO/readability/styling verifiers over `dist/`.
+- `src/styles/site.css` — the look of every page; rules in `design.md`, spec in `design-directions/the-net-site.md`. Only the home page
+  (`src/pages/index.astro`) and `CopyLink.astro` have styles of their own.
+- `src/pages/` — routes only. Home is a letter held by a moving net, with no header, footer or search.
+- `src/home/` — `net.ts` (rope simulation, build and browser), `drawings.ts` (beads, the still net, preview pictures), `page.ts`
+  (the net's states, previews, "the internet" popover).
+- `src/site/` — `site.ts` (name, URL, profiles, `roles`, `absoluteUrl`, `isIndexed`), `sections.ts` (header, footer, search and llms.txt
+  links), `structured-data.ts`, `format.ts` (`curl`, dates), `theme.ts`.
+- `src/notes/` — `publishing.mjs` (`noteHref`, draft rule), `notes.ts` (`getNotes`, links, reading time), `series.mjs` (which bead a series
+  has), `cover.ts` (covers and banners), `graph.ts` (layout of the note graph), `share-card.ts` (og:image). Markdown plugins:
+  `wikilinks.mjs`, `obsidian.mjs` (callouts, highlights, comments, embeds, inlined `.svg`), `frames.mjs` (scrolling frames for tables and
+  code), `diagrams.mjs` + `netfig.mjs` (mermaid → figures; `%% animate` makes one that can play).
+- `src/components/` — note page parts: `ReadingGuide`, `NoteGraph`, `NotePreviews`, `PlayFigures`, `CopyCode`, `ContactCta`; `site/` has
+  header, footer, search, theme button and `HubMark` (the site's mark).
+- `src/search/`, `src/pocket-card/`, `src/swatchbook/`, `src/printables/` — each feature's data and logic.
+- `content/` — the Obsidian vault: every `.md` is a note, except in folders starting with `_` or `.`.
+- `blood/` — the same site in Blood, and the one visitors see (own README and tests). Its `styles/`, `scripts/`, `data/` are copies.
+- `worker/` — `/api/wallet` behind a shared same-origin/JSON/rate-limit gate. `scripts/` — `notes` command, Wallet tooling, git hook.
+- `tests/` — unit/build; `tests/browser/` Playwright; `tests/quality/` SEO/readability/styling verifiers over `dist/`.
 
 ## Entry points & data flow
-- Notes: Markdown in `content/` → `getNotes()` (published + newest first) → pages, `/rss.xml`, `/llms.txt`, `/search.json`, `/og/<id>.png`.
-- `SiteHead` owns the whole `<head>`: canonical from `absoluteUrl`, robots + JSON-LD from `isIndexed`; the sitemap filter in `astro.config.mjs` uses the same `isIndexed`; `robots.txt` is generated from `site.url`.
-- Forms: Pocket Card → `POST /api/wallet` (signs a pkpass).
+- `content/*.md` → `getNotes()` (published, newest first) → pages, `/rss.xml`, `/llms.txt`, `/search.json`, `/og/<id>.png`.
+- `SiteHead` owns the `<head>`; canonical, robots and sitemap all come from `absoluteUrl` / `isIndexed`.
+- Pocket Card → `POST /api/wallet` (signs a pkpass).
 
 ## Conventions & gotchas
-- Covers: every published note needs its own drawing in `drawn` in `src/notes/cover.ts` and again in `blood/cover.blood` (card, banner, og:image). No fallback: the build throws for a published note without one (`NOTES_ALLOW_MISSING_COVER=1` is for test fixtures only). Drafts need none until published.
-- Notes are written in Obsidian (vault = `content/`, `NOTES_DIRECTORY`). The file name is the title (`noteTitle`; a `title` property overrides it) and the address (`noteId`: "My Note.md" → `/notes/my-note`; a `slug` property pins it). `author` defaults to the site owner; `pubDate` is written by `bun run notes publish` on first publish, is today in local previews, and a published note without one fails the build on CI (`withNoteDefaults`). Tests read notes through `tests/note-files.ts`, never by file name. A `[[link]]` to a draft or unwritten note renders as plain text, not an error. `draft: true` keeps a note off the site; `%%comments%%` are stripped from pages, search, RSS and llms.txt.
-- Garden features on note pages: `NoteStage.astro` (growth stage from the optional `stage` frontmatter: seedling/budding/evergreen; "Planted" = `pubDate`, "Last tended" = `lastRevised()`), `NoteGraph.astro` (one graph component, every note named by its `short` frontmatter (else the title): with `here`, the note and its direct neighbours, 320×320 in the rail; without, every note, only on the notes list from 901px, drawn once per layout (580×400 from 1180px, 420×340 below; CSS shows one so names stay 15px); only the hub's name is always drawn, every other note's name sits in the `.names` layer and shows while that note is pointed at or focused (so it scales with any number of notes); each name is placed clear of the hub's name and clamped inside the frame, and may overlap other names since only one shows at a time; notes are coloured by their `series` frontmatter (`--series-1..3` in `site.css`, biggest series first, no key under the drawing; no series = ink); the graph of every note zooms (pinch, ⌘/Ctrl+scroll, Safari gesture events, or the − + ⛶ bar overlaid in the drawing's bottom-right corner, which `noteGraph`'s `reserve` option keeps clear of notes and names by trying mirrored/turned layouts and off-centre fits) and pans by drag once zoomed: `.world` takes the transform and every `.pin` is scaled back about its note so dots and names stay at size; names fade in (most-linked from 1.5×, all from 2.2×) and are re-placed client-side like map labels (own spot, then right/left/below/above; a name with no free spot waits as `.crowded`); link lines use `--graph-line` for 3:1; the hub (most-linked note, or `here`) is solid with rings; node targets ≥44px; hover lighting is mouse/keyboard only so a tap opens the note; layout and label placement from `noteGraph` in `src/notes/graph.ts`, a d3-force simulation run at build time), `NotePreviews.astro` (hover cards for `.prose a.wikilink` and graph nodes, which open beside the drawing and stay closed when there is no room; built with the page, mouse and keyboard only).
-- After changing the note schema in `src/content.config.ts`, the dev server can serve stale note data: stop it, delete `.astro/data-store.json` and `node_modules/.astro/data-store.json`, start again.
-- Never build URLs by hand: `noteHref`, `absoluteUrl`.
-- New app or page: add it to `src/site/sections.ts`; mark it unindexed in `site.ts` if search engines should skip it.
-- The site's one call to action is getting in touch: `ContactCta.astro` (email button + copy email) closes every note; the About introduction carries the same button, and the home page's letter gives the address with a copy button. The button is `ContactButton.astro` and `contact_button` in `blood/frame.blood`; it opens a `mailto:` until there is a new booking page, so change both then.
-- Font checker: `bun run fonts` (`tests/browser/fonts.spec.ts`) crawls every linked page on desktop and phone and fails on any text that fits no role in `tests/browser/type-roles.ts` (typeface, size, weight, line height, letter spacing). It runs with `test:browser`. Small text is always Geist; the serif is 18px and up, weight 400 only. Mark drawings of other things with `data-type-drawing`.
-- `[hidden]` is enforced globally in `site.css`; type scale is one size per role (browser tests enforce it): 15px all interface text, 22px reading text and intros (18px on phones), 28px note section headings, 44px page titles; the home page has its own roles (`home: true` in `type-roles.ts`). Form fields stay 16px so phones don't zoom.
-- Geist Serif ships as one weight (400): bold or light serif text will not render. Note bodies use the `Geist Serif Text` name (same file, declared 400) so the browser synthesises bold there.
-- The notes index (`src/pages/notes/index.astro`) is a catalogue (styles `.cat`, `.cat-row`, `.cat-side` in `site.css`): one line per note (date, series dot, title; no reading time), newest first, grouped by month, with no filter (every note is on AI security). From 901px the graph of every note (`NoteGraph`) sits sticky beside the list in a column as wide as the drawing shown (580px, or 420px below 1180px); a line and its note light each other through `a[data-graph-link]`, by mouse or keyboard. Below 901px the graph is hidden and each line shows its description. Series order and colour slots come from `noteSeries` in `src/notes/notes.ts`, shared with the graph.
-- Note pages (`src/pages/notes/[slug].astro`) are a 680px text column on the left with a 320px sticky rail on the right (contents list first): 22px serif body on desktop, 18px under 760px; The rail also holds the local graph and one "Linked notes" list (links in either direction, never split into to/from); under 1000px only that list remains, below the note.
-- Motion lives in the "Motion" block of `site.css`: every link and button already transitions colour, `translate` and `scale` (curves `--ease-out`, `--ease-spring`), so a component only sets the hover or pressed value. Nothing over 300ms except the home page's net, sagging words and preview card (tested); hover must not change the size of header controls (tested). `ReadingGuide.astro` marks the section being read (`.on`, `.past`).
-- Every page sits in one 1180px frame (`.page`) with the same `.page-head` (64px above, 48px below), `h1.title` and `.lede` (22px serif). Don't give a page its own width or header spacing. The home page is the one exception. Section headings are `.sec-label h2`, `.g-kind` or `h2.sec-h` (all 22px Geist 600, 16px under 760px).
-- Dependency pins and overrides (TypeScript 6, `minimatch`, `@emnapi/*`) are explained in `docs/dependency-maintenance.md`; read it before upgrading.
-- Unit tests run sequentially (`fileParallelism: false`) because two of them run full Astro builds.
+- **A change to `src/` has to be made in `blood/` too.** `styles/site.css` and `styles/home.css` are copies, `scripts/*.js` are the page
+  scripts run through TypeScript, and markup is written again in `*.blood`. The two builds give the same HTML, tag for tag.
+- After changing the note schema, a Markdown plugin or an inlined SVG, delete `.astro/data-store.json` and
+  `node_modules/.astro/data-store.json`: both builds and the dev server reuse old note HTML.
+- Every published note needs a cover in `src/notes/cover.ts` and `blood/cover.blood`, or the build throws.
+- A note's file name is its title and address (`title` / `slug` override); `notes publish` writes `pubDate`. A `[[link]]` to a draft is
+  plain text. Titles are curled (`curl`) wherever they show, but stay straight in search, feeds and structured data.
+- Series, shapes and colours: a series keeps one bead everywhere; three are defined. Red is only for failure.
+- Nothing in a note moves until "Play the drawing"; nothing outside the home page takes over 300ms (tested).
+- Every text must fit a role in `tests/browser/type-roles.ts` (`bun run fonts`); mark drawings of other things `data-type-drawing`.
+  Colour literals go in the tokens, or the allowlist in `tests/quality/styling.test.ts`.
+- `paper-mono-reading.woff2` is used only by the share images, not by pages.
+- The graph's focus listeners are on `.stage`, not the `<svg>`: Chromium makes an svg that listens for focus a Tab stop. Its layout keeps
+  a corner clear for the zoom buttons (`reserve`), so change both together.
+- `touch-action` goes on an `<svg>`, never a shape inside it: Chromium ignores it there.
+- Never build URLs by hand: `noteHref`, `absoluteUrl`. New page or app: add it to `sections.ts` (and `blood/site.blood`).
+- The one call to action is an email button (`ContactButton.astro`, `contact_button` in `blood/frame.blood`).
+- Dependency pins are explained in `docs/dependency-maintenance.md`. Unit tests run one file at a time because two build the site.

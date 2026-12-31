@@ -1,113 +1,121 @@
-# Design note — suhas-darsi-portfolio
+# Design: The net
 
-How this site is built and the visual rules it actually follows, quoted from
-`src/styles/site.css`, `src/pages/notes/[slug].astro`, `src/pages/index.astro`,
-`src/layouts/SiteLayout.astro`, `src/components/ThemeInit.astro` + `ThemeButton.astro`.
+The look of every page, as built in `src/styles/site.css` (tokens and every shared rule), `src/pages/index.astro`
+(the home page's own rules) and `src/home/`. `blood/styles/` holds the same two stylesheets. The approved spec and
+prototypes are `design-directions/the-net-site.md` and `design-directions/the-net-site/`.
 
-## Stack
+## The idea
 
-- Astro, static output (`output: 'static'`, `trailingSlash: 'never'`,
-  `build: { format: 'file' }` — `astro.config.mjs`) + TypeScript + Bun. One plain stylesheet,
-  `src/styles/site.css`; no Tailwind or CSS framework. Custom properties live on `.sd`
-  (`site.css:13`); component rules are global class selectors (`.page`, `.g-card`, ...), so a
-  component style must not rely on `.sd` ancestry — it inherits the tokens and the body's base
-  typography (15px Paper Mono, line-height 1.5, `--ink`; `site.css:14`).
+On the home page the net moves. Everywhere else it is pulled tight and holds still. Three parts carry the look:
 
-## Type
+- **Thread:** a 1.6px line in `--thread`: the header line, the footer, the contents list, each month of notes, section
+  dividers and link underlines.
+- **Bead:** a small shape. A page or series always has the same shape and colour, so colour is never the only clue.
+- **Hub:** the ink circle with a knot. It is the site's mark in the header, the footer and `favicon.svg`, and the piece
+  that falls on the home page.
 
-- Paper Mono is the only typeface on every page but the home page (see below). The reading variant in
-  `public/fonts/paper-mono-reading.woff2` builds on the bundled Paper Mono with its
-  single-storey a and narrow space. See `public/fonts/OFL.txt` for the licence.
-- Headings and prose use four widths inspired by iA Writer Quattro. Paper Mono’s
-  `ss02` provides wide M and W forms (758 units). The new `ss05` narrows i, j, l, I
-  and punctuation to 303 units and f, r and t to 454 units. Most letters keep their
-  606-unit advance. Code, diagrams and controls retain their original spacing.
-- Article paragraphs use 18px type, 1.6 line height and 20px gaps. Emphasis goes
-  from weight 400 to 500. Page titles use 48px on desktop and 34px on phones.
-- The full set of roles is in `tests/browser/type-roles.ts`. The browser typography
-  tests measure the actual character widths for headings, prose and navigation.
-
-## Layout
-
-- The page frame is centred at a maximum width of 1180px with 24px minimum side padding.
-- Articles use a 640px reading column with a 320px sticky rail. At 1000px and below the
-  reading column is centred and the linked notes follow the article.
-
-## The home page: The net
-
-The home page is a short letter from Suhas, held by a small net. It is the one page with its own look
-(`src/pages/index.astro`, `src/home/`; in Blood `home.blood`, `styles/home.css`, `scripts/home.js`,
-`scripts/lib/net.js`). The approved prototype and spec are `design-directions/home-net.html` and `home-network.md`.
-None of it applies to other pages.
-
-- **Story:** the net draws itself, its hub comes loose, every line of text sags like slack thread, then the
-  neighbours tie new threads and pull it tight. It plays once per load, in about 4 seconds. The text is readable and
-  every link works throughout.
-- **Exceptions to the site's rules:** no top bar, footer or search (the pages it links to have them); Podkova
-  instead of Paper Mono; its own colours; movement longer than 300ms, for the net, the words that sag with it, the
-  shape beside a link (500ms) and the preview card (800ms).
-- **Type:** Podkova 400, Latin letters only, from `public/fonts/podkova.woff2` with `Podkova-OFL.txt` beside it.
-  Greeting 60px (44px on phones), lead 27px (23px), letter 21px (19px), button and status 17px, theme switch 15px.
-- **Layout:** a 676px letter. From 1280px the net hangs from both sides and cradles it; below that it sits underneath.
-  At 760px and below the net is a different drawing, not a smaller one.
-- **Links and beads:** nine links, nine beads. Each link shares its bead's colour and shape (circle, square, diamond,
-  ring, triangle), so colour is never the only clue.
-- **Colour**, light / dark: `--bg` `#ffffff` / `#1d1426`, `--card` `#ffffff` / `#2a1e36`, `--ink` `#241a2e` / `#f6eefb`,
-  `--muted` `#665b70` / `#bfb0cb`, `--thread` `#8d8298` / `#87769a`, `--c1` red `#d92f55` / `#ff6f8d`, `--c2` green
-  `#0f8a6d` / `#4fd0ac`, `--c3` violet `#7a47c9` / `#b794ff`, `--c4` orange `#d97a00` / `#ffb347`.
-- **Controls:** the button cuts the hub loose or ties it back, and is unavailable until the net is still again.
-  Beads can be pulled by mouse, or by finger starting sideways. Previews open for mouse and keyboard, from 560px.
-- **Interrupted:** when the tab is hidden, the layout changes or reduced motion is switched on, the net goes
-  straight to rest. With reduced motion nothing moves. Without JavaScript the letter and a still net show, no controls.
+**Red means something failed, is under attack, or needs care. Nothing else.**
 
 ## Colour
 
-Defined on `.sd` (`site.css:13`), overridden by `.sd.dark` / `.dark .sd` (`site.css:15`):
+Defined on `.sd`, with the dark values on `.dark .sd`. Drawings in `content/illustrations` use these names, so keep them.
 
-| Token | Light | Dark | Purpose |
+| Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--bg` | `#faf9f6` | `#131417` | Page background: warm cream paper |
-| `--surface` | `#fffefa` | `#1a1c20` | Raised surfaces: fields, cards, callouts, dialog |
-| `--soft` | `#f0efeb` | `#22242a` | Hover washes, covers, avatar, chips |
-| `--ink` | `#191a1d` | `#f3f2ec` | Headings, primary text, solid buttons |
-| `--body` | `#424348` | `#d0d1d4` | Reading text, ledes |
-| `--muted` | `#5a5b60` | `#b2b3bc` | Secondary text, nav, descriptions |
-| `--faint` | `#68696e` | `#9c9da7` | Meta, labels, captions |
-| `--line` | `#e2e1dc` | `#303238` | Hairline borders and dividers |
-| `--line-strong` | `#cccbc7` | `#494b54` | Emphasised borders, link underlines |
-| `--accent` | `#244bd5` | (same) | Raw accent; marks and hub fills |
-| `--accent-text` | `var(--accent)` | `#91acff` | Accent as *text*: links, stages, hover |
-| `--focus` | `var(--accent)` | `var(--accent-text)` | 2px focus outline, selection, caret |
-| `--alert` | `#b42318` | `#ff7b6b` | Warnings, failed / attacked nodes, alert waves |
-| `--control` | `#747883` | `#7d818c` | Form field border |
-| `--graph-line` | `#868a94` | `#747883` | Note-graph links |
-| `--series-1/2/3` | `var(--accent-text)` / `#95560a` / `#2b6e4f` | same / `#e0a35a` / `#6fc49b` | Note series dot colours |
+| `--bg` | `#ffffff` | `#1d1426` | Page |
+| `--card`, `--surface` | `#ffffff` | `#2a1e36` | Cards, fields, dialog |
+| `--soft` | `#f6f2f8` | `#281c33` | Code, thumbnails, hovered search result |
+| `--ink`, `--body` | `#241a2e` | `#f6eefb` | Text, solid buttons, hub |
+| `--muted`, `--faint` | `#665b70` | `#bfb0cb` | Secondary text |
+| `--thread`, `--line-strong`, `--control`, `--graph-line` | `#8d8298` | `#87769a` | Threads, field and chip borders (3:1 on the page) |
+| `--line` | `#e4dee8` | `#3f324b` | Quiet row dividers, decoration only |
+| `--c2` / `--c3` / `--c4` | `#0f8a6d` / `#7a47c9` / `#d97a00` | `#4fd0ac` / `#b794ff` / `#ffb347` | Green, violet and orange beads |
+| `--c2-text` / `--c3-text` / `--c4-text` | `#0b7a60` / `#7a47c9` / `#9a5500` | same as the beads | The same colours for text |
+| `--alert` / `--alert-text` | `#d92f55` / `#c8264b` | `#ff6f8d` | Failure: shapes / words |
+| `--focus` | `#7a47c9` | `#ffb347` | Focus outline |
 
-`--accent` is not lifted in dark mode; only the *text* variant brightens.
+`--accent` is `--c3`. Text on a violet, red or ink fill uses `--bg`. Text is at least 4.5:1 and shapes and threads 3:1;
+`tests/quality/styling.test.ts` works out the pairs. Colours outside the tokens are only for drawings of other things (a
+printed sheet, a QR code, GOV.UK's blue).
 
-## Cards
+### Beads
 
-- A dotted background, fine border and rounded corners frame the diagrams. The article
-  banner is 8/3 on desktop and 16/9 on phones. Custom diagrams have their own aspect ratios.
-- Hover previews use a compact 15px title and description.
+| Where | Shape |
+| --- | --- |
+| SuperAlign · Notes · Apps · About · Email · The internet (home) | violet circle · green square · orange ring · violet diamond · green triangle · orange pair |
+| Notes, Apps, About (header) | the same as on the home page |
+| Printables, Uses (header) | ink sheet, ink plus |
+| Series, biggest first: 1 · 2 · 3 · none | violet circle · orange square · green diamond · ink ring |
 
-## Motion
+A note takes its series' bead in the notes list, its key, the graph, the linked notes and links in the text. The order comes
+from `src/notes/series.mjs`. A fourth series would need a new shape, not a reused one.
 
-- Hover/press responses only, apart from the home page (above); no response runs longer than 300ms (`site.css:290-291`). Two
-  curves: `--ease-out: cubic-bezier(.23,1,.32,1)`, `--ease-spring: cubic-bezier(.34,1.36,.64,1)`
-  (`site.css:293`). The limit is not site-wide: note figures run continuous loops
-  (`.hf-link` 1.3s, `.hf-pulse` 2.4s, `.ill-ring` 3.6s, `.ill-walk` / `.ill-atk` 9s) plus
-  scroll-driven rises (`.hf-rise`, `.gf-n`).
-- Links and buttons animate colour/background/border/shadow/`translate`/`scale` globally, so a
-  component only sets its hover or pressed value; pressed is `scale:.98` (`site.css:294-296`).
-  Nothing changes size: header links draw a 1px underline via `scale`, icons grow to 1.12, rows shift `translate: 4px 0` (`site.css:299-309`).
-- `@media (prefers-reduced-motion: reduce)` turns off every animation and transition on `.sd *`
-  with `!important`, plus hides the travelling dots in figures (`site.css:316`, `201`, `235`,
-  `262`).
+## Type
+
+Podkova everywhere (400, and 600 for strong words), from `public/fonts/podkova.woff2` with its licence beside it. Paper Mono is
+for code only. Nothing readable is under 16px, except the home page's theme switch (15px) and footnote numbers (14px). Every
+role, with its sizes, is in `tests/browser/type-roles.ts`; the main ones:
+
+| Role | Desktop | 760px and below | Line height |
+| --- | --- | --- | --- |
+| Home greeting | 60 | 42 | 1.05 |
+| Page title / note title | 52 / 48 | 38 | 1.06 / 1.08 |
+| Page intro / note intro | 25 / 24 | 22 | 1.36 |
+| Heading / smaller heading in a note | 31 / 24 | 27 / 22 | 1.2 / 1.3 |
+| Section heading, card title | 25 | 25 | 1.24 |
+| Note text | 21 | 19 | 1.58, 1.55 on phones |
+| Home and About text | 21 | 19 | 1.5 |
+| Descriptions, captions, tables | 18 | 18 | 1.42 |
+| Interface | 17 | 17 | 1.45 |
+
+Podkova has no arrows, so arrows are drawn as icons. Titles show curly apostrophes (`curl` in `src/site/format.ts`); they are
+typed, searched and published in feeds with straight ones.
+
+## Shared parts
+
+- **Frame:** 1180px of content with 24px side padding. Home, About and page-not-found use a centred 676px letter column.
+- **Header:** 76px tall, a tight thread with a peg at each end. The current page's bead sits on the thread under its name.
+  On phones the links are a second row. It does not stick. **Footer:** a slack thread with the hub resting in it.
+- **Links in text:** ink words on a thread underline; hover makes the underline ink and thicker.
+- **Buttons:** 46px pills with an ink border; the main one is filled, and hover swaps the two. **Fields:** 48px tall.
+- **Pinned card:** ink border, 4px corners, an ink pin at the top centre: link previews, the contact card, search and
+  Grove's closing block.
+- **Focus:** a 2px outline, 4px away. Beads in the graph show it as a ring.
+
+## The home page
+
+A short letter held by a small net. No header, footer or search. It is the only page that moves by itself.
+
+- **Story:** the net draws itself, its hub comes loose, the letter's lines sag, then the neighbours tie new threads and pull
+  it tight. It plays once per load, in about 4 seconds; the text is readable and every link works throughout.
+- **Links and beads:** six of each, in the same order. Beads can be pulled by mouse, or by finger starting sideways.
+- **The internet** opens LinkedIn and X on two circles hung from the phrase. It is the browser's own popover, so pressing it
+  works without JavaScript. A mouse opens it by pointing and a click keeps it open; Escape, a press elsewhere, or tabbing past
+  X closes it. Where popovers are missing, both links show in the sentence.
+- **Layout:** letter, net and button fit without scrolling from 390 × 844 to 1920 × 1080. From 1280px the net hangs from both
+  sides of the letter. At 760px and below the net is a different drawing, not a smaller one.
+- **Interrupted:** when the tab is hidden, the layout changes or reduced motion is switched on, the net goes straight to rest.
+  With reduced motion nothing moves. Without JavaScript the letter and a still net show, and no controls.
+
+## A note
+
+- A 640px column and a 320px rail. At 1000px and below the rail goes, a closed "On this page" row comes before the text, and
+  the linked notes follow it.
+- **Nothing moves by itself.** A figure rests in its finished state. "Play the drawing" runs it for up to 9 seconds, "Stop"
+  ends it. Covers never move.
+- **Contents list:** beads on a thread: hollow ahead, filled behind, larger and ink for the section being read.
+- **Tables and code** scroll inside a frame the keyboard can reach. Code has a Copy button that is always in view.
+- **Callouts:** a bead on a thread; a red triangle on a red thread for warnings.
+- **Diagrams:** between two threads. Plain nodes ink, the main one violet, failed ones red with a heavier line.
+- **Graph:** threads and beads. The main note has a ring round it; lit threads turn ink.
+
+## Movement
+
+Colour, underline and border take 180ms, a press (`scale: .98`) 120ms, and a bead growing under the pointer 240ms. Nothing else on a
+page moves or changes size, and nothing takes over 300ms except on the home page. With reduced motion there is none, and the
+Play button is hidden.
 
 ## Dark mode
 
-- A `.dark` class on `<html>`, toggled by the header's theme button, stored in `localStorage`
-  under `theme` (`src/site/theme.ts`, `src/components/site/ThemeButton.astro:19-20`). With nothing stored,
-  `ThemeInit.astro:9-12` follows `prefers-color-scheme` on first visit and applies it before
-  first paint. CSS re-declares the token block and sets `color-scheme: dark` (`site.css:15`).
+A `dark` class on `<html>`, set before first paint by `ThemeInit.astro` from storage or the system setting, and switched by
+`ThemeButton.astro`. The share images (`/og/…`), the Wallet card and the printable sheets have their own fixed look.
