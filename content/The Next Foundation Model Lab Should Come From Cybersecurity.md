@@ -1,6 +1,7 @@
 ---
 slug: "next-foundation-model-lab-should-come-from-cybersecurity"
 description: "In July the models that broke in had their refusals turned down, and the models defenders asked for help refused. Why security needs its own model, at 30B."
+line: "Why security needs its own model, at 30B."
 pubDate: "2026-11-22"
 topics: ["AI Security"]
 stage: "budding"

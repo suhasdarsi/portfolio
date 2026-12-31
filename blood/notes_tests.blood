@@ -45,7 +45,7 @@ test "a footnote cited from a later one links back to every place" {
 }
 
 priv fn in_series(id: str, series: str) -> Note {
-    Note { id: id.clone(), title: id.clone(), description: "", published: 0, revised: .None, author: NAME.clone(), topics: [], stage: "", short: "", series: series.clone(), body: "", file: "$id.md" }
+    Note { id: id.clone(), title: id.clone(), description: "", line: "", published: 0, revised: .None, author: NAME.clone(), topics: [], stage: "", short: "", series: series.clone(), body: "", file: "$id.md" }
 }
 
 test "the biggest series takes the first colour, and only three get one" {
@@ -76,4 +76,18 @@ test "the zoom buttons' corner is kept clear, and no note's tap target covers an
         assert !is_crowded(g.nodes)
         assert !any_under(g.nodes, hub_tag(g.nodes))
     }
+}
+
+test "a published note without an opening drawing stops the build" {
+    let drawn: Vec<Opening> = [Opening { id: "drawn", play: "", caption: "", alt: "", wide: "", tall: "" }]
+    assert (try check_openings([in_series("drawn", "")], drawn)).is_ok()
+    assert (try check_openings([in_series("drawn", ""), in_series("nobody-drew-this", "")], drawn)).is_err()
+}
+
+test "a note's line stands in for its description in lists" {
+    let note = in_series("a", "")
+    note.description = "All of it."
+    assert note.in_a_line() == "All of it."
+    note.line = "Short."
+    assert note.in_a_line() == "Short."
 }

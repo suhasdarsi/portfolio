@@ -1,5 +1,6 @@
 ---
 description: "I redesigned this site with AI agents. The design artifact set the target. Verifiers made the result reliable, and they are the part I’d build first next time."
+line: "The artifact set the target. Verifiers made the result reliable."
 pubDate: "2026-11-03"
 topics: ["Building with AI"]
 stage: "budding"

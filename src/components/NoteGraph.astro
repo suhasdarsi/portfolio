@@ -1,7 +1,7 @@
 ---
 // The graph of notes, used two ways. The hub's name is always shown; every other note's name appears when it is
 // pointed at or tabbed to, and every note is named by its link. On a note (`here`), it is that note and only the notes
-// linked with it, in the rail. Without `here` it is every published note, drawn once per layout of the notes list so the names
+// linked with it, after the text. Without `here` it is every published note, drawn once per layout of the notes list so the names
 // stay at interface size; CSS shows the one that fits.
 // Each note is a link to it. The hub (the most-linked note, or the note being read) has a ring round it.
 // Pointing at a note with a mouse, or tabbing to it, lights its links and fades the rest; a tap just opens the note.
@@ -31,11 +31,12 @@ const reserve = { width: 141, height: 53 };
 const drawings: { name: string; graph: NoteGraph }[] = here
   ? [{ name: 'local', graph: noteGraph(ids, links, { width: 320, height: 320, here: here.id, labels }) }]
   : [
-    // One drawing per layout, each shown at the size it was laid out for: the notes list's two columns at full width (1180px and
-    // up) and the narrower one (901 to 1179px). Below that the notes list hides the graph.
-    { name: 'wide', graph: noteGraph(ids, links, { width: 580, height: 400, labels, reserve }) },
+    // One drawing per layout, each shown at the size it was laid out for: beside or below the list, and on phones (480px and below).
     { name: 'medium', graph: noteGraph(ids, links, { width: 420, height: 340, labels, reserve }) },
+    { name: 'small', graph: noteGraph(ids, links, { width: 320, height: 400, labels, reserve }) },
   ];
+// In the graph of every note the hub comes last, so its name is above its neighbours' targets and a tap on it opens the hub.
+const inOrder = (nodes: NoteGraph['nodes']) => (here ? nodes : [...nodes.filter((node) => !node.hub), ...nodes.filter((node) => node.hub)]);
 const { hidden } = drawings[0].graph;
 // A named note's link starts with the name shown on the drawing, so voice control ("click Small worlds") finds it,
 // then gives the full title.
@@ -71,7 +72,6 @@ const tag = (node: NoteGraph['nodes'][number]) => { const box = node.label?.pill
 
 {drawings[0].graph.nodes.length > (here ? 1 : 0) && (
   <nav class="graph" aria-label={here ? 'Graph of linked notes' : 'Graph of all notes'}>
-    {here && <span class="eyebrow">Graph</span>}
     <div class:list={['stage', { zoomable }]}>
     {drawings.map(({ name, graph }) => {
       return (
@@ -79,7 +79,7 @@ const tag = (node: NoteGraph['nodes'][number]) => { const box = node.label?.pill
           {/* Zooming scales this layer; every `.pin` is scaled back about its note, so beads and names keep their size. */}
           <g class="world">
           {graph.edges.map((edge) => <path class="edge" d={edge.d} data-a={edge.a.id} data-b={edge.b.id} vector-effect="non-scaling-stroke" />)}
-          {graph.nodes.map((node) => {
+          {inOrder(graph.nodes).map((node) => {
             const { tag: Bead, shape } = bead(node);
             const name = node.hub && node.label && (
               <text x={node.label.x} y={node.label.y} text-anchor={node.label.anchor} aria-hidden="true">

@@ -1,0 +1,16 @@
+---
+// The drawing a note opens with, and the line under it. The stylesheet shows one of its two layouts. PlayOpening adds the
+// controls to the ones a reader can play with.
+import type { Opening } from '../notes/openings';
+
+interface Props {
+  opening: Opening;
+}
+const { opening: { play, caption, alt, wide, tall } } = Astro.props;
+---
+
+<figure class="opening" data-play={play}>
+  <svg class="open-wide" viewBox="0 0 680 360" role="img" aria-label={alt} set:html={wide} />
+  <svg class="open-tall" viewBox="0 0 288 330" role="img" aria-label={alt} set:html={tall} />
+  <figcaption>{caption}</figcaption>
+</figure>

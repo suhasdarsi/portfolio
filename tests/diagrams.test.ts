@@ -19,6 +19,13 @@ test('a hub pointing at three or more nodes is drawn as an accessible animated S
   expect(html).toContain('<figcaption class="caption">Illustration caption</figcaption>');
 });
 
+test('a hexagon loses both pairs of braces', () => {
+  const html = render('flowchart LR\n  V{{Revoke signal}} --> A{Really?}');
+  expect(html).toContain('>Revoke signal<');
+  expect(html).toContain('>Really?<');
+  expect(html).not.toMatch(/[{}]/);
+});
+
 test('other flowcharts keep the box layout', () => {
   expect(render('flowchart LR\n  H((Hub)):::hub --> a[One] & b[Two]')).toContain('class="fig-panels"');
   expect(render('flowchart LR\n  H((Hub)) --> a[One] & b[Two] & c[Three]')).toContain('class="fig-panels"');

@@ -8,10 +8,12 @@ import CopyLink from '../../components/CopyLink.astro';
 import NoteGraph from '../../components/NoteGraph.astro';
 import NotePreviews from '../../components/NotePreviews.astro';
 import NoteStage from '../../components/NoteStage.astro';
+import Opening from '../../components/Opening.astro';
 import PlayFigures from '../../components/PlayFigures.astro';
+import PlayOpening from '../../components/PlayOpening.astro';
 import ReadingGuide from '../../components/ReadingGuide.astro';
-import { noteBanner, noteCover } from '../../notes/cover';
-import { getNoteLinks, getNotes, lastRevised, noteHref, noteSeries, readingTime as noteReadingTime, type Note, type NoteLinks } from '../../notes/notes';
+import { noteOpening } from '../../notes/openings';
+import { getNoteLinks, getNotes, lastRevised, noteHref, noteLine, noteSeries, readingTime as noteReadingTime, type Note, type NoteLinks } from '../../notes/notes';
 import { curl, formatDate } from '../../site/format';
 import { noteImageAlt, shareImage } from '../../site/share-image';
 import { absoluteUrl, site } from '../../site/site';
@@ -29,7 +31,6 @@ export async function getStaticPaths() {
         post,
         links,
         byId,
-        cover: noteCover(post.id),
         newer: posts[index - 1],
         older: posts[index + 1],
         linksTo: linksTo.map((id) => byId.get(id)!),
@@ -45,16 +46,15 @@ interface Props {
   /** The link graph and every published note, for the local graph and the hover previews. */
   links: Map<string, NoteLinks>;
   byId: Map<string, Note>;
-  /** SVG markup for the note's cover diagram. */
-  cover: string;
   newer?: Note;
   older?: Note;
   linksTo: Note[];
   linkedFrom: Note[];
 }
 
-const { post, links, byId, cover, newer, older, linksTo, linkedFrom } = Astro.props;
+const { post, links, byId, newer, older, linksTo, linkedFrom } = Astro.props;
 const { Content, headings } = await render(post);
+const opening = noteOpening(post.id);
 const printable = printableFor(post.id);
 const href = (note: Note) => noteHref(note.id);
 const updatedDate = lastRevised(post);
@@ -109,85 +109,84 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
   current="notes"
   jsonLd={structuredData}
 >
-  <div class="reading">
-    <div>
-    <article class="article" data-reader>
-      <header>
-        <div class="note-nav">
-          <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10" /></svg><span>Notes</span></a>
-          <span>{readingTime}</span>
-        </div>
-        <h1 class="title">{curl(post.data.title)}</h1>
-        {post.data.description && <p class="lede">{post.data.description}</p>}
-      </header>
+  <article class="article" data-reader>
+    <header>
+      <h1 class="title">{curl(post.data.title)}</h1>
+      <p class="lede">{post.data.description && `${post.data.description} `}<span class="when"><time datetime={pubDay}>{formatDate(post.data.pubDate, { year: true })}</time>{readingTime && `, ${readingTime}`}</span></p>
+    </header>
 
-      {noteBanner(post.id)
-        ? <span class="g-cover banner has-lanes" set:html={noteBanner(post.id)} />
-        : <span class="g-cover banner"><svg viewBox="0 0 320 220" aria-hidden="true" set:html={cover} /></span>}
+    {opening && <Opening opening={opening} />}
 
-      {printable && (
-        <p class="takeaway-hint">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M7 14h10v7H7z" /></svg>
-          <span>Comes with a <b>printable {printable.kind.toLowerCase()}</b> you can fill in or take to the meeting.</span>
-          <a href="#takeaway">Jump to it</a>
-        </p>
-      )}
+    {printable && (
+      <p class="takeaway-hint">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M7 14h10v7H7z" /></svg>
+        <span>Comes with a <b>printable {printable.kind.toLowerCase()}</b> you can fill in or take to the meeting.</span>
+        <a href="#takeaway">Jump to it</a>
+      </p>
+    )}
 
+    <div class="text">
       <ReadingGuide headings={headings} folded />
-
+      <ReadingGuide headings={headings} />
       <div class="prose">
         <Content />
       </div>
+    </div>
 
-      <footer class="note-foot">
-        <p class="g-meta">
-          <NoteStage stage={post.data.stage} />
-          <span>Planted <time datetime={pubDay}>{formatDate(post.data.pubDate, { year: true })}</time></span>
-          {tendedDate && <span>Last tended <time datetime={tendedDate.toISOString()}>{formatDate(tendedDate, { year: true })}</time></span>}
-        </p>
-        <div class="share" aria-label="Share this note" role="group">
-          <CopyLink url={canonicalUrl} />
-          <a class="tool" href={share.x} target="_blank" rel="noopener noreferrer">Share on X</a>
-          <a class="tool" href={share.linkedin} target="_blank" rel="noopener noreferrer" aria-label="Share on LinkedIn">LinkedIn</a>
-          <a class="tool" href={share.bluesky} target="_blank" rel="noopener noreferrer" aria-label="Share on Bluesky">Bluesky</a>
-        </div>
-      </footer>
+    <div class="end">
+      {neighbours.length > 0 && (
+        <section class="linked" aria-labelledby="linked-notes">
+          <h2 id="linked-notes">Linked notes</h2>
+          <NoteGraph notes={[...byId.values()]} links={links} here={post} />
+          <ul>
+            {neighbours.map((note) => (
+              <li><a class="link" href={href(note)}><i class="sdot" data-series={series.slot(note.data.series)}></i><span class="tt">{curl(note.data.title)}</span><span class="d">{noteLine(note)}</span></a></li>
+            ))}
+          </ul>
+          <p class="all"><a class="tlink" href="/notes#net">See every note as a net</a></p>
+        </section>
+      )}
 
       <ContactCta />
 
-      {(older || newer) && (
-        <nav class="pager" aria-label="More notes">
-          {older && <a class="linkcard" href={href(older)}><span class="k"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8H3M7 4L3 8l4 4" /></svg>Older</span><span class="t">{curl(older.data.title)}</span></a>}
-          {newer && <a class="linkcard newer" href={href(newer)}><span class="k">Newer<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8H13M9 4l4 4-4 4" /></svg></span><span class="t">{curl(newer.data.title)}</span></a>}
-        </nav>
-      )}
+      <div class="small">
+        <footer class="note-foot">
+          <p class="g-meta">
+            <NoteStage stage={post.data.stage} />
+            <span>Planted <time datetime={pubDay}>{formatDate(post.data.pubDate, { year: true })}</time></span>
+            {tendedDate && <span>Last tended <time datetime={tendedDate.toISOString()}>{formatDate(tendedDate, { year: true })}</time></span>}
+          </p>
+          <div class="share" aria-label="Share this note" role="group">
+            <CopyLink url={canonicalUrl} />
+            <a class="tool" href={share.x} target="_blank" rel="noopener noreferrer">Share on X</a>
+            <a class="tool" href={share.linkedin} target="_blank" rel="noopener noreferrer" aria-label="Share on LinkedIn">LinkedIn</a>
+            <a class="tool" href={share.bluesky} target="_blank" rel="noopener noreferrer" aria-label="Share on Bluesky">Bluesky</a>
+          </div>
+        </footer>
 
-      {isMe ? (
-        <a href="/about" class="byline">
-          <span aria-hidden="true" class="avatar">SD</span>
-          <span class="who"><span>{site.name}</span><span class="muted">Co-founder of {site.company.name}. Writes about how AI systems fail.</span></span>
-        </a>
-      ) : (
-        <p class="byline">{post.data.author}</p>
-      )}
-    </article>
+        {(older || newer) && (
+          <nav class="pager" aria-label="More notes">
+            {older && <a class="linkcard" href={href(older)}><span class="k"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8H3M7 4L3 8l4 4" /></svg>Older</span><span class="t">{curl(older.data.title)}</span></a>}
+            {newer && <a class="linkcard newer" href={href(newer)}><span class="k">Newer<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8H13M9 4l4 4-4 4" /></svg></span><span class="t">{curl(newer.data.title)}</span></a>}
+          </nav>
+        )}
+
+        {isMe ? (
+          <a href="/about" class="byline">
+            <span aria-hidden="true" class="avatar">SD</span>
+            <span class="who"><span>{site.name}</span><span class="muted">Co-founder of {site.company.name}. Writes about how AI systems fail.</span></span>
+          </a>
+        ) : (
+          <p class="byline">{post.data.author}</p>
+        )}
+      </div>
     </div>
-
-    <aside class="rail">
-      <ReadingGuide headings={headings} />
-      <NoteGraph notes={[...byId.values()]} links={links} here={post} />
-      {neighbours.length > 0 && (
-        <nav class="connected" aria-label="Linked notes">
-          <span class="eyebrow">Linked notes</span>
-          {neighbours.map((note) => <a href={href(note)}><i class="sdot" data-series={series.slot(note.data.series)}></i>{curl(note.data.title)}</a>)}
-        </nav>
-      )}
-    </aside>
-  </div>
+  </article>
 
   <Fragment slot="after">
     <CopyCode />
     <PlayFigures />
+    {opening?.play && <PlayOpening />}
     <NotePreviews notes={neighbours} />
   </Fragment>
 </SiteLayout>

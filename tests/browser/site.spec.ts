@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const note = '/notes/ai-as-the-ultimate-hub';
@@ -16,24 +16,51 @@ test('the notes list shows every note, newest first, with no filter to pick', as
   expect(dates).toEqual([...dates].sort().reverse());
 });
 
-test('on a wide screen the notes list has the graph beside it, and a line and its note light each other', async ({ page }) => {
+const sheet = (page: Page) => page.locator('.sheet > div:visible');
+const wide = (page: Page) => page.viewportSize()!.width > 900;
+
+test('beside the list is the drawing of the note last pointed at or tabbed to, and it stays in view', async ({ page }) => {
   await page.goto('/notes');
-  const graph = page.locator('.cat-graph .graph');
-  if ((page.viewportSize()?.width ?? 0) <= 900) {
-    // On a phone the list comes first and alone.
-    await expect(graph).toBeHidden();
-    await expect(page.locator('.cat-d').first()).toBeVisible();
+  const rows = page.locator('[data-note-id]');
+  const id = (n: number) => rows.nth(n).getAttribute('data-note-id');
+  if (!wide(page)) {
+    await expect(page.locator('.sheet')).toBeHidden();
+    await expect(page.locator('.views')).toBeHidden();
     return;
   }
-  const list = (await page.locator('.cat-list').boundingBox())!, box = (await graph.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(list.x + list.width);
-  // No reading times on the list.
-  await expect(page.locator('.cat-row').first()).not.toContainText('min');
+  await expect(sheet(page)).toHaveAttribute('data-for', (await id(0))!); // the newest, before anything is pointed at
+  const list = (await page.locator('.cat-list').boundingBox())!;
+  expect((await sheet(page).boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width);
+  await rows.nth(3).hover();
+  await expect(sheet(page)).toHaveAttribute('data-for', (await id(3))!);
+  // Leaving the list keeps the last one.
+  await page.getByRole('heading', { level: 1 }).hover();
+  await expect(sheet(page)).toHaveAttribute('data-for', (await id(3))!);
+  await rows.nth(1).getByRole('link').focus();
+  await expect(sheet(page)).toHaveAttribute('data-for', (await id(1))!);
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(sheet(page).locator('svg')).toBeInViewport({ ratio: 1 });
+  // Every note has its drawing.
+  expect(await page.locator('.sheet > div').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.for))).toEqual(await rows.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.noteId)));
+});
+
+test('the other view is the graph, where a line and its note light each other; on a phone the graph follows the list', async ({ page }) => {
+  await page.goto('/notes');
+  const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
+  if (!wide(page)) {
+    await expect(graph).toBeVisible();
+    const list = (await page.locator('.cat-list').boundingBox())!;
+    expect((await graph.boundingBox())!.y).toBeGreaterThan(list.y + list.height);
+    await expect(page.getByRole('heading', { name: 'Every note as a net' })).toBeVisible();
+    return;
+  }
+  await expect(graph).toBeHidden();
+  await page.getByRole('radio', { name: 'Every note as a net' }).check();
+  await expect(graph).toBeVisible();
+  await expect(page.locator('.sheet')).toBeHidden();
   const row = page.locator('.cat-row').first();
-  const href = await row.getAttribute('href');
-  const node = graph.locator(`svg.art:visible a[href="${href}"]`);
   await row.hover();
-  await expect(node).toHaveClass(/\blit\b/);
+  await expect(graph.locator(`svg.art:visible a[href="${await row.getAttribute('href')}"]`)).toHaveClass(/\blit\b/);
   // The graph stays in view while the list scrolls.
   await page.locator('.cat-row').last().scrollIntoViewIfNeeded();
   await expect(graph).toBeInViewport();
@@ -41,6 +68,47 @@ test('on a wide screen the notes list has the graph beside it, and a line and it
   const other = graph.locator('svg.art:visible a.node-group').nth(1);
   await other.locator('.node').hover();
   await expect(page.locator(`.cat-row[href="${await other.getAttribute('href')}"]`)).toHaveClass(/\blit\b/);
+  await page.getByRole('radio', { name: 'Drawing' }).check();
+  await expect(graph).toBeHidden();
+  await expect(sheet(page)).toHaveCount(1);
+});
+
+test('a note\'s "See every note as a net" opens the list on the graph', async ({ page }) => {
+  await page.goto(note);
+  await page.getByRole('link', { name: 'See every note as a net' }).click();
+  await expect(page).toHaveURL(/\/notes#net$/);
+  await expect(page.getByRole('navigation', { name: 'Graph of all notes' })).toBeInViewport();
+  if (wide(page)) await expect(page.getByRole('radio', { name: 'Every note as a net' })).toBeChecked();
+});
+
+test('without a script the list shows the newest drawing, and the two views still switch', async ({ browser, isMobile, baseURL }) => {
+  test.skip(isMobile, 'phones have one view');
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/notes#net`);
+  const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
+  await expect(sheet(page)).toHaveCount(1);
+  await expect(graph).toBeHidden();
+  await page.getByRole('radio', { name: 'Every note as a net' }).check();
+  await expect(graph).toBeVisible();
+  await expect(sheet(page)).toHaveCount(0);
+  await context.close();
+});
+
+test('each line has a title, a date that never stands alone, and a description', async ({ page }) => {
+  await page.goto('/notes');
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wrong = await page.locator('.cat-row').evaluateAll((rows) => rows.flatMap((row) => {
+      const title = [...row.querySelector('.cat-t')!.getClientRects()].at(-1)!, date = row.querySelector('time')!.getBoundingClientRect();
+      return Math.abs(title.bottom - date.bottom) < 8 && row.querySelector('.cat-d')!.getBoundingClientRect().height > 0 ? [] : [`${row.textContent}`];
+    }));
+    expect(wrong, `${width}px`).toEqual([]);
+    // The title of the page and the list start on one line.
+    const [title, list] = await Promise.all(['h1', '.cat-list'].map(async (part) => (await page.locator(part).boundingBox())!.x));
+    expect(title, `${width}px`).toBe(list);
+  }
+  await expect(page.locator('.cat-row').first()).not.toContainText('min');
 });
 
 test('search keyboard navigation and focus return', async ({ page }) => {

@@ -102,7 +102,9 @@ fn graph_svg(name: str, g: NoteGraph, label: str, vault: Vault, zoomable: bool) 
     // Zooming scales this layer; every .pin is scaled back about its note, so beads and names keep their size.
     out.push("<g class=\"world\">")
     for e in g.edges { out.push("<path class=\"edge\" d=\"${e.d}\" data-a=\"${g.nodes[e.a].id}\" data-b=\"${g.nodes[e.b].id}\" vector-effect=\"non-scaling-stroke\"/>") }
-    for n in g.nodes { out.push(graph_node(n, vault, slots)) }
+    // In the graph of every note the hub comes last, so its name is above its neighbours' targets and a tap on it opens the hub.
+    for n in g.nodes { if !zoomable || !n.hub { out.push(graph_node(n, vault, slots)) } }
+    for n in g.nodes { if zoomable && n.hub { out.push(graph_node(n, vault, slots)) } }
     // The other names sit above everything, hidden until their note is pointed at or tabbed to, or the graph is zoomed.
     // Names of the most-linked notes (four links or more) appear first as it is zoomed.
     out.push("<g class=\"names\" aria-hidden=\"true\">")
@@ -118,8 +120,7 @@ fn zoom_button(action: str, label: str, off: bool, path: str) -> str {
     "<button type=\"button\" class=\"btn zbtn\" data-zoom=\"$action\" aria-label=\"$label\"${when(off, " disabled")}><svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"$path\"/></svg></button>"
 }
 
-/// The graph of notes, each a link. With `here` it is that note and the notes linked with it, for the rail beside the
-/// text. Without, it is every note, drawn once per layout of the notes list so the names stay at interface size; the
+/// The graph of notes, each a link. With `here` it is that note and the notes linked with it, after the text. Without, it is every note, drawn once per layout of the notes list so the names stay at interface size; the
 /// styles show the one that fits, and it can be zoomed.
 pub fn note_map(vault: Vault, here: Option<Note>) -> str {
     let labels: Map<str, str> = Map.new()
@@ -128,11 +129,11 @@ pub fn note_map(vault: Vault, here: Option<Note>) -> str {
         let g = note_graph(vault.notes, note.id, labels, 320.0, 320.0, .None)
         if g.nodes.len() < 2 { return "" }
         let more = "<span class=\"graph-key\">and ${g.hidden} more, listed below</span>"
-        return plain("note-graph", "<nav class=\"graph\" aria-label=\"Graph of linked notes\"><span class=\"eyebrow\">Graph</span><div class=\"stage\">${graph_svg("local", g, "${curl(note.title)} and its linked notes", vault, false)}</div>${when(g.hidden > 0, more)}</nav>")
+        return plain("note-graph", "<nav class=\"graph\" aria-label=\"Graph of linked notes\"><div class=\"stage\">${graph_svg("local", g, "${curl(note.title)} and its linked notes", vault, false)}</div>${when(g.hidden > 0, more)}</nav>")
     }
     if vault.notes.is_empty() { return "" }
-    // wide: the two columns, 1180px and up. medium: the narrower two columns. Below 901px the list hides the graph.
-    let sizes: Vec<(str, f64, f64)> = [("wide", 580.0, 400.0), ("medium", 420.0, 340.0)]
+    // medium: beside or below the list. small: phones, 480px and below.
+    let sizes: Vec<(str, f64, f64)> = [("medium", 420.0, 340.0), ("small", 320.0, 400.0)]
     // The zoom buttons (135 by 47, in the corner) plus 6 of room round them.
     let drawings = concat([graph_svg(s.0, note_graph(vault.notes, "", labels, s.1, s.2, .Some((141.0, 53.0))), "Every note and the links between them", vault, true) for s in sizes])
     plain("note-graph", """

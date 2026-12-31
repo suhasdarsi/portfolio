@@ -1,6 +1,7 @@
 ---
 slug: "your-ai-vendor-is-your-biggest-hub"
 description: "Regulators now treat dependence on a few AI and cloud providers as a systemic risk. The board question: what do you share with everyone, and what if it breaks?"
+line: "What do you share with everyone, and what if it breaks?"
 pubDate: "2026-11-20"
 topics: ["AI Security"]
 stage: "budding"

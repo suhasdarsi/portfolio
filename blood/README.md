@@ -45,17 +45,19 @@ Blood is pre-alpha. On Cloudflare it only runs while the site is being built; `s
 
 - `main` commands · `build` puts the files together · `server` and `api` answer requests · `publish` the notes command
 - `notes`, `markdown`, `diagrams`, `netfig`, `graph`, `force`, `cover`: from the vault to HTML and drawings
-- `pages`, `graph_view`, `printables`, `banners`, `frame`, `feeds`: the pages
+- `pages`, `openings`, `graph_view`, `printables`, `frame`, `feeds`: the pages
 - `share_card`, `font`: the share pictures, set with the fonts in `fonts/`. Podkova there is made from `public/fonts/podkova.woff2`:
   `uvx --from 'fonttools[woff]' fonttools varLib.instancer podkova.woff2 wght=400`, then saved without its `woff2` flavour
 - `contact`, `web_address`, `wallet`: checking the form, and Wallet passes
 - `html`, `css`, `assets`, `text`, `site`: shared parts
-- `styles/`, `scripts/`: the CSS and the browser's JavaScript. `data/`: Swatchbook's list
+- `styles/`, `scripts/`: the CSS and the browser's JavaScript. `data/`: Swatchbook's list and the notes' opening
+  drawings
 
 The form checks values in the browser too: `scripts/lib/contact.js` repeats the rules in `contact.blood`. Change both
 together. `data/`, `styles/` and `scripts/` are copies of what the Astro
 version keeps in `src/`, so a change to one has to be made in the other while both exist: the stylesheets as they are, the
-scripts as TypeScript compiles them. The two builds give the same HTML, tag for tag. The same goes for a new note's cover: draw it in `cover.blood` and in `src/notes/cover.ts`, or the build stops.
+scripts as TypeScript compiles them. The two builds give the same HTML, tag for tag. The same goes for a new note's cover: draw it in `cover.blood` and in `src/notes/cover.ts`, or the build stops. Its opening drawing
+is drawn once, in `src/notes/openings.ts`; `bun scripts/build-openings.ts` writes the copy in `data/`.
 
 ## Differences from the Astro version
 

@@ -1,5 +1,6 @@
 ---
 description: "The EU can request records and evaluate general-purpose AI models. Here is what buyers can ask for and what the AI Act requires providers to share."
+line: "What buyers can ask for, and what providers have to share."
 topics: ["AI Security"]
 stage: "seedling"
 short: "EU questions for AI vendors"

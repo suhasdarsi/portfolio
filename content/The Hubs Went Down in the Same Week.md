@@ -1,5 +1,6 @@
 ---
 description: "Microsoft 365, Anthropic, OpenAI and AWS all had outages in one November week. Only some were linked. What they shared, and the 48-hour plan boards need."
+line: "What the November outages shared, and the 48-hour plan boards need."
 topics: ["AI Security"]
 stage: "seedling"
 short: "Hubs down in one week"

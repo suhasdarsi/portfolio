@@ -1,6 +1,7 @@
 ---
 slug: "your-ai-agent-has-a-badge-who-takes-it-back"
 description: "AI agents hold API keys, OAuth grants and cached sessions. Deleting the agent does not revoke any of them. What offboarding actually requires."
+line: "Deleting an agent does not revoke its keys, grants or sessions."
 pubDate: "2026-11-29"
 topics: ["AI Security"]
 stage: "budding"

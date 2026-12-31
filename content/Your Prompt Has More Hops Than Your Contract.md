@@ -1,6 +1,7 @@
 ---
 slug: "your-prompt-has-more-hops-than-your-contract"
 description: "A prompt can pass through a router, a reseller and a host before it is answered. Dragos sent two million traps through that chain and saw who kept copies."
+line: "It can pass a router, a reseller and a host before it is answered."
 pubDate: "2026-11-25"
 topics: ["AI Security"]
 stage: "budding"

@@ -1,6 +1,7 @@
 ---
 slug: "rethinking-ai-safety-through-network-science"
 description: "How redundancy, circuit breakers, monitoring, and intentional friction can contain security failures across connected AI systems."
+line: "How redundancy, circuit breakers and friction can contain failures."
 pubDate: "2026-04-05"
 topics: ["AI Security"]
 stage: "budding"

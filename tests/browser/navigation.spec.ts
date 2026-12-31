@@ -155,10 +155,10 @@ test('About has its contact links and its roles', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Previously' })).toBeVisible();
 });
 
-// The graph of every note is on the notes list, which shows it from 901px (site.spec.ts checks that phones get the list alone).
+// The graph of every note is the second view beside the notes list, which #net opens; on phones it follows the list (site.spec.ts).
 test('the graph of every note names its hub, has a node for every note, and keeps the other names until asked', async ({ page, request }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'the graph is hidden on phones');
-  await page.goto('/notes');
+  test.skip(testInfo.project.name !== 'desktop', 'pointing, zooming by wheel and tabbing need a mouse and a keyboard');
+  await page.goto('/notes#net');
   const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
   const nodes = graph.getByRole('link');
   const drawing = graph.locator('svg.art:visible');
@@ -180,8 +180,8 @@ test('the graph of every note names its hub, has a node for every note, and keep
 });
 
 test('the graph zooms to show names that never cover each other, keeps beads and names at size, and pans without opening a note', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'the graph is hidden on phones');
-  await page.goto('/notes');
+  test.skip(testInfo.project.name !== 'desktop', 'pointing, zooming by wheel and tabbing need a mouse and a keyboard');
+  await page.goto('/notes#net');
   const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
   const drawing = graph.locator('svg.art:visible');
   await drawing.scrollIntoViewIfNeeded();
@@ -242,10 +242,10 @@ test('the graph zooms to show names that never cover each other, keeps beads and
   await expect(drawing.locator('.hub text')).toBeVisible();
 });
 
-test('the zoom buttons sit inside the graph, in a corner kept clear of every note and the hub\'s name, in both layouts', async ({ page }) => {
-  for (const width of [1280, 1000]) {
+test('the zoom buttons sit inside the graph, in a corner kept clear of every note and the hub\'s name, in every layout', async ({ page }) => {
+  for (const width of [1280, 1000, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/notes');
+    await page.goto('/notes#net');
     const graph = page.getByRole('navigation', { name: 'Graph of all notes' });
     const drawing = graph.locator('svg.art:visible');
     await expect(drawing).toHaveCount(1);
@@ -264,8 +264,8 @@ test('the zoom buttons sit inside the graph, in a corner kept clear of every not
 
 test('every visible dot opens its own note at each graph size', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
-  await page.goto('/notes');
-  for (const width of [901, 1180]) {
+  await page.goto('/notes#net');
+  for (const width of [320, 390, 768, 901, 1180]) {
     await page.setViewportSize({ width, height: 800 });
     const drawing = page.locator('.graph svg.art:visible');
     await drawing.scrollIntoViewIfNeeded();
@@ -289,7 +289,7 @@ test('graph names stay at 17px and targets at 44px or more at every width, on th
       names: svg.querySelectorAll('text').length,
       text: parseFloat(getComputedStyle(svg.querySelector('text')!).fontSize) * scale,
       hit: Math.min(...[...svg.querySelectorAll('.hit')].map((hit) => hit.getBoundingClientRect().width)),
-      // The drawing is a plain block, not a second sticky element in the rail.
+      // The drawing is a plain block, not sticky by itself.
       position: getComputedStyle(svg).position,
       // A tap on any part of a name opens that name's note, not a neighbour whose target reaches over it.
       stolen: [...svg.querySelectorAll('.node-group tspan')].flatMap((tspan) => {
@@ -300,29 +300,29 @@ test('graph names stay at 17px and targets at 44px or more at every width, on th
       }),
     };
   });
-  for (const width of [901, 1000, 1179, 1180, 1440]) {
+  for (const width of [320, 390, 480, 481, 768, 901, 1000, 1180, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/notes');
+    await page.goto('/notes#net');
     const all = await measure();
     expect(all.shown, `${width}px: one drawing shown`).toBe(1);
     expect(all.names, `${width}px: every note has a name`).toBe(await page.getByRole('navigation', { name: 'Graph of all notes' }).getByRole('link').count());
     expect(all.text, `${width}px: names at 17px`).toBeGreaterThanOrEqual(16.9);
     expect(all.hit, `${width}px: targets 44px or more`).toBeGreaterThanOrEqual(44);
-    // Known: in the narrower drawing (901 to 1179px) a neighbour's target covers the edge of the hub's name.
-    if (width >= 1180) expect(all.stolen, `${width}px: names tap through to their own note`).toEqual([]);
+    expect(all.stolen, `${width}px: names tap through to their own note`).toEqual([]);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/notes/ai-as-the-ultimate-hub');
   const local = await measure();
-  expect(local.text).toBeGreaterThanOrEqual(16.7); // the rail is 4px narrower than the drawing, for its focus rings
+  expect(local.text).toBeGreaterThanOrEqual(16.9);
+  expect(local.hit).toBeGreaterThanOrEqual(44);
   expect(local.names).toBeGreaterThan(1);
   expect(local.position).toBe('static');
   expect(local.stolen).toEqual([]);
 });
 
 test('the keyboard goes from the search button into the graph\'s own controls and links, never to the drawing itself', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'the graph is hidden on phones');
-  for (const path of ['/notes', '/notes/ai-as-the-ultimate-hub']) {
+  test.skip(testInfo.project.name !== 'desktop', 'pointing, zooming by wheel and tabbing need a mouse and a keyboard');
+  for (const path of ['/notes#net', '/notes/ai-as-the-ultimate-hub']) {
     await page.goto(path);
     const graph = page.locator('.graph');
     const links = graph.locator('svg.art:visible a');

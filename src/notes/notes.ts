@@ -33,6 +33,9 @@ export function lastRevised(note: Note): Date | undefined {
   return new Date(Math.max(note.data.pubDate.valueOf(), ...dates.map((date) => date.valueOf())));
 }
 
+/** A note in one line, for lists: its `line`, or its whole description. */
+export const noteLine = (note: Note) => note.data.line || note.data.description;
+
 export type NoteStage = NonNullable<Note['data']['stage']>;
 
 /** What each growth stage is called and what it tells a reader. */

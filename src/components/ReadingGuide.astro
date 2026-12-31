@@ -1,8 +1,9 @@
 ---
-// The note's contents list: a bead for each section, strung on a thread. Sections ahead are hollow, read ones filled,
-// and the one being read is larger and in ink, so the list also shows how far through the note the reader is.
-// It is in the rail beside the text; at 1000px and below the rail goes, and a closed "On this page" row before the text
-// holds the same list (`folded`). The stylesheet shows one of the two.
+// The note's contents: a bead for each section, strung on a thread. Sections ahead are hollow, read ones filled, and the one
+// being read is larger and in ink, so the beads also show how far through the note the reader is.
+// With a mouse and from 1001px, only the beads show, in the left margin; pointing at them or tabbing to one opens the names.
+// Otherwise a closed "On this page" row before the text holds the same list (`folded`), and in a note with five sections or
+// more it stays at the top of the screen and names the section being read. The stylesheet shows one of the two.
 interface Props {
   headings: { depth: number; slug: string; text: string }[];
   folded?: boolean;
@@ -26,15 +27,12 @@ const sections = headings.filter((heading) => heading.depth === 2 && heading.slu
     </ol>
   );
   return folded ? (
-    <details class="contents">
-      <summary>On this page<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
+    <details class:list={['contents', { long: sections.length >= 5 }]}>
+      <summary><span>On this page</span><span class="now" aria-hidden="true"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
       <nav class="guide" aria-label="On this page">{list}</nav>
     </details>
   ) : (
-    <nav class="guide" aria-label="In this note">
-      <span class="eyebrow">On this page</span>
-      {list}
-    </nav>
+    <div class="margin"><nav class="guide thread" aria-label="On this page">{list}</nav></div>
   );
 })()}
 
@@ -43,6 +41,7 @@ const sections = headings.filter((heading) => heading.depth === 2 && heading.slu
   if (lists.length) {
     // Both lists hold the same sections in the same order.
     const headings = lists[0].map((link) => document.getElementById(link.dataset.section!));
+    const now = document.querySelector('.contents .now');
     let queued = false;
     const mark = () => {
       queued = false;
@@ -56,10 +55,20 @@ const sections = headings.filter((heading) => heading.depth === 2 && heading.slu
         if (i === current) link.setAttribute('aria-current', 'true');
         else link.removeAttribute('aria-current');
       });
+      if (now) now.textContent = lists[0][current]?.textContent.trim() ?? '';
     };
     window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
     mark();
     // Choosing a section folds the row up again. That moves the text, so the row closes before the browser jumps.
     for (const link of document.querySelectorAll('.contents a')) link.addEventListener('click', () => { link.closest('details')!.open = false; });
+    // Escape puts the names away without moving the pointer or the focus; leaving the beads lets them open again.
+    const thread = document.querySelector<HTMLElement>('.thread');
+    const row = document.querySelector<HTMLDetailsElement>('details.contents');
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (thread?.matches(':hover, :focus-within')) thread.classList.add('shut');
+      if (row?.open) { row.open = false; row.querySelector('summary')!.focus(); }
+    });
+    for (const type of ['pointerleave', 'focusout']) thread?.addEventListener(type, () => thread.classList.remove('shut'));
   }
 </script>

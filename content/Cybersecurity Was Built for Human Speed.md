@@ -1,6 +1,7 @@
 ---
 slug: "cybersecurity-built-for-human-speed"
 description: "AI-driven attacks move in minutes while security still runs on human approvals. Here is what has to change, and what boards should ask their teams."
+line: "Attacks move in minutes while security still runs on human approvals."
 pubDate: "2026-11-21"
 topics: ["AI Security"]
 stage: "budding"

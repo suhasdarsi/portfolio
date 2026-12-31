@@ -1,5 +1,6 @@
 ---
 description: "Twenty-one words from game design, interface design, distributed systems, security and logic that turn a vague request to an AI model into a precise one."
+line: "Twenty-one words that turn a vague request into a precise one."
 topics: ["Building with AI"]
 stage: seedling
 short: "Words you can ask for"

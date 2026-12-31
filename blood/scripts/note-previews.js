@@ -4,7 +4,7 @@ const canHover = window.matchMedia('(hover: hover)');
 let open;
 let shownAt = 0;
 const cardFor = (target) => {
-    const link = target instanceof Element ? target.closest('.prose a.wikilink, .graph a, .connected a') : null;
+    const link = target instanceof Element ? target.closest('.prose a.wikilink, .graph a') : null;
     if (!link)
         return {};
     return { link, card: cards.get((link.getAttribute('href') ?? '').split('#')[0]) };

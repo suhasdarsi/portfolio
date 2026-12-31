@@ -1,0 +1,34 @@
+---
+// Beside the notes list: the drawing of the note being pointed at or tabbed to, or the net of every note. Two radio buttons
+// switch between them in the stylesheet, so that works without a script. The script changes the drawing, and keeps the last one.
+// The drawings repeat what each line says, so a screen reader skips them.
+import type { Note } from '../notes/notes';
+import { noteOpening } from '../notes/openings';
+
+interface Props {
+  notes: Note[];
+}
+const sheets = Astro.props.notes.flatMap(({ id }) => { const opening = noteOpening(id); return opening ? [{ id, ...opening }] : []; });
+---
+
+<fieldset class="views">
+  <legend class="vh">Beside the list</legend>
+  <label><input type="radio" name="view" value="drawing" checked />Drawing</label>
+  <label><input type="radio" name="view" value="net" />Every note as a net</label>
+</fieldset>
+<div class="sheet" aria-hidden="true">
+  {sheets.map(({ id, tall, caption }, i) => (
+    <div data-for={id} hidden={i > 0}><svg class="open-tall" viewBox="0 0 288 330" set:html={tall} /><p>{caption}</p></div>
+  ))}
+</div>
+
+<script>
+  const sheets = new Map([...document.querySelectorAll<HTMLElement>('.sheet > div')].map((sheet) => [sheet.dataset.for, sheet]));
+  const show = (id?: string) => { if (sheets.has(id)) for (const [key, sheet] of sheets) sheet.hidden = key !== id; };
+  for (const item of document.querySelectorAll<HTMLElement>('[data-note-id]')) {
+    item.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') show(item.dataset.noteId); });
+    item.addEventListener('focusin', () => show(item.dataset.noteId));
+  }
+  // Without a mouse there is nothing to point with, so the net comes first. So it does from a note's "See every note as a net".
+  if (location.hash === '#net' || matchMedia('(hover: none)').matches) document.querySelector<HTMLInputElement>('.views [value="net"]')!.checked = true;
+</script>

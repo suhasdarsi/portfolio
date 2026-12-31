@@ -3,6 +3,7 @@ const lists = [...document.querySelectorAll('.guide')].map((guide) => [...guide.
 if (lists.length) {
     // Both lists hold the same sections in the same order.
     const headings = lists[0].map((link) => document.getElementById(link.dataset.section));
+    const now = document.querySelector('.contents .now');
     let queued = false;
     const mark = () => {
         queued = false;
@@ -20,6 +21,8 @@ if (lists.length) {
                 else
                     link.removeAttribute('aria-current');
             });
+        if (now)
+            now.textContent = lists[0][current]?.textContent.trim() ?? '';
     };
     window.addEventListener('scroll', () => { if (!queued) {
         queued = true;
@@ -29,4 +32,19 @@ if (lists.length) {
     // Choosing a section folds the row up again. That moves the text, so the row closes before the browser jumps.
     for (const link of document.querySelectorAll('.contents a'))
         link.addEventListener('click', () => { link.closest('details').open = false; });
+    // Escape puts the names away without moving the pointer or the focus; leaving the beads lets them open again.
+    const thread = document.querySelector('.thread');
+    const row = document.querySelector('details.contents');
+    window.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape')
+            return;
+        if (thread?.matches(':hover, :focus-within'))
+            thread.classList.add('shut');
+        if (row?.open) {
+            row.open = false;
+            row.querySelector('summary').focus();
+        }
+    });
+    for (const type of ['pointerleave', 'focusout'])
+        thread?.addEventListener(type, () => thread.classList.remove('shut'));
 }
