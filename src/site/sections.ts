@@ -1,4 +1,4 @@
-// The site's sections outside the notes. The header, footer, search and llms.txt all list from here,
+// The site's sections outside the notes. The footer, search and llms.txt all list from here,
 // so a new app or page is added once.
 export interface Section {
   kind: 'App' | 'Page';
@@ -24,12 +24,13 @@ export const pages: Section[] = [
   { kind: 'Page', title: 'Uses', href: '/uses', meta: 'Tools and gear', keywords: 'uses tools gear setup', summary: 'The tools and gear Suhas uses.' },
 ];
 
-export const nav = [
-  { key: 'notes', label: 'Notes', href: '/notes' },
-  { key: 'apps', label: 'Apps', href: '/apps' },
-  { key: 'printables', label: 'Printables', href: '/printables' },
-  { key: 'about', label: 'About', href: '/about' },
-  { key: 'uses', label: 'Uses', href: '/uses' },
-] as const;
+/** The parts of the site a page can belong to. The line at the top of every page shows the key as it is: "Suhas / notes". */
+export const sections = {
+  notes: '/notes',
+  apps: '/apps',
+  printables: '/printables',
+  about: '/about',
+  uses: '/uses',
+} as const;
 
-export type NavKey = (typeof nav)[number]['key'];
+export type SectionKey = keyof typeof sections;

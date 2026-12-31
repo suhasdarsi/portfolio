@@ -1,35 +1,39 @@
 ---
-// A thread pulled tight between two pegs. The bead of the page you are on hangs on it, under the page's name.
-import HubMark from './HubMark.astro';
+// The line at the top of every page but home: "Suhas / notes". The first word leads home, the second up to the section.
+// The slash is a short thread with the section's bead strung on it.
 import ThemeButton from './ThemeButton.astro';
-import { nav, type NavKey } from '../../site/sections';
-import { site } from '../../site/site';
+import { sections, type SectionKey } from '../../site/sections';
+import { cleanPath } from '../../site/site';
 
 interface Props {
-  current?: NavKey;
+  /** The section the page belongs to; none for page-not-found. */
+  current?: SectionKey;
 }
 
 const { current } = Astro.props;
 // Notes, Apps and About have the same bead as on the home page (src/home/drawings.ts). The other two have none there, so theirs are ink.
-const beads: Record<NavKey, string> = { notes: 'square', apps: 'ring', printables: 'sheet', about: 'diamond', uses: 'plus' };
+const beads: Record<SectionKey, string> = {
+  notes: '<rect class="bead green" x="4" y="10" width="10" height="10" rx="1.2"/>',
+  apps: '<circle class="bead ring" cx="9" cy="15" r="4.6"/>',
+  about: '<path class="bead violet" d="M9 8.2L15.8 15 9 21.8 2.2 15z"/>',
+  printables: '<rect class="bead" x="4.6" y="9" width="8.8" height="12" rx="1.2"/>',
+  uses: '<path class="bead" d="M7 9h4v4h4v4h-4v4H7v-4H3v-4h4z"/>',
+};
+const href = current && sections[current];
+// On the section's own page the second part is where you are, not a link.
+const up = href && cleanPath(Astro.url.pathname) !== href ? href : undefined;
+const Part = up ? 'a' : 'span';
 ---
 
-<header class="topbar">
-  <a class="brand" href="/">
-    <HubMark />
-    {site.name}
-  </a>
-  <div class="top-group">
-    <nav aria-label="Main" class="nav">
-      {nav.map((link) => (
-        <a class:list={['navlink', { on: current === link.key }]} href={link.href} aria-current={current === link.key ? 'page' : undefined}>{current === link.key && <i class={`mk ${beads[link.key]}`}></i>}{link.label}</a>
-      ))}
-    </nav>
-    <div class="top-icons">
-      <button type="button" class="icon-btn" data-search-open aria-label="Search" aria-controls="search-overlay">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
-      </button>
-      <ThemeButton />
-    </div>
+<header class="crumbs">
+  <nav aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/"><span class="word">Suhas</span><span class="vh"> Darsi, home</span></a></li>
+      <li><Part class={up ? undefined : 'here'} href={up} aria-current={up ? undefined : 'page'}><svg class="slash" viewBox="0 0 18 30" aria-hidden="true"><path class="t" d="M3 28L15 2" /><Fragment set:html={current ? beads[current] : ''} /></svg><span class="word">{current ?? 'not found'}</span></Part></li>
+    </ol>
+  </nav>
+  <div class="corner">
+    <button type="button" data-search-open aria-controls="search-overlay"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span class="word">Search</span></button>
+    <ThemeButton icons />
   </div>
 </header>

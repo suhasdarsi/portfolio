@@ -1,6 +1,6 @@
 namespace portfolio
 
-// What every page is set in: the document head, the site's top bar, search and footer.
+// What every page is set in: the document head, the line back home, search and footer.
 
 pub struct Head {
     /// The page's address: "/about".
@@ -77,64 +77,64 @@ pub const OPENS_NEW_TAB: str = "<span class=\"vh\"> (opens in a new tab)</span>"
 
 pub fn search_icon() -> str { SEARCH_ICON.clone() }
 
-/// ` aria-current="page"` for the link to the page being shown.
-pub fn current_page(on: bool) -> str { when(on, " aria-current=\"page\"") }
-
-pub fn theme_button() -> str {
-    plain("theme-button", """
-        <button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Switch to dark mode">
-          <svg class="ic i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-          <svg class="ic i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
-        </button>
-    """)
+/// The light/dark switch. Its words are its name. `icons` take the words' place on the narrowest phones, as in the header.
+pub fn theme_button(icons: bool) -> str {
+    let pictures = "<svg class=\"ic i-moon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\"></path></svg><svg class=\"ic i-sun\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"></path></svg>"
+    plain("theme-button", "<button type=\"button\" class=\"theme theme-btn\" data-theme-toggle><span class=\"i-moon\">Dark mode</span><span class=\"i-sun\">Light mode</span>${when(icons, pictures)}</button>")
 }
 
-/// The same switch in words, for the home page.
-pub fn theme_words() -> str {
-    plain("theme-button", "<button type=\"button\" class=\"theme theme-btn\" data-theme-toggle><span class=\"i-moon\">Dark mode</span><span class=\"i-sun\">Light mode</span></button>")
+/// The site's mark: the hub of the home page's net, an ink circle with a knot. It rests in the footer's thread.
+const HUB_MARK: str = "<svg class=\"brand-mark hub\" viewBox=\"0 0 36 36\" width=\"30\" height=\"30\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"18\" r=\"17\"/><path d=\"M8.5 13Q18 13 18 18T27.5 23M8.5 23Q18 23 18 18T27.5 13\"/></svg>"
+
+/// The bead of a section. Notes, Apps and About have the same one as on the home page. The other two have none there, so
+/// theirs are ink. Page-not-found, "", has none.
+fn section_bead(key: str) -> str {
+    if key == "notes" { "<rect class=\"bead green\" x=\"4\" y=\"10\" width=\"10\" height=\"10\" rx=\"1.2\"/>" }
+    else if key == "apps" { "<circle class=\"bead ring\" cx=\"9\" cy=\"15\" r=\"4.6\"/>" }
+    else if key == "about" { "<path class=\"bead violet\" d=\"M9 8.2L15.8 15 9 21.8 2.2 15z\"/>" }
+    else if key == "printables" { "<rect class=\"bead\" x=\"4.6\" y=\"9\" width=\"8.8\" height=\"12\" rx=\"1.2\"/>" }
+    else if key == "uses" { "<path class=\"bead\" d=\"M7 9h4v4h4v4h-4v4H7v-4H3v-4h4z\"/>" }
+    else { "" }
 }
 
-/// The site's mark: the hub of the home page's net, an ink circle with a knot. `place` is "hub" in the footer, or "".
-fn hub_mark(place: str) -> str { "<svg class=\"brand-mark${when(!place.is_empty(), " $place")}\" viewBox=\"0 0 36 36\" width=\"30\" height=\"30\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"18\" r=\"17\"/><path d=\"M8.5 13Q18 13 18 18T27.5 23M8.5 23Q18 23 18 18T27.5 13\"/></svg>" }
-
-/// The bead of a page, by its key in the navigation. Notes, Apps and About have the same one as on the home page. The
-/// other two have none there, so theirs are ink.
-fn page_bead(key: str) -> str {
-    if key == "notes" { "square" } else if key == "apps" { "ring" } else if key == "about" { "diamond" } else if key == "printables" { "sheet" } else { "plus" }
-}
-
-/// A thread pulled tight between two pegs. The bead of the page you are on hangs on it, under the page's name.
-/// `current` is the key of the section in the navigation, or "".
-fn site_header(current: str) -> str {
-    let nav = concat(["<a class=\"navlink${when(n.0 == current, " on")}\" href=\"${n.2}\"${current_page(n.0 == current)}>${when(n.0 == current, "<i class=\"mk ${page_bead(n.0)}\"></i>")}${n.1}</a>" for n in NAV])
+/// The line at the top of every page but home: "Suhas / notes". The first word leads home, the second up to the section.
+/// The slash is a short thread with the section's bead strung on it. `current` is the section's key, which is also its
+/// address and its name in the line, or "" for page-not-found. On the section's own page the second part is not a link.
+fn site_header(path: str, current: str) -> str {
+    let name = if current.is_empty() { "not found" } else { current.clone() }
+    let part = "<svg class=\"slash\" viewBox=\"0 0 18 30\" aria-hidden=\"true\"><path class=\"t\" d=\"M3 28L15 2\"/>${section_bead(current)}</svg><span class=\"word\">$name</span>"
+    let up = if current.is_empty() || path == "/$current" { "<span class=\"here\" aria-current=\"page\">$part</span>" } else { "<a href=\"/$current\">$part</a>" }
     plain("site-header", """
-        <header class="topbar">
-          <a class="brand" href="/">
-            ${hub_mark("")}
-            $NAME
-          </a>
-          <div class="top-group">
-            <nav aria-label="Main" class="nav">$nav</nav>
-            <div class="top-icons">
-              <button type="button" class="icon-btn" data-search-open aria-label="Search" aria-controls="search-overlay">$SEARCH_ICON</button>
-              ${theme_button()}
-            </div>
+        <header class="crumbs">
+          <nav aria-label="Breadcrumb">
+            <ol>
+              <li><a href="/"><span class="word">Suhas</span><span class="vh"> Darsi, home</span></a></li>
+              <li>$up</li>
+            </ol>
+          </nav>
+          <div class="corner">
+            <button type="button" data-search-open aria-controls="search-overlay">$SEARCH_ICON<span class="word">Search</span></button>
+            ${theme_button(true)}
           </div>
         </header>
     """)
 }
 
-/// A slack thread with the hub resting in it.
+/// A slack thread with the hub resting in it, and every page: the way round first, then the rest.
 fn site_footer(year: i64) -> str {
-    let links = "<a href=\"/\">Home</a><a href=\"/notes\">Notes</a>"
-    for s in site_pages() { links.push("<a href=\"${s.href}\">${s.title}</a>") }
-    for s in apps() { links.push("<a href=\"${s.href}\">${s.title}</a>") }
+    let rest = ""
+    for list in [apps(), site_pages()] {
+        for s in list { if s.href != "/about" { rest.push("<li><a href=\"${s.href}\">${s.title}</a></li>") } }
+    }
     plain("site-footer", """
         <footer class="foot">
           <svg class="sag" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 76 100 0" vector-effect="non-scaling-stroke"/></svg>
-          ${hub_mark("hub")}
+          $HUB_MARK
+          <nav aria-label="Footer">
+            <ul><li><a href="/">Home</a></li><li><a href="/notes">Notes</a></li><li><a href="/apps">Apps</a></li><li><a href="/about">About</a></li><li><a href="mailto:$EMAIL">Email</a></li></ul>
+            <ul>$rest<li><a href="/rss.xml">RSS</a></li></ul>
+          </nav>
           <span>© $year $NAME</span>
-          <nav aria-label="Footer">$links<a href="/rss.xml">RSS</a></nav>
         </footer>
     """)
 }
@@ -160,7 +160,7 @@ pub fn entry_json(e: Entry, with_body: bool) -> str {
     obj(fields)
 }
 
-/// Site search: the notes, apps and pages, opened by the button in the top bar or Cmd/Ctrl+K.
+/// Site search: the notes, apps and pages, opened by the button in the header or Cmd/Ctrl+K.
 fn search_overlay(vault: Vault) -> str {
     let entries = note_entries(vault)
     for sections in [apps(), site_pages()] {
@@ -212,11 +212,11 @@ pub fn document(site: Site, head: Head, class: str, body: str) -> str {
     """)
 }
 
-/// A main-site page: one centred column with the top bar and footer, and search. `overlays` go after the column.
+/// A main-site page: the line back home, one centred column with the footer, and search. `overlays` go after the column.
 pub fn site_page(site: Site, head: Head, current: str, content: str, overlays: str) -> str {
     document(site, head, "sd", """
+        ${site_header(head.path, current)}
         <div class="page">
-          ${site_header(current)}
           <main id="main-content">$content</main>
           ${site_footer(site.year)}
         </div>

@@ -1,13 +1,13 @@
 ---
-// Frame for every main-site page: one centred 1180px column with the top bar and footer. Search is available everywhere. Page overlays go in the "after" slot.
+// Frame for every main-site page: the line back home, then one centred 1180px column with the footer. Search is available everywhere. Page overlays go in the "after" slot.
 import SiteHead, { type Props as HeadProps } from '../components/SiteHead.astro';
 import SiteHeader from '../components/site/SiteHeader.astro';
 import SiteFooter from '../components/site/SiteFooter.astro';
 import SearchOverlay from '../components/site/SearchOverlay.astro';
-import type { NavKey } from '../site/sections';
+import type { SectionKey } from '../site/sections';
 
 interface Props extends HeadProps {
-  current?: NavKey;
+  current?: SectionKey;
 }
 
 const { current, ...head } = Astro.props;
@@ -20,8 +20,8 @@ const { current, ...head } = Astro.props;
   </head>
   <body class="sd">
     <a href="#main-content" class="skip-link">Skip to main content</a>
+    <SiteHeader current={current} />
     <div class="page">
-      <SiteHeader current={current} />
       <main id="main-content">
         <slot />
       </main>

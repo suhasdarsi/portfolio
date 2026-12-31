@@ -25,9 +25,10 @@ const FAMILY = 'Podkova';
 
 export const roles: Role[] = [
   { name: 'Interface text', use: 'navigation, buttons, chips and labels', desktop: [17], phone: [17], weights: [400, 600], leading: [1.45], tracking: [0] },
+  { name: 'Corner control', use: 'search and the light/dark switch in the header', desktop: [15], phone: [15], weights: [400], leading: [1.45], tracking: [0] },
   { name: 'List label', use: 'contents list and dates in the notes list', desktop: [17], phone: [16, 17], weights: [400], leading: [1.3], tracking: [0] },
   { name: 'Figure label', use: 'boxes and titles in a diagram', desktop: [17], phone: [17], weights: [400, 600], leading: [1.4], tracking: [0] },
-  { name: 'Wordmark and month', use: 'site name in the header, months in the notes list', desktop: [21], phone: [21], weights: [400], leading: [1.45], tracking: [0] },
+  { name: 'Month', use: 'months in the notes list', desktop: [21], phone: [21], weights: [400], leading: [1.45], tracking: [0] },
   { name: 'Linked note', use: 'the linked notes in the rail', desktop: [18], phone: [18], weights: [400], leading: [1.3], tracking: [0] },
   { name: 'Description', use: 'summaries, captions and tables', desktop: [18], phone: [18], weights: [400, 600], leading: [1.42], tracking: [0] },
   { name: 'Row description', use: 'notes list on a phone', desktop: [18], phone: [18], weights: [400], leading: [1.4], tracking: [0] },
@@ -50,7 +51,7 @@ export const roles: Role[] = [
   { name: 'Home lead', use: 'the line under the greeting', desktop: [27], phone: [23], weights: [400], leading: [1.35], tracking: [0], home: true },
   { name: 'Home letter', use: 'the letter', desktop: [21], phone: [19], weights: [400], leading: [1.5], tracking: [0], home: true },
   { name: 'Home status', use: 'the button and sentence under the net', desktop: [17], phone: [17], weights: [400], leading: [1.35], tracking: [0], home: true },
-  { name: 'Home small control', use: 'the theme switch', desktop: [15], phone: [15], weights: [400], leading: [1.5], tracking: [0], home: true },
+  { name: 'Home small control', use: 'the light/dark switch', desktop: [15], phone: [15], weights: [400], leading: [1.5], tracking: [0], home: true },
 ];
 
 const near = (value: number, allowed: number[], slack: number) => allowed.some((a) => Math.abs(a - value) <= slack);

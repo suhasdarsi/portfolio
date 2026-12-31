@@ -74,7 +74,7 @@ test('Cmd/Ctrl+K opens and closes search', async ({ page }) => {
 
 test('themes persist and disabled storage does not break search', async ({ page }) => {
   await page.goto('/about');
-  await page.getByRole('button', { name: /Switch to .* mode/ }).click();
+  await page.getByRole('button', { name: /^(Dark|Light) mode$/ }).click();
   const theme = await page.locator('html').getAttribute('class');
   await page.reload();
   expect(await page.locator('html').getAttribute('class')).toBe(theme);

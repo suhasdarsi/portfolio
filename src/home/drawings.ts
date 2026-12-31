@@ -5,7 +5,7 @@ import { catchNet, cutHub, layouts, makeNet, settleNet, type LayoutName } from '
 type Shape = 'circle' | 'square' | 'diamond' | 'ring' | 'triangle' | 'pair';
 
 // The letter's six links, in the order it names them. Each owns one bead (its place in the net), matched by colour and
-// shape, so colour is never the only clue. The header (site/SiteHeader.astro) gives notes, apps and about the same bead.
+// shape, so colour is never the only clue. The line on other pages (site/SiteHeader.astro) gives notes, apps and about the same bead.
 export const marks = {
   superalign: { bead: 'b0', shape: 'circle', colour: 3 },
   notes: { bead: 'b1', shape: 'square', colour: 2 },

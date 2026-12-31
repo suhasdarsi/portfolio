@@ -83,7 +83,7 @@ test.describe('the letter', () => {
     }
   });
 
-  test('has no top bar, footer or search, and leads to the pages that do', async ({ page }) => {
+  test('has no header, footer or search, and leads to the pages that do', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('header, footer, [data-search-open], #search-overlay')).toHaveCount(0);
     await page.keyboard.press('Tab');

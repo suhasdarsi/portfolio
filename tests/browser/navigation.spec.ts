@@ -1,27 +1,151 @@
 import { test, expect } from '@playwright/test';
 import { expectEmailButtons } from './contact';
 
-test('every page but home has the main navigation, and every page links home', async ({ page, request }) => {
-  await page.goto('/about');
-  await expect(page.locator('a[href="/superalign"]')).toHaveCount(0);
+// Every page but home, the section it shows in its line, and that section's bead. The page-not-found line names no section.
+const lines: [path: string, section: string, bead: string][] = [
+  ['/notes', 'notes', 'rect.bead.green'], ['/notes/ai-as-the-ultimate-hub', 'notes', 'rect.bead.green'],
+  ['/apps', 'apps', 'circle.bead.ring'], ['/grove', 'apps', 'circle.bead.ring'], ['/pocket-card', 'apps', 'circle.bead.ring'], ['/swatchbook', 'apps', 'circle.bead.ring'],
+  ['/about', 'about', 'path.bead.violet'], ['/printables', 'printables', 'rect.bead'], ['/uses', 'uses', 'path.bead'], ['/missing-page', 'not found', ''],
+];
+
+test('every page but home starts with a line that leads home and up to its section', async ({ page, request }) => {
   expect((await request.get('/superalign')).status()).toBe(404);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'On this site' })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Micro-apps' })).toHaveCount(0);
-
-  const main = page.getByRole('navigation', { name: 'Main', exact: true });
-  await expect(main.getByRole('link')).toHaveText(['Notes', 'Apps', 'Printables', 'About', 'Uses']);
-
-  // The brand link is a way home from every page, including the apps and the 404 page.
-  for (const path of ['/about', '/notes', '/notes/ai-as-the-ultimate-hub', '/uses', '/pocket-card', '/swatchbook', '/printables', '/missing-page']) {
+  for (const [path, section, bead] of lines) {
     await page.goto(path);
-    const home = page.locator('a[href="/"]:visible', { hasText: 'Suhas Darsi' }).first();
-    await expect(home, path).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main', exact: true }), path).toHaveCount(0);
+    const line = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(line.getByRole('listitem'), path).toHaveCount(2);
+    await expect(line.locator('.word'), path).toHaveText(['Suhas', section]);
+    await expect(line.getByRole('link', { name: 'Suhas Darsi, home' }), path).toHaveAttribute('href', '/');
+    await expect(line.locator('.bead'), path).toHaveCount(bead ? 1 : 0);
+    if (bead) await expect(line.locator(bead), path).toHaveCount(1);
+    // On the section's own page the second part is where you are; below it, it is the way up.
+    const own = path === `/${section}` || !bead;
+    await expect(line.locator('[aria-current="page"]'), path).toHaveCount(own ? 1 : 0);
+    await expect(line.getByRole('link', { name: section, exact: true }), path).toHaveCount(own ? 0 : 1);
+    if (!own) await expect(line.getByRole('link', { name: section, exact: true }), path).toHaveAttribute('href', `/${section}`);
   }
+  await page.goto('/grove');
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'apps' }).click();
+  await expect(page).toHaveURL(/\/apps$/);
+  await expect(page.getByRole('heading', { name: 'Tiny apps', level: 1 })).toBeVisible();
+  await expect(page.locator('.app .an')).toHaveText(['Grove', 'Pocket Card', 'Swatchbook']);
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Suhas Darsi, home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
 
+test('the footer lists every page, and a way to write', async ({ page }) => {
+  await page.goto('/notes/ai-as-the-ultimate-hub');
+  const links = page.getByRole('navigation', { name: 'Footer' }).getByRole('link');
+  expect(await links.evaluateAll((els) => els.map((el) => `${el.textContent} ${el.getAttribute('href')}`))).toEqual([
+    'Home /', 'Notes /notes', 'Apps /apps', 'About /about', 'Email mailto:suhas@superalign.ai',
+    'Pocket Card /pocket-card', 'Grove /grove', 'Swatchbook /swatchbook', 'Printables /printables', 'Uses /uses', 'RSS /rss.xml',
+  ]);
+});
+
+// A note's own column, and so its title, is laid out by the note page.
+for (const width of [1440, 1024, 768, 390, 379, 320]) {
+  test(`at ${width}px the line, titles and footer start where the home letter does, and controls are 44px and apart`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const edge = await page.locator('.letter h1').evaluate((el) => el.getBoundingClientRect().left);
+    const corner = await page.locator('[data-theme-toggle]').evaluate((el) => { const box = el.getBoundingClientRect(); return { right: box.right, middle: box.top + box.height / 2 }; });
+    for (const [path] of lines) {
+      await page.goto(path);
+      const at = await page.evaluate(() => {
+        const box = (el: Element) => { const { left, right, top, bottom, width: w, height: h } = el.getBoundingClientRect(); return { left, right, top, bottom, w, h, name: el.textContent!.trim() }; };
+        return {
+          scroll: document.documentElement.scrollWidth,
+          line: box(document.querySelector('.crumbs a')!).left,
+          title: box(document.querySelector('h1')!).left,
+          footer: box(document.querySelector('.foot > span')!).left,
+          theme: box(document.querySelector('.corner [data-theme-toggle]')!),
+          controls: [...document.querySelectorAll('.crumbs :is(a, button), .foot a')].map(box),
+        };
+      });
+      expect(at.scroll, path).toBeLessThanOrEqual(width);
+      expect(Math.abs(at.line - edge), `${path}: the line`).toBeLessThan(1);
+      expect(Math.abs(at.footer - edge), `${path}: the footer`).toBeLessThan(1);
+      if (!path.startsWith('/notes/')) expect(Math.abs(at.title - edge), `${path}: the title`).toBeLessThan(1);
+      // Light/dark is level with home's, and in the same place while it is in words.
+      expect(Math.abs(at.theme.top + at.theme.h / 2 - corner.middle), path).toBeLessThan(1);
+      if (width >= 380) expect(Math.abs(at.theme.right - corner.right), path).toBeLessThan(1);
+      at.controls.forEach((a, i) => {
+        expect(Math.min(a.w, a.h), `${path}: ${a.name}`).toBeGreaterThanOrEqual(44);
+        for (const b of at.controls.slice(i + 1)) expect(a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5, `${path}: ${a.name} over ${b.name}`).toBe(false);
+      });
+    }
+  });
+}
+
+test('with text twice the size, search and light/dark move below the line instead of covering it', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
+  for (const width of [390, 320]) for (const path of ['/printables', '/missing-page']) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    await page.addStyleTag({ content: '.crumbs { font-size: 34px; } .crumbs .corner button { font-size: 30px; }' });
+    const { line, corner, right } = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      return { line: box('.crumbs ol').bottom, corner: box('.corner').top, right: Math.max(...[...document.querySelectorAll('.crumbs :is(a, .here, button)')].map((el) => el.getBoundingClientRect().right)) };
+    });
+    expect(corner, `${path} at ${width}px`).toBeGreaterThanOrEqual(line);
+    expect(right, `${path} at ${width}px`).toBeLessThanOrEqual(width);
+  }
+});
+
+test('a part of the line answers to the keyboard as it does to pointing, and its bead keeps still with reduced motion', async ({ page }) => {
+  const part = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'apps' });
+  const look = () => part.evaluate((el) => {
+    const bead = getComputedStyle(el.querySelector('.bead')!);
+    return { ink: getComputedStyle(el).color === getComputedStyle(document.body).color, line: getComputedStyle(el.querySelector('.word')!).textDecorationLine, scale: bead.scale, rotate: bead.rotate };
+  });
+  for (const [reducedMotion, scale, rotate] of [['no-preference', '1.35', '20deg'], ['reduce', 'none', 'none']] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/grove');
+    expect(await look()).toEqual({ ink: false, line: 'none', scale: 'none', rotate: 'none' });
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab'); // the skip link, home, the section
+    await expect(part).toBeFocused();
+    await expect.poll(look).toEqual({ ink: true, line: 'underline', scale, rotate });
+    await part.blur();
+    await part.hover();
+    await expect.poll(look).toEqual({ ink: true, line: 'underline', scale, rotate });
+    await page.mouse.move(0, 0);
+  }
+});
+
+test('search and light/dark keep their names as icons, and work', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/uses');
+  const icon = page.locator('.corner .theme-btn .ic:visible');
+  await expect(icon).toHaveClass(/i-moon/);
+  await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Light mode', exact: true })).toBeVisible();
+  await expect(icon).toHaveClass(/i-sun/);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+});
+
+test('without JavaScript the line and footer work and the two buttons are gone; on paper only the line stays', async ({ browser, page, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const plain = await context.newPage();
+  await plain.goto('/notes/ai-as-the-ultimate-hub');
+  await expect(plain.locator('.corner')).toBeHidden();
+  await plain.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'notes' }).click();
+  await expect(plain).toHaveURL(/\/notes$/);
+  await expect(plain.getByRole('navigation', { name: 'Footer' })).toBeVisible();
+  await context.close();
+  await page.goto('/uses');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+  await expect(page.locator('.corner')).toBeHidden();
+  await expect(page.locator('.foot nav')).toBeHidden();
+});
+
+test('About has its contact links and its roles', async ({ page }) => {
   await page.goto('/about');
-  await expect(page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
   await expectEmailButtons(page, 1);
   await expect(page.getByRole('link', { name: 'LinkedIn', exact: true })).toBeVisible();
@@ -29,19 +153,6 @@ test('every page but home has the main navigation, and every page links home', a
   await expect(page.getByText('I’m a co-founder at', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Currently' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Previously' })).toBeVisible();
-
-  await page.goto('/notes');
-  await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'About' }).click();
-  await expect(page).toHaveURL(/\/about\/?$/);
-});
-
-test('the Apps link in the header opens a page listing the tiny apps', async ({ page }) => {
-  await page.goto('/about');
-  await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Apps' }).click();
-  await expect(page).toHaveURL(/\/apps\/?$/);
-  await expect(page.getByRole('heading', { name: 'Tiny apps', level: 1 })).toBeVisible();
-  await expect(page.locator('.app .an')).toHaveText(['Grove', 'Pocket Card', 'Swatchbook']);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 // The graph of every note is on the notes list, which shows it from 901px (site.spec.ts checks that phones get the list alone).
@@ -228,16 +339,4 @@ test('the keyboard goes from the search button into the graph\'s own controls an
     await expect(graph.locator('svg.focused')).not.toHaveCount(0);
     expect(await page.locator('.graph svg.art').evaluateAll((svgs) => svgs.map((svg) => (svg as SVGSVGElement).tabIndex))).not.toContain(0);
   }
-});
-
-test('the header marks the page you are on with its bead, and the footer leads home', async ({ page }) => {
-  for (const [path, bead] of [['/notes', 'square'], ['/notes/ai-as-the-ultimate-hub', 'square'], ['/apps', 'ring'], ['/about', 'diamond'], ['/printables', 'sheet'], ['/uses', 'plus']]) {
-    await page.goto(path);
-    await expect(page.locator('header .mk')).toHaveCount(1);
-    await expect(page.locator('header a[aria-current="page"] .mk')).toHaveClass(`mk ${bead}`);
-  }
-  await page.goto('/missing-page');
-  await expect(page.locator('header .mk')).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name: 'Home' }).click();
-  await expect(page).toHaveURL(/\/$/);
 });

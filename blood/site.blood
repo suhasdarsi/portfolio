@@ -34,7 +34,7 @@ pub fn roles() -> Vec<Role> {
     ]
 }
 
-/// A part of the site outside the notes. The header, footer, search and llms.txt all list from here.
+/// A part of the site outside the notes. The footer, search and llms.txt all list from here.
 pub struct Section {
     kind: str
     title: str
@@ -62,15 +62,6 @@ pub fn site_pages() -> Vec<Section> {
         Section { kind: "Page", title: "Uses", href: "/uses", meta: "Tools and gear", keywords: "uses tools gear setup", summary: "The tools and gear Suhas uses." },
     ]
 }
-
-/// The main navigation: key, label, address.
-pub const NAV: [(str, str, str); 5] = [
-    ("notes", "Notes", "/notes"),
-    ("apps", "Apps", "/apps"),
-    ("printables", "Printables", "/printables"),
-    ("about", "About", "/about"),
-    ("uses", "Uses", "/uses"),
-]
 
 // Pages search engines are asked to skip. Pocket Card is a personal tool.
 const UNINDEXED: [str; 2] = ["/404", "/pocket-card"]
