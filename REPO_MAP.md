@@ -1,4 +1,4 @@
-<!-- commit: 3b24d39f -->
+<!-- commit: 2e2ecb48 -->
 # suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Grove's landing page
 
 ## Stack
@@ -24,7 +24,8 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
 - `src/site/` — `site.ts` (name, URL, profiles, `roles`, `absoluteUrl`, `isIndexed`), `sections.ts` (header, footer, search and llms.txt
   links), `structured-data.ts`, `format.ts` (`curl`, dates), `theme.ts`.
 - `src/notes/` — `publishing.mjs` (`noteHref`, draft rule), `notes.ts` (`getNotes`, links, reading time), `series.mjs` (which bead a series
-  has), `cover.ts` (covers and banners), `graph.ts` (layout of the note graph), `share-card.ts` (og:image). Markdown plugins:
+  has), `cover.ts` (covers and banners), `graph.ts` (layout of the note graph), `share-card.ts` (og:image; its address and alt
+  text are in `src/site/share-image.ts`). Markdown plugins:
   `wikilinks.mjs`, `obsidian.mjs` (callouts, highlights, comments, embeds, inlined `.svg`), `frames.mjs` (scrolling frames for tables and
   code), `diagrams.mjs` + `netfig.mjs` (mermaid → figures; `%% animate` makes one that can play).
 - `src/components/` — note page parts: `ReadingGuide`, `NoteGraph`, `NotePreviews`, `PlayFigures`, `CopyCode`, `ContactCta`; `site/` has
@@ -52,7 +53,9 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
 - Nothing in a note moves until "Play the drawing"; nothing outside the home page takes over 300ms (tested).
 - Every text must fit a role in `tests/browser/type-roles.ts` (`bun run fonts`); mark drawings of other things `data-type-drawing`.
   Colour literals go in the tokens, or the allowlist in `tests/quality/styling.test.ts`.
-- `paper-mono-reading.woff2` is used only by the share images, not by pages.
+- Share images: spec in `design-directions/share-images.md`. `share-card.ts` reads `public/fonts/podkova.woff2`; `share_card.blood` reads
+  still copies in `blood/fonts/`. With `SITE_DIST` set, `tests/share-card.test.ts` compares the two builds' pictures. When the look
+  changes, raise `LOOK` and `SHARE_LOOK` (the `?v=` in the address). A cover may only hold lines, circles and rectangles.
 - The graph's focus listeners are on `.stage`, not the `<svg>`: Chromium makes an svg that listens for focus a Tab stop. Its layout keeps
   a corner clear for the zoom buttons (`reserve`), so change both together.
 - `touch-action` goes on an `<svg>`, never a shape inside it: Chromium ignores it there.

@@ -198,6 +198,14 @@ describe('SEO: per-page head', () => {
         if (!img.startsWith(`${SITE}/`)) bad.push(`${label(p)}: og:image not absolute on site: ${img}`);
         else if (!resolves(img.slice(SITE.length))) bad.push(`${label(p)}: og:image missing from dist/public: ${img}`);
       }
+      // A note has its own picture, every other page the site's, and the description says what is in it.
+      const note = p.url.match(/^\/notes\/(.+)$/)?.[1];
+      if (img !== `${SITE}/og/${note ?? 'site'}.png?v=2`) bad.push(`${label(p)}: wrong og:image ${img}`);
+      const alt = metaContent(p.html, 'property', 'og:image:alt') ?? '';
+      const expected = note ? /^.+, a note by Suhas Darsi, with a line drawing of a network\.$/
+        : /^Suhas Darsi\. I study how AI systems fail, and how to deploy them safely\. Below, a net of threads and beads whose hub has come loose\.$/;
+      if (!expected.test(alt)) bad.push(`${label(p)}: og:image:alt "${alt}"`);
+      if (metaContent(p.html, 'name', 'twitter:image') !== img || metaContent(p.html, 'name', 'twitter:image:alt') !== alt) bad.push(`${label(p)}: twitter:image differs from og:image`);
     }
     expect(bad).toEqual([]);
   });

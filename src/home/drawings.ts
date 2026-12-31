@@ -6,7 +6,7 @@ type Shape = 'circle' | 'square' | 'diamond' | 'ring' | 'triangle' | 'pair';
 
 // The letter's six links, in the order it names them. Each owns one bead (its place in the net), matched by colour and
 // shape, so colour is never the only clue. The header (site/SiteHeader.astro) gives notes, apps and about the same bead.
-const marks = {
+export const marks = {
   superalign: { bead: 'b0', shape: 'circle', colour: 3 },
   notes: { bead: 'b1', shape: 'square', colour: 2 },
   apps: { bead: 'b2', shape: 'ring', colour: 4 },
@@ -19,7 +19,7 @@ export type LinkKey = keyof typeof marks;
 
 const n = (value: number, places = 2) => String(Number(value.toFixed(places)));
 
-function shape(kind: Shape, colour: number, r: number): string {
+export function shape(kind: Shape, colour: number, r: number): string {
   const c = `class="s c${colour}"`;
   if (kind === 'circle') return `<circle ${c} r="${n(r)}"/>`;
   if (kind === 'ring') return `<circle class="s ring c${colour}" r="${n(r * 0.72)}" stroke-width="${n(r * 0.55)}"/>`;

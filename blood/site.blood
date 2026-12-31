@@ -12,7 +12,7 @@ pub const X_URL: str = "https://x.com/suhas_darsi"
 pub const X_HANDLE: str = "@suhas_darsi"
 pub const COMPANY: str = "SuperAlign"
 pub const COMPANY_URL: str = "https://superalign.ai/"
-/// The home page headline; also the title on the site's share card.
+/// The home page headline, which is also on the site's share image.
 pub const HEADLINE: str = "I study how AI systems fail, and how to deploy them safely."
 
 pub struct Role {
@@ -81,6 +81,14 @@ pub fn is_indexed(path: str) -> bool {
     }
     true
 }
+
+/// Raise this whenever the look of the share images changes: some apps only fetch a picture again when its address is new.
+const SHARE_LOOK: u64 = 2
+
+/// Where a share image lives: `name` is a note's id, or "site" for the picture every other page shares.
+pub fn share_image(name: str) -> str { "$SITE_URL/og/$name.png?v=$SHARE_LOOK" }
+pub fn site_image_alt() -> str { "$NAME. $HEADLINE Below, a net of threads and beads whose hub has come loose." }
+pub fn note_image_alt(title: str) -> str { "$title, a note by $NAME, with a line drawing of a network." }
 
 pub fn absolute_url(path: str) -> str { if path == "/" { "$SITE_URL/" } else { "$SITE_URL$path" } }
 

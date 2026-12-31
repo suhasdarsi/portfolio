@@ -129,8 +129,9 @@ test('open search dialog passes accessibility checks', async ({ page }) => {
 test('article includes a real social-preview PNG', async ({ page, request }) => {
   await page.goto(note);
   const url = await page.locator('meta[property="og:image"]').getAttribute('content');
-  expect(url).toContain('/og/ai-as-the-ultimate-hub.png');
-  const response = await request.get(new URL(url!).pathname);
+  expect(url).toContain('/og/ai-as-the-ultimate-hub.png?v=2');
+  const { pathname, search } = new URL(url!);
+  const response = await request.get(pathname + search);
   expect(response.headers()['content-type']).toContain('image/png');
   const bytes = await response.body();
   expect(bytes.readUInt32BE(16)).toBe(1200);

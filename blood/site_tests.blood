@@ -94,19 +94,35 @@ test "pages have one address" {
     }
 }
 
-test "titles fit the share card" {
+test "titles fit the share image" {
     provide { std.sys.Host } {
-        let face = read_faces(".")?.display
+        let face = read_faces(".")?.regular
         let long = "What Happens When Every Agent in the Organization Quietly Routes Its Requests Through a Single Vendor Gateway Nobody Audits"
         for title in ["Hubs", "Designing Resilient AI Systems Through Network Science", long.clone(), "Supercalifragilisticexpialidociousnessnessnessness tokens"] {
             let (size, lines) = fit_title(face, title)
-            assert lines.len() >= 1 && lines.len() <= 3
-            for line in lines { assert face.measure(line, size.to_f64(), TITLE_TRACKING) <= TITLE_WIDTH }
+            assert lines.len() >= 1 && lines.len() <= 4 && title_height(lines.len(), size.to_f64()) <= 300.0
+            for line in lines { assert face.measure(line, size.to_f64(), 0.0) <= TITLE_WIDTH }
         }
         assert std.text.join(fit_title(face, "Designing Resilient AI Systems Through Network Science").1, " ") == "Designing Resilient AI Systems Through Network Science"
         let cut = fit_title(face, long).1
         assert cut[cut.len() - 1].ends_with("…")
+        // A series too long for the thread is shortened, and the reading time stays.
+        assert fit_label(face, "", "3 min read").0 == "Note · 3 min read" && fit_label(face, "Networks", "").0 == "Networks"
+        let (label, end) = fit_label(face, "Everything that connects to everything else, and everything that connects to that", "3 min read")
+        assert label.ends_with("… · 3 min read") && end <= 1092.0
     }
+}
+
+test "share images are red only for a failure, and refuse a shape they can't draw" {
+    assert figure("<circle class=\"n hub\" cx=\"9\" cy=\"9\" r=\"5\"/><line class=\"\" x1=\"0\" y1=\"0\" x2=\"9\" y2=\"9\"/>")?.contains(CARD_ALERT) == false
+    assert figure("<line class=\"bad\" x1=\"0\" y1=\"0\" x2=\"9\" y2=\"9\"/>")?.contains(CARD_ALERT)
+    assert (try figure("<path d=\"M0 0L9 9\"/>")).is_err()
+    assert (try figure("<line x1=\"0\" y1=\"0\" x2=\"9\" y2=\"9\"/></g>")).is_err()
+}
+
+test "a page shares the site's picture unless it has its own" {
+    let page = site_head(Head { path: "/about", title: "About", description: "" }, "")
+    assert page.contains("og:image\" content=\"https://suhasdarsi.com/og/site.png?v=2\"") && page.contains("twitter:image:alt\" content=\"${site_image_alt()}\"")
 }
 
 test "a broken diagram is refused, not crashed on" {

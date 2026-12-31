@@ -188,10 +188,10 @@ fn note_page(site: Site, at: u64) -> PageFile {
     let overlays = "${plain("copy-code", "")}${plain("play-figures", "")}${note_previews(linked)}"
     // Search results cut a title at about 65 characters, so a long one goes without the site's name.
     let full = "${note.title} — $NAME"
-    let image = absolute_url("/og/${note.id}.png")
+    let image = share_image(note.id)
     let entities = note_entities(note, url, image)
     let head = Head {
-        path: path.clone(), image,
+        path: path.clone(), image, image_alt: note_image_alt(note.title),
         title: if js_length(full) <= 65 { full } else { note.title.clone() },
         description: note.description,
         og_type: "article",

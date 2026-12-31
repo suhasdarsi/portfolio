@@ -37,7 +37,7 @@ it('publishes due drafts with revisions, preview images, and sitemap entries whi
       .find((block) => block['@type'] === 'BlogPosting');
     // The author links to the shared Person entity declared on the homepage and about page.
     expect(metadata.author).toEqual({ '@id': 'https://suhasdarsi.com/#person' });
-    expect(metadata.image).toBe(`https://suhasdarsi.com/og/${due}.png`);
+    expect(metadata.image).toBe(`https://suhasdarsi.com/og/${due}.png?v=2`);
     expect(metadata.mainEntityOfPage['@id']).toBe(`https://suhasdarsi.com/notes/${due}`);
     expect(article).not.toContain('Revision history');
     expect(article).not.toContain('Added a containment example.');
