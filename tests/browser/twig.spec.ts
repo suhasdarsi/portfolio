@@ -43,7 +43,7 @@ test('searching for the old name finds Twig', async ({ page }) => {
 
 test('the old address leads to Twig for good', async ({ request }) => {
   test.skip(!process.env.SITE_DIST, 'Cloudflare reads public/_redirects; Astro’s preview does not');
-  for (const path of ['/grove', '/grove.html']) {
+  for (const path of ['/grove', '/grove/', '/grove.html']) {
     const answer = await request.get(path, { maxRedirects: 0 });
     expect([answer.status(), answer.headers().location], path).toEqual([301, '/twig']);
   }

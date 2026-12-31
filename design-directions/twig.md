@@ -9,7 +9,7 @@ The page keeps its structure, sizes and tokens. Only what is below changes.
 
 ## Address
 
-`/twig`, with `/grove` and `/grove.html` sent to it by a 301 in `public/_redirects`. This was a suggestion in the issue, not the owner's
+`/twig`, with `/grove`, `/grove/` and `/grove.html` sent to it by a 301 in `public/_redirects`. This was a suggestion in the issue, not the owner's
 decision. To keep `/grove` instead, leave out the redirects and the new address; nothing else depends on it.
 
 ## Words
