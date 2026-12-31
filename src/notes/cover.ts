@@ -151,6 +151,14 @@ const drawn: Record<string, () => string> = {
       + line(issuer, a[0], 'cut') + line(a[0], a[1], 'cut') + line(a[1], a[2], 'bad')
       + node(issuer, 10, 'hub') + node(a[0], 6) + node(a[1], 6) + node(a[2], 8, 'bad');
   },
+  // Three agents with the run of their own machine (the zone). Every way out passes a lock they can't reach (the gates).
+  'give-the-agent-its-own-computer-not-your-keys': () => {
+    const ys = [66, 110, 154], rest: Point = [270, 110];
+    return '<rect class="zone" x="38" y="38" width="92" height="144" rx="8"/>' + line([84, 66], [84, 154])
+      + ys.map((y) => line([84, y], [184, y]) + line([184, y], rest)).join('')
+      + ys.map((y) => `<rect class="gate" x="177" y="${y - 7}" width="14" height="14" transform="rotate(45 184 ${y})"/>`).join('')
+      + ys.map((y) => node([84, y], 7)).join('') + node(rest, 12, 'hub');
+  },
 };
 
 export function noteCover(id: string): string {

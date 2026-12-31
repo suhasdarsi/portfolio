@@ -241,6 +241,17 @@ fn badge_chain() -> str {
     ])
 }
 
+/// Three agents with the run of their own machine (the zone). Every way out passes a lock they can't reach (the gates).
+fn own_machine() -> str {
+    let ys: Vec<f64> = [66.0, 110.0, 154.0]
+    let rest = pt(270.0, 110.0)
+    concat([
+        "<rect class=\"zone\" x=\"38\" y=\"38\" width=\"92\" height=\"144\" rx=\"8\"/>", seg(pt(84.0, 66.0), pt(84.0, 154.0), ""),
+        concat(["${seg(pt(84.0, y), pt(184.0, y), "")}${seg(pt(184.0, y), rest, "")}" for y in ys]),
+        concat([gate(184.0, y) for y in ys]), concat([dot(pt(84.0, y), 7, "") for y in ys]), dot(rest, 12, "hub"),
+    ])
+}
+
 /// The note's drawing, or `.None` for a note nobody has drawn one for.
 fn drawn_cover(id: str) -> Option<str> {
     let c = pt(160.0, 110.0)
@@ -263,6 +274,7 @@ fn drawn_cover(id: str) -> Option<str> {
     if id == "the-attacker-doesnt-sleep-anymore" { return .Some(sleepless()) }
     if id == "the-hubs-went-down-in-the-same-week" { return .Some(same_week()) }
     if id == "your-ai-agent-has-a-badge-who-takes-it-back" { return .Some(badge_chain()) }
+    if id == "give-the-agent-its-own-computer-not-your-keys" { return .Some(own_machine()) }
     .None
 }
 

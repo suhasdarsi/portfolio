@@ -223,6 +223,21 @@ export const openings: Record<string, Opening> = {
     alt: 'A deleted agent, still tied to three API keys, two OAuth grants and a cached session. All six still work.',
     wide: drawBadge(false), tall: drawBadge(true),
   },
+  'give-the-agent-its-own-computer-not-your-keys': {
+    caption: 'Give the agents the whole machine. Put the locks outside it.',
+    alt: 'Three agents share a computer of their own. Each way out of it passes a lock outside the box: its own accounts, limits on sending data, and a person’s approval. Beyond the locks is everything else.',
+    ...(() => {
+      const make = (ys: number[], x: number, lock: number, rest: Point, [bead, s, hub]: number[]) => line(x, ys[0], x, ys[2]) + each(ys, (y) => line(x, y, lock, y) + line(lock, y, ...rest))
+        + each(ys, (y) => dot(x, y, bead) + gate(lock, y, s)) + dot(...rest, hub, 'hub');
+      const W = [110, 190, 270];
+      return {
+        wide: box(20, 40, 210, 290) + make(W, 180, 380, [590, 190], [13, 13, 22]) + text(36, 70, 'Its own computer', 'm') + each(W, (y, i) => text(154, y + 6, `Agent ${i + 1}`, 'e'))
+          + text(380, 80, 'Its own accounts', 'c') + text(380, 164, 'Limits on sending data', 'c') + text(380, 310, 'A person’s approval', 'c') + text(590, 242, 'Everything else', 'c'),
+        tall: box(8, 34, 84, 262) + make([96, 171, 246], 50, 140, [254, 171], [10, 9, 15]) + text(8, 22, 'Its own computer', 'm') + text(50, 64, 'Agents', 'c')
+          + text(140, 74, 'Accounts', 'c') + text(140, 150, 'Sending', 'c') + text(140, 282, 'Approval', 'c') + text(284, 224, ['Everything', 'else'], 'e'),
+      };
+    })(),
+  },
   // Two drafts, so that publishing them does not stop the build.
   'the-sandbox-held-the-badge-still-left': {
     caption: 'The sandbox did its job. It still handed over the badge.',
