@@ -487,7 +487,7 @@ fn wikilink(mut st: State, inner: str, embed: bool, vault: Vault) -> str fails {
     let found = resolve_link(vault.index, target) catch { e => fail SiteError { message: "${st.file}: ${e.message}" } }
     if found is .Some(link) {
         let shown = if embed { link.title } else if label.is_empty() { target.clone() } else { label }
-        return "<a href=\"${esc(link.href)}\" class=\"wikilink\">${link_bead(link.href, vault)}${plain_markdown(shown)}</a>"
+        return "<a href=\"${esc(link.href)}\" class=\"wikilink\">${link_bead(link.id, vault)}${plain_markdown(shown)}</a>"
     }
     // A note that isn't written or published yet: show the words, not a dead link.
     let shown = if label.is_empty() { target.clone() } else { label }
@@ -495,9 +495,9 @@ fn wikilink(mut st: State, inner: str, embed: bool, vault: Vault) -> str fails {
 }
 
 /// The bead of a note's series, before a link to it.
-fn link_bead(href: str, vault: Vault) -> str {
+fn link_bead(id: str, vault: Vault) -> str {
     let slots = series_slots(vault.notes)
-    for n in vault.notes { if note_href(n.id) == href { return "<i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i>" } }
+    for n in vault.notes { if n.id == id { return "<i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i>" } }
     "<i class=\"sdot\"></i>"
 }
 
@@ -643,7 +643,7 @@ fn note_link(tag: str, vault: Vault) -> str fails { SiteError } {
     let url = unescape(between(tag, "href=\"", "\"") ?? "")
     if url.is_empty() || is_external(url) { return tag.clone() }
     let .Some(link) = resolve_link(vault.index, url)? else { return tag.clone() }
-    "<a href=\"${esc(link.href)}\" class=\"wikilink\">${link_bead(link.href, vault)}"
+    "<a href=\"${esc(link.href)}\" class=\"wikilink\">${link_bead(link.id, vault)}"
 }
 
 /// Just past the end of the tag or comment at `at`.

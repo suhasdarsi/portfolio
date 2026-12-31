@@ -290,7 +290,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .code { position: relative; }
 .copy-code { position: absolute; right: 8px; top: 8px; min-height: 36px; padding: 0 14px; border: 1.5px solid var(--thread); border-radius: 18px; background: var(--bg); font-size: 16px; cursor: pointer; }
 .copy-code:hover { border-color: var(--ink); }
-.code pre { padding-top: 56px; }
+.code:has(.copy-code) pre { padding-top: 56px; }
 
 /* Callouts hang from a thread by a bead. The shape and the title say what kind; the colour repeats it. */
 .prose .callout { position: relative; display: grid; gap: 6px; padding: 4px 0 4px 34px; font-size: 19px; line-height: 1.5; }

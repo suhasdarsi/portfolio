@@ -9,6 +9,10 @@ priv fn note_html(markdown: str) -> str needs { std.sys.Fs } fails { SiteError, 
 test "notes' own syntax becomes HTML" {
     provide { std.sys.MemFs } {
         assert note_html("[[Other]] and [[Missing <x>]]")? == "<p><a href=\"/notes/other\" class=\"wikilink\"><i class=\"sdot\"></i>Other</a> and <span class=\"wikilink unwritten\" title=\"This note isn’t published yet\">Missing &lt;x&gt;</span></p>"
+        // A link carries the bead of its note's series, also when it points at a heading or is an ordinary link.
+        std.sys.write_text("v/Hub.md", "---\nseries: Networks\n---\nx")?
+        assert note_html("[[Hub#The Law]]")? == "<p><a href=\"/notes/hub#the-law\" class=\"wikilink\"><i class=\"sdot\" data-series=\"1\"></i>Hub#The Law</a></p>"
+        assert note_html("[law](Hub.md#The%20Law)")?.contains("href=\"/notes/hub#the-law\" class=\"wikilink\"><i class=\"sdot\" data-series=\"1\"></i>law")
         let callout = note_html("> [!tip]+ Go **on**\n> body\n>\n> > [!note]\n> > in")?
         assert callout.contains("<aside class=\"callout callout-tip\">\n<p class=\"callout-title\">Go <strong>on</strong></p>\n<p>body</p>")
         assert callout.contains("<aside class=\"callout callout-note\">\n<p class=\"callout-title\">Note</p>\n<p>in</p>")

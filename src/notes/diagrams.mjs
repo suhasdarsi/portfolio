@@ -97,8 +97,11 @@ function parseFlowchart(lines) {
   return panels;
 }
 
+// Podkova has no arrows, so this one is drawn.
+const ARROW = '<svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>';
+
 function renderToken(token) {
-  if (token.to) return `<span class="to" aria-hidden="true">${escapeHtml(token.to)}</span>`;
+  if (token.to) return `<span class="to" aria-hidden="true">${token.to === '→' ? ARROW : escapeHtml(token.to)}</span>`;
   const { label, style } = token.node ?? { label: token.text };
   const cls = ['hub', 'alert', 'faded'].includes(style) ? `nd ${style}` : 'nd';
   return `<span class="${cls}">${escapeHtml(label)}</span>`;

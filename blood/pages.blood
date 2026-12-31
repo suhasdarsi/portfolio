@@ -538,7 +538,7 @@ fn grove_page(site: Site) -> PageFile {
     let features = concat(["<article class=\"grove-feature\"><div class=\"grove-text\"><h2 class=\"sec-h\">${f.0}</h2><p>${f.1}</p></div><img src=\"/grove/${f.2}.webp\" width=\"1600\" height=\"1000\" loading=\"lazy\" alt=\"${esc(f.3)}\"></article>" for f in GROVE_FEATURES])
     let speed = concat(["<div><dt class=\"sec-h\">${n.0}</dt><dd>${n.1}</dd></div>" for n in GROVE_SPEED])
     let content = plain("grove", """
-        <section class="page-head grove-head">
+        <section class="page-head">
           <span class="eyebrow">Open source · macOS</span>
           <h1 class="title">Grove</h1>
           <p class="lede">A fast, quiet outliner for the Mac. Blocks, links and daily notes, kept as plain Markdown files on your own computer.</p>

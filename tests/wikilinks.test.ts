@@ -70,6 +70,7 @@ describe('native wikilinks', () => {
     writeMarkdown(join(fixture.blog, 'g.md'), 'title: "g"\nseries: Alpha\ndraft: true');
     const index = buildWikilinkIndex(fixture.blog);
     expect(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => resolveWikilink(id, index)?.series)).toEqual([1, 1, 2, 3, undefined, undefined]);
+    expect(resolveWikilink('c#A heading', index)).toMatchObject({ href: '/notes/c#a-heading', series: 2 });
     expect(rankSeries(['Beta', 'Beta', undefined, 'Alpha']).names).toEqual(['Beta', 'Alpha']);
     expect(seriesBead(2)).toBe('<i class="sdot" data-series="2"></i>');
     expect(seriesBead(undefined)).toBe('<i class="sdot"></i>');

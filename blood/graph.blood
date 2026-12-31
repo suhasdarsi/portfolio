@@ -59,7 +59,7 @@ pub struct NoteGraph {
 const MOST_NEIGHBOURS: u64 = 16 // more than this and the nodes touch at rail width
 const PADDING: f64 = 20.0
 const MIN_HIT: f64 = 24.0 // 48px across at full size, still over 44px when a narrow phone shrinks it a little
-// Label metrics: Paper Mono at 15px, line height 1.5. Widths are estimated, not measured; the estimate leans wide so labels
+// Label metrics: 9.1px a character and 22.5px a line, for Podkova at 17px. Widths are estimated, not measured; the estimate leans wide so labels
 // never collide in practice.
 const LABEL_LINE: f64 = 22.5
 const CHAR: f64 = 9.1

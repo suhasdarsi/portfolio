@@ -148,6 +148,7 @@ test('a drawing plays only when asked, for nine seconds or until Stop, and never
   await button.click();
   await page.clock.runFor(4000);
   await expect(button).toHaveText('Stop');
+  await expect(button).toHaveAccessibleDescription(/\S/);
   // Asking for less motion while it plays stops it.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(figure).not.toHaveClass(/\bplaying\b/);
@@ -161,10 +162,9 @@ test('a wide table scrolls inside a labelled frame the keyboard can reach, and t
     await frame.focus();
     await expect(frame).toBeFocused();
     const { inner, outer } = await frame.evaluate((el) => ({ inner: el.scrollWidth, outer: el.clientWidth }));
-    if (inner > outer) {
-      await page.keyboard.press('ArrowRight');
-      await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-    }
+    expect(inner).toBeGreaterThan(outer);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
 });

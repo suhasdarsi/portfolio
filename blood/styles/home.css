@@ -117,4 +117,4 @@ html:not(.js) .needs-js, html:not(.js) .letter-page .theme { display: none; }
   .profiles:popover-open { animation: strung .35s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 0; }
   @keyframes strung { from { opacity: 0; scale: .7; } }
 }
-@media print { .profiles { display: inline; } }
+@media print { .profiles { display: inline-flex; gap: 14px; position: static; padding: 0; } .profiles .strings { display: none; } }

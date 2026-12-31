@@ -28,7 +28,7 @@ test('page titles share one treatment, and a note\'s title is a little smaller o
   }
 });
 
-test('keys and code are set in Paper Mono', async ({ page }) => {
+test('keys are big enough to read and code is set in Paper Mono', async ({ page }) => {
   await page.goto('/about');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   expect(await page.locator('.kbd, kbd').first().evaluate((el) => getComputedStyle(el).fontSize)).toMatch(/^1[5-7]/);

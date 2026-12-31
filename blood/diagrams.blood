@@ -233,9 +233,12 @@ fn parse_flowchart(lines: Vec<str>) -> Flow fails { SiteError } {
 
 pub fn known_style(style: str) -> str { if style == "hub" || style == "alert" || style == "faded" { style.clone() } else { "" } }
 
+// Podkova has no arrows, so this one is drawn.
+const ARROW: str = "<svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3 8h10M9 4l4 4-4 4\" /></svg>"
+
 fn render_token(flow: Flow, token: Token) -> str {
     match token {
-        .Link(to) => "<span class=\"to\" aria-hidden=\"true\">${esc(to)}</span>",
+        .Link(to) => "<span class=\"to\" aria-hidden=\"true\">${if to == "→" { ARROW } else { esc(to) }}</span>",
         .Word(text) => "<span class=\"nd\">${esc(text)}</span>",
         .Node(n) => {
             let style = known_style(flow.nodes[n].style)
