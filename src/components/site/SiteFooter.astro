@@ -1,11 +1,15 @@
 ---
+// A slack thread with the hub resting in it.
+import HubMark from './HubMark.astro';
 import { apps, pages } from '../../site/sections';
 import { site } from '../../site/site';
 
-const links = [{ title: 'Notes', href: '/notes' }, ...pages, ...apps, { title: 'RSS', href: '/rss.xml' }];
+const links = [{ title: 'Home', href: '/' }, { title: 'Notes', href: '/notes' }, ...pages, ...apps, { title: 'RSS', href: '/rss.xml' }];
 ---
 
 <footer class="foot">
+  <svg class="sag" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 76 100 0" vector-effect="non-scaling-stroke" /></svg>
+  <HubMark class="hub" />
   <span>© 2026 {site.name}</span>
   <nav aria-label="Footer">
     {links.map((link) => <a href={link.href}>{link.title}</a>)}

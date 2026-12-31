@@ -1,6 +1,7 @@
 ---
 import ContactButton from '../components/ContactButton.astro';
 import CopyEmail from '../components/CopyEmail.astro';
+import OutIcon from '../components/OutIcon.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { roles, site } from '../site/site';
 import { person } from '../site/structured-data';
@@ -10,6 +11,7 @@ const previously = roles.filter((r) => !r.current);
 ---
 
 <SiteLayout pageType="AboutPage" jsonLd={[person()]} title="About Suhas Darsi — Founder and AI Security Writer" description="About Suhas Darsi — founder, researcher, and writer working on AI security." current="about">
+  <div class="letter-sheet">
   <section class="page-head">
     <h1 class="title">About</h1>
     <p class="lede">Suhas Darsi is a co-founder of SuperAlign who writes about how AI systems fail and how to deploy them safely.</p>
@@ -24,28 +26,20 @@ const previously = roles.filter((r) => !r.current);
       <a href={site.linkedin} target="_blank" rel="noopener noreferrer" aria-describedby="elsewhere-new-tab">LinkedIn</a>
       <a href={site.x} target="_blank" rel="noopener noreferrer" aria-describedby="elsewhere-new-tab">X</a>
       <span id="elsewhere-new-tab" class="vh">Opens in a new tab</span>
-      
     </div>
   </section>
 
-  <section class="sec">
-    <div class="sec-label"><h2>Currently</h2></div>
+  <section class="strung">
+    <h2>Currently</h2>
     <div class="rows">
-      {currently.map((r) => <a class="mrow" href={r.url} target="_blank" rel="noopener noreferrer"><span>{r.name}</span><span class="l">{r.role} ↗</span></a>)}
+      {currently.map((r) => <a class="mrow" href={r.url} target="_blank" rel="noopener noreferrer"><span>{r.name}</span><span class="l">{r.role}<OutIcon /></span></a>)}
     </div>
   </section>
-  <section class="sec" style="padding-bottom: 64px;">
-    <div class="sec-label"><h2>Previously</h2></div>
+  <section class="strung past">
+    <h2>Previously</h2>
     <div class="rows">
-      {previously.map((r) => <a class="mrow" href={r.url} target="_blank" rel="noopener noreferrer"><span>{r.name}</span><span class="l">{r.role} ↗</span></a>)}
+      {previously.map((r) => <a class="mrow" href={r.url} target="_blank" rel="noopener noreferrer"><span>{r.name}</span><span class="l">{r.role}<OutIcon /></span></a>)}
     </div>
   </section>
+  </div>
 </SiteLayout>
-
-<style is:global>
-  .bio { font-family: "Paper Mono", monospace; font-size: 18px; line-height: 1.6; color: var(--body); max-width: 34em; display: grid; gap: 16px; text-wrap: pretty; }
-  .bio b { color: var(--ink); font-weight: 400; }
-  .bio a.tlink { text-decoration: none; border-bottom: 1px solid var(--muted); }
-  .bio a.tlink:hover { border-bottom-color: var(--accent-text); }
-  @media (max-width: 760px) { .bio { font-size: 18px; } }
-</style>

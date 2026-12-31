@@ -2,21 +2,18 @@
 // blood/home.blood draws the same.
 import { catchNet, cutHub, layouts, makeNet, settleNet, type LayoutName } from './net';
 
-type Shape = 'circle' | 'square' | 'diamond' | 'ring' | 'triangle';
+type Shape = 'circle' | 'square' | 'diamond' | 'ring' | 'triangle' | 'pair';
 
-// The letter's nine links. Each owns one bead (its place in the net), matched by colour and shape, so colour is never
-// the only clue.
+// The letter's six links, in the order it names them. Each owns one bead (its place in the net), matched by colour and
+// shape, so colour is never the only clue. The header (site/SiteHeader.astro) gives notes, apps and about the same bead.
 const marks = {
-  superalign: { bead: 'b2', shape: 'circle', colour: 1 },
-  latest: { bead: 'b4', shape: 'square', colour: 2 },
-  notes: { bead: 'b6', shape: 'diamond', colour: 3 },
-  apps: { bead: 'b1', shape: 'ring', colour: 4 },
-  printables: { bead: 'b7', shape: 'triangle', colour: 1 },
-  about: { bead: 'b3', shape: 'circle', colour: 3 },
-  email: { bead: 'b5', shape: 'square', colour: 4 },
-  linkedin: { bead: 'b0', shape: 'diamond', colour: 2 },
-  x: { bead: 'b8', shape: 'triangle', colour: 3 },
-} as const satisfies Record<string, { bead: string; shape: Shape; colour: 1 | 2 | 3 | 4 }>;
+  superalign: { bead: 'b0', shape: 'circle', colour: 3 },
+  notes: { bead: 'b1', shape: 'square', colour: 2 },
+  apps: { bead: 'b2', shape: 'ring', colour: 4 },
+  about: { bead: 'b3', shape: 'diamond', colour: 3 },
+  email: { bead: 'b4', shape: 'triangle', colour: 2 },
+  internet: { bead: 'b5', shape: 'pair', colour: 4 },
+} as const satisfies Record<string, { bead: string; shape: Shape; colour: 2 | 3 | 4 }>;
 
 export type LinkKey = keyof typeof marks;
 
@@ -26,6 +23,7 @@ function shape(kind: Shape, colour: number, r: number): string {
   const c = `class="s c${colour}"`;
   if (kind === 'circle') return `<circle ${c} r="${n(r)}"/>`;
   if (kind === 'ring') return `<circle class="s ring c${colour}" r="${n(r * 0.72)}" stroke-width="${n(r * 0.55)}"/>`;
+  if (kind === 'pair') return [-1, 1].map((side) => `<circle ${c} cx="${n(r * 0.56 * side)}" r="${n(r * 0.54)}"/>`).join('');
   if (kind === 'square') return `<rect ${c} x="${n(r * -0.88)}" y="${n(r * -0.88)}" width="${n(r * 1.76)}" height="${n(r * 1.76)}" rx="${n(r * 0.2)}"/>`;
   if (kind === 'diamond') return `<path ${c} d="M0 ${n(r * -1.2)}L${n(r * 1.2)} 0 0 ${n(r * 1.2)} ${n(r * -1.2)} 0z"/>`;
   return `<path ${c} d="M0 ${n(r * -1.1)}L${n(r * 1.12)} ${n(r * 0.85)}H${n(r * -1.12)}z"/>`;
@@ -48,7 +46,6 @@ export function stillNet(name: LayoutName): string {
     return `<g class="bead" data-bead="${id}"${link} transform="translate(${n(x, 1)} ${n(y, 1)})"><circle class="hit" r="${hit}"/><g class="in">${drawing}</g></g>`;
   };
   const beads = Object.entries(marks)
-    .sort(([, a], [, b]) => a.bead.localeCompare(b.bead))
     .map(([key, mark]) => group(mark.bead, ` data-link="${key}"`, 24, shape(mark.shape, mark.colour, r)));
   const w = n(hubR * 0.55), h = n(hubR * 0.3);
   const hub = group('h', '', Math.max(24, hubR + 4), `<circle class="hub" r="${hubR}"/><path class="knot" d="M-${w} -${h}Q0 -${h} 0 0T${w} ${h}M-${w} ${h}Q0 ${h} 0 0T${w} -${h}"/>`);
@@ -71,14 +68,11 @@ function smallWorld(): string {
   return ring.map((point, i) => line(point, ring[(i + 1) % ring.length])).join('') + across.join('') + ring.map((point, i) => (i ? dot(point) : dot(point, 13, hub))).join('');
 }
 
-/** The picture in each link's preview, for a 320x220 viewBox. The latest note brings its own cover. */
-export const pictures: Record<Exclude<LinkKey, 'latest'>, string> = {
+/** The picture in each link's preview, for a 320x220 viewBox. "The internet" opens its two links instead. */
+export const pictures: Record<Exclude<LinkKey, 'internet'>, string> = {
   superalign: `<rect class="box" x="78" y="38" width="164" height="144" rx="14"/>${star([160, 110], 13, [[210, 110], [185, 153], [135, 153], [110, 110], [135, 67], [185, 67]])}`,
   notes: smallWorld(),
   apps: `${line([82, 110], [238, 110])}${[56, 134, 212].map((x) => `<rect class="n${x === 134 ? hub : ''}" x="${x}" y="84" width="52" height="52" rx="13"/>`).join('')}`,
-  printables: `<rect class="box" x="102" y="30" width="116" height="160" rx="6"/>${[66, 104, 142].map((y) => dot([126, y], y === 104 ? 11 : 7, y === 104 ? hub : '') + line([148, y], [198, y])).join('')}`,
   about: star([160, 84], 24, [[70, 160], [130, 178], [190, 178], [250, 160]]),
   email: `<rect class="box" x="80" y="56" width="160" height="108" rx="8"/><path d="M84 62l76 58 76-58"/>${dot([160, 120], 10, hub)}`,
-  linkedin: line([100, 110], [220, 110]) + dot([100, 110], 20, hub) + dot([220, 110], 20),
-  x: line([112, 62], [208, 158]) + line([208, 62], [112, 158]) + ([[112, 62], [208, 158], [208, 62], [112, 158]] as Point[]).map((point) => dot(point, 9)).join('') + dot([160, 110], 13, hub),
 };

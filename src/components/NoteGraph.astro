@@ -3,15 +3,17 @@
 // pointed at or tabbed to, and every note is named by its link. On a note (`here`), it is that note and only the notes
 // linked with it, in the rail. Without `here` it is every published note, drawn once per layout of the notes list so the names
 // stay at interface size; CSS shows the one that fits.
-// Each note is a link to it. The hub (the most-linked note, or the note being read) is solid with rings round it.
+// Each note is a link to it. The hub (the most-linked note, or the note being read) has a ring round it.
 // Pointing at a note with a mouse, or tabbing to it, lights its links and fades the rest; a tap just opens the note.
-// Each note is coloured by its series (the `series` line in a note). There is no key: the colours group related notes, and a name says the rest.
+// Each note is its series' bead (the `series` line in a note): a circle, a square or a diamond, and a hollow ring for a note
+// with none. The key is on the notes list. The look is in site.css.
 // The graph of every note zooms (pinch, ⌘ or Ctrl and scroll, or the buttons in its bottom-right corner, which the layout keeps
 // clear of notes) and pans by dragging once zoomed. The notes
-// spread apart while the dots and names stay the same size, and the names fade in: the most-linked notes first, then
+// spread apart while the beads and names stay the same size, and the names fade in: the most-linked notes first, then
 // every note. So the drawing can hold far more notes than it can name at once.
 import { noteGraph, type NoteGraph } from '../notes/graph';
 import { noteHref, noteSeries, type Note, type NoteLinks } from '../notes/notes';
+import { curl } from '../site/format';
 
 interface Props {
   /** Every published note. */
@@ -22,10 +24,10 @@ interface Props {
 }
 const { notes, links, here } = Astro.props;
 const ids = notes.map((note) => note.id);
-const titles = new Map(notes.map((note) => [note.id, note.data.title]));
-const labels = new Map(notes.map((note) => [note.id, note.data.short || note.data.title.split(':')[0]]));
-// The zoom buttons (112 by 38, 8 in from the corner, see .zoom below) plus 6 of room round them.
-const reserve = { width: 126, height: 52 };
+const titles = new Map(notes.map((note) => [note.id, curl(note.data.title)]));
+const labels = new Map(notes.map((note) => [note.id, curl(note.data.short || note.data.title.split(':')[0])]));
+// The zoom buttons (135 by 47, in the corner, see .zoom in site.css) plus 6 of room round them.
+const reserve = { width: 141, height: 53 };
 const drawings: { name: string; graph: NoteGraph }[] = here
   ? [{ name: 'local', graph: noteGraph(ids, links, { width: 320, height: 320, here: here.id, labels }) }]
   : [
@@ -42,14 +44,29 @@ const accessibleName = (node: NoteGraph['nodes'][number]) => {
   const shown = node.label?.lines.join(' ');
   return !shown || shown === title ? title : `${shown}: ${title}`;
 };
-const label = here ? `${here.data.title} and its linked notes` : 'Every note and the links between them';
-// Notes take their series' colour, as on the notes list; notes in a fourth series, or in none, are drawn plain.
+const label = here ? `${curl(here.data.title)} and its linked notes` : 'Every note and the links between them';
+// Notes take their series' bead, as on the notes list; notes in a fourth series, or in none, are hollow.
 const seriesOf = new Map(notes.map((note) => [note.id, note.data.series]));
 const seriesSlot = noteSeries(notes).slot;
 const slot = (id: string) => seriesSlot(seriesOf.get(id));
 const zoomable = !here;
 // Names of the most-linked notes (four links or more) appear first as the graph is zoomed.
 const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
+// The shapes are sized to look alike: a square is a little smaller than its circle, a diamond a little larger.
+const HUB = 12, RING = 19;
+const round = (n: number) => Math.round(n * 10) / 10;
+const bead = (node: NoteGraph['nodes'][number]) => {
+  const { x, y } = node, r = node.hub ? HUB : node.r;
+  switch (slot(node.id)) {
+    case 1: return { tag: 'circle' as const, shape: { cx: x, cy: y, r } };
+    case 2: return { tag: 'rect' as const, shape: { x: round(x - r * 0.88), y: round(y - r * 0.88), width: round(r * 1.76), height: round(r * 1.76), rx: 1.6 } };
+    case 3: { const d = round(r * 1.2); return { tag: 'path' as const, shape: { d: `M${x} ${round(y - d)}L${round(x + d)} ${y} ${x} ${round(y + d)} ${round(x - d)} ${y}z` } }; }
+    default: return { tag: 'circle' as const, shape: { cx: x, cy: y, r: round(r * 0.86) } };
+  }
+};
+// What the script needs to keep names clear of the notes: each note's reach, and the box of the hub's name.
+const reach = (node: NoteGraph['nodes'][number]) => (node.hub ? RING : node.r);
+const tag = (node: NoteGraph['nodes'][number]) => { const box = node.label?.pill; return box && [box.x, box.y, box.width, box.height].join(' '); };
 ---
 
 {drawings[0].graph.nodes.length > (here ? 1 : 0) && (
@@ -57,33 +74,26 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     {here && <span class="eyebrow">Graph</span>}
     <div class:list={['stage', { zoomable }]}>
     {drawings.map(({ name, graph }) => {
-      const hub = graph.nodes.find((node) => node.hub)!;
       return (
-        <svg class:list={['art', name, { zoomable }]} viewBox={`0 0 ${graph.width} ${graph.height}`} role="group" aria-label={label} data-hub-series={slot(hub.id)}>
-          <defs><pattern id={`graph-dots-${name}`} width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" class="dot" /></pattern></defs>
-          <rect class="ground" width={graph.width} height={graph.height} fill={`url(#graph-dots-${name})`} />
-          {/* Zooming scales this layer; every `.pin` is scaled back about its note, so dots and names keep their size. */}
+        <svg class:list={['art', name, { zoomable }]} viewBox={`0 0 ${graph.width} ${graph.height}`} role="group" aria-label={label}>
+          {/* Zooming scales this layer; every `.pin` is scaled back about its note, so beads and names keep their size. */}
           <g class="world">
-          <g class="pin halos" data-x={hub.x} data-y={hub.y} data-series={slot(hub.id)}>
-            <circle class="halo far" cx={hub.x} cy={hub.y} r={hub.r * 3.4} />
-            <circle class="halo" cx={hub.x} cy={hub.y} r={hub.r * 2.2} />
-          </g>
-          {graph.edges.map((edge) => <path class:list={['edge', { spoke: edge.spoke }]} d={edge.d} data-a={edge.a.id} data-b={edge.b.id} vector-effect="non-scaling-stroke" />)}
+          {graph.edges.map((edge) => <path class="edge" d={edge.d} data-a={edge.a.id} data-b={edge.b.id} vector-effect="non-scaling-stroke" />)}
           {graph.nodes.map((node) => {
+            const { tag: Bead, shape } = bead(node);
             const name = node.hub && node.label && (
-              <>
-                {node.label.pill && <rect class="pill" x={node.label.pill.x} y={node.label.pill.y} width={node.label.pill.width} height={node.label.pill.height} rx={node.label.pill.height / 2} />}
-                <text x={node.label.x} y={node.label.y} text-anchor={node.label.anchor} aria-hidden="true">
-                  {node.label.lines.map((line, i, lines) => <tspan x={node.label!.x} dy={i ? 22.5 : 0}>{i < lines.length - 1 ? `${line} ` : line}</tspan>)}
-                </text>
-              </>
+              <text x={node.label.x} y={node.label.y} text-anchor={node.label.anchor} aria-hidden="true">
+                {node.label.lines.map((line, i, lines) => <tspan x={node.label!.x} dy={i ? 22.5 : 0}>{i < lines.length - 1 ? `${line} ` : line}</tspan>)}
+              </text>
             );
+            const ring = node.hub && <circle class="here" cx={node.x} cy={node.y} r={RING} />;
             return node.here
-              ? <g class="node-group pin hub" data-id={node.id} data-x={node.x} data-y={node.y} data-series={slot(node.id)}><circle class="node" cx={node.x} cy={node.y} r={node.r} />{name}</g>
+              ? <g class="node-group pin hub" data-id={node.id} data-x={node.x} data-y={node.y} data-r={reach(node)} data-tag={tag(node)} data-series={slot(node.id)}>{ring}<Bead class="node" {...shape} />{name}</g>
               : (
-                <a class:list={['node-group', 'pin', { hub: node.hub }]} href={noteHref(node.id)} aria-label={accessibleName(node)} data-id={node.id} data-x={node.x} data-y={node.y} data-series={slot(node.id)} draggable="false">
+                <a class:list={['node-group', 'pin', { hub: node.hub }]} href={noteHref(node.id)} aria-label={accessibleName(node)} data-id={node.id} data-x={node.x} data-y={node.y} data-r={reach(node)} data-tag={tag(node)} data-series={slot(node.id)} draggable="false">
                   <circle class="hit" cx={node.x} cy={node.y} r={node.hit} />
-                  <circle class="node" cx={node.x} cy={node.y} r={node.r} />
+                  {ring}
+                  <Bead class="node" {...shape} />
                   {name}
                 </a>
               );
@@ -115,7 +125,7 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
 
 <script>
   // Pointing at (with a mouse) or tabbing to a note marks it, its links and the notes at the other end; the stylesheet
-  // fades the rest and runs the lit links outward. A link to a note beside the graph (a line
+  // fades the rest. A link to a note beside the graph (a line
   // on the notes list, marked data-graph-link) and its node light each other.
   // Touch is left alone: lighting on touch would make Safari treat the first tap as a hover and not open the note.
   const svgs = [...document.querySelectorAll<SVGSVGElement>('.graph svg.art')];
@@ -133,8 +143,6 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
       for (const edge of svg.querySelectorAll<SVGPathElement>('path.edge')) {
         if (edge.dataset.a !== id && edge.dataset.b !== id) continue;
         edge.classList.add('lit');
-        // The flow runs away from the note being pointed at.
-        edge.classList.toggle('back', edge.dataset.b === id);
         near.add(edge.dataset.a!).add(edge.dataset.b!);
       }
       for (const node of svg.querySelectorAll<SVGElement>('.node-group')) if (near.has(node.dataset.id!)) node.classList.add('lit');
@@ -152,18 +160,22 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     // Off any note (the space between them), the tabbed-to note's light comes back.
     svg.addEventListener('pointerover', (event) => { if (event.pointerType !== 'mouse') return; const id = idOf(event.target); if (id) focus(id); else settle(); });
     svg.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') settle(); });
-    // Only keyboard focus lights the graph: a tap focuses the link too, and must just open the note.
-    svg.addEventListener('focusin', (event) => {
-      if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) return;
-      keyboard = idOf(event.target);
-      focus(keyboard);
-      if (keyboard) reveal(svg, keyboard);
-    });
-    svg.addEventListener('focusout', () => { keyboard = undefined; clear(); });
   }
+  // Only keyboard focus lights the graph: a tap focuses the link too, and must just open the note. These listen on the
+  // element round the drawing, not on it: Chromium makes an <svg> that listens for focus a Tab stop of its own.
+  const stage = document.querySelector<HTMLElement>('.graph .stage');
+  const drawingOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<SVGSVGElement>('svg.art') : null);
+  stage?.addEventListener('focusin', (event) => {
+    const svg = drawingOf(event.target);
+    if (!svg || !(event.target as Element).matches(':focus-visible')) return;
+    keyboard = idOf(event.target);
+    focus(keyboard);
+    if (keyboard) reveal(svg, keyboard);
+  });
+  stage?.addEventListener('focusout', (event) => { if (drawingOf(event.target)) { keyboard = undefined; clear(); } });
 
   // Zoom. A view is a scale `k` and an offset in drawing units; the `.world` layer takes it, and each `.pin` (a note, its
-  // name, the hub's rings) is scaled back about its own centre so only the distances between notes grow.
+  // name, the hub's ring) is scaled back about its own centre so only the distances between notes grow.
   interface View { k: number; x: number; y: number }
   const MAX = 4;
   const MAJOR = 1.5; // the most-linked notes are named from here
@@ -216,7 +228,7 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     if (list) return list;
     list = [...svg.querySelectorAll<SVGTextElement>('.name')].map((el) => {
       const nx = Number(el.dataset.x), ny = Number(el.dataset.y);
-      const r = Number(svg.querySelector(`.node-group[data-id="${el.dataset.for}"] .node`)?.getAttribute('r') ?? 6);
+      const r = Number(svg.querySelector<SVGElement>(`.node-group[data-id="${el.dataset.for}"]`)?.dataset.r ?? 6);
       const box = el.getBBox();
       return { el, nx, ny, r, w: box.width, h: el.querySelectorAll('tspan').length * LINE, x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')), anchor: el.getAttribute('text-anchor') ?? 'start', major: el.classList.contains('major') };
     });
@@ -243,17 +255,16 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     const screen = (nx: number, ny: number) => [nx * v.k + v.x, ny * v.k + v.y];
     const taken: Box[] = [];
     for (const node of svg.querySelectorAll<SVGElement>('.node-group')) {
-      const circle = node.querySelector('.node')!;
       const [sx, sy] = screen(Number(node.dataset.x), Number(node.dataset.y));
-      const r = Number(circle.getAttribute('r')) + 2;
+      const r = Number(node.dataset.r) + 2;
       taken.push({ left: sx - r, top: sy - r, right: sx + r, bottom: sy + r });
     }
     const hub = svg.querySelector<SVGElement>('.node-group.hub');
-    const pill = hub?.querySelector('.pill');
-    if (hub && pill) {
+    if (hub?.dataset.tag) {
+      const [x, y, w, h] = hub.dataset.tag.split(' ').map(Number);
       const [sx, sy] = screen(Number(hub.dataset.x), Number(hub.dataset.y));
-      const left = Number(pill.getAttribute('x')) - Number(hub.dataset.x) + sx, top = Number(pill.getAttribute('y')) - Number(hub.dataset.y) + sy;
-      taken.push({ left, top, right: left + Number(pill.getAttribute('width')), bottom: top + Number(pill.getAttribute('height')) });
+      const left = x - Number(hub.dataset.x) + sx, top = y - Number(hub.dataset.y) + sy;
+      taken.push({ left, top, right: left + w, bottom: top + h });
     }
     // The zoom buttons sit over the drawing: no name goes under them.
     if (controls) {
@@ -401,75 +412,3 @@ const major = (node: NoteGraph['nodes'][number]) => node.r >= 7.5;
     card.addEventListener('blur', () => settle());
   }
 </script>
-
-<style>
-  .graph { display: grid; gap: 12px; font-size: 15px; color: var(--faint); }
-  .art { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: visible; }
-  /* At rest a finger scrolls the page past the graph and two fingers zoom it; once zoomed, one finger pans it. */
-  /* A click on the ground focuses the drawing in Chrome; it is not a Tab stop, so no ring. */
-  .art:focus { outline: none; }
-  .zoomable { touch-action: pan-y; }
-  .zoomable.zoomed { touch-action: none; overflow: hidden; cursor: grab; }
-  .zoomable.dragging { cursor: grabbing; }
-  .zoomable.dragging * { transition: none; }
-  /* Each drawing is shown no larger than it was laid out, so the names stay at 15px. The stage takes the shown
-     drawing's width, so the zoom buttons sit in its corner. */
-  .stage { position: relative; }
-  .stage.zoomable { max-width: 580px; }
-  .local { max-width: 320px; }
-  /* The notes list has two columns from 901px (narrower than that, the graph is hidden) and the page frame is at full width from 1180px. */
-  .medium { display: none; }
-  @media (max-width: 1179px) { .wide { display: none; } .medium { display: block; } .stage.zoomable { max-width: 420px; } }
-  /* The dotted ground, the rings and the lines are decoration: the pointer passes through them to the notes. */
-  .ground, .halo, .edge { pointer-events: none; }
-  /* A note's colour comes from its series; notes without one are drawn in ink. */
-  .art { --c: var(--ink); }
-  [data-series="1"] { --c: var(--series-1); }
-  [data-series="2"] { --c: var(--series-2); }
-  [data-series="3"] { --c: var(--series-3); }
-  [data-hub-series="1"] { --hub: var(--series-1); }
-  [data-hub-series="2"] { --hub: var(--series-2); }
-  [data-hub-series="3"] { --hub: var(--series-3); }
-  .dot { fill: var(--line-strong); opacity: .55; }
-  .halo { fill: none; stroke: var(--c); stroke-width: 1; opacity: .18; }
-  .halo.far { stroke-dasharray: 2 4; opacity: .28; }
-  /* The lines carry the meaning of the drawing, so they keep 3:1 against the ground (WCAG 1.4.11). */
-  .edge { fill: none; stroke: var(--graph-line); stroke-width: 1.2; transition: stroke .2s, opacity .2s; }
-  .edge.spoke { stroke: color-mix(in srgb, var(--hub, var(--accent-text)) 50%, var(--graph-line)); stroke-width: 1.6; }
-  .node { fill: color-mix(in srgb, var(--c) 16%, var(--surface)); stroke: var(--c); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; transition: scale .24s var(--ease-spring), fill .2s, stroke .2s; }
-  .hub .node { fill: var(--c); stroke: var(--c); }
-  .hit { fill: transparent; }
-  .node-group { transition: opacity .2s; }
-  text { font-family: "Paper Mono", monospace; font-size: 15px; line-height: 1.5; font-weight: 500; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; transition: fill .2s; }
-  .hub text { fill: var(--ink); font-weight: 600; stroke: none; }
-  .name { visibility: hidden; opacity: 0; pointer-events: none; fill: var(--c); transition: opacity .2s, visibility .2s, fill .2s; }
-  .names-major .name.major:not(.crowded), .names-all .name:not(.crowded), .name.show { visibility: visible; opacity: 1; }
-  /* Zoomed with every name out, pointing at one note brings its name forward. */
-  .focused .name:not(.show) { opacity: .2; }
-  .pill { fill: var(--surface); stroke: color-mix(in srgb, var(--accent-text) 40%, var(--line)); stroke-width: 1; }
-  /* Hover only for a real pointer: on touch, a hover state would flash on tap (and Safari can hold the tap for it). */
-  @media (hover: hover) and (pointer: fine) {
-    a.node-group:hover .node { scale: 1.25; fill: var(--c); stroke: var(--c); }
-    a.node-group:hover text { fill: var(--c); }
-  }
-  a.node-group:focus-visible .node { scale: 1.25; fill: var(--c); stroke: var(--c); }
-  a.node-group:focus-visible text { fill: var(--c); }
-  a.node-group:focus-visible { outline: none; }
-  a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
-  .focused .edge:not(.lit) { opacity: .15; }
-  .focused .node-group:not(.lit) { opacity: .35; }
-  .edge.lit { stroke: var(--accent-text); stroke-width: 2; stroke-dasharray: 6 6; animation: flow .3s linear infinite; }
-  .edge.lit.back { animation-direction: reverse; }
-  @keyframes flow { to { stroke-dashoffset: -12; } }
-  @media (prefers-reduced-motion: reduce) { .edge.lit { animation: none; } }
-  .graph-key { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-  /* One bar of three buttons, 112 by 38, in the corner the layout keeps clear (`reserve` above). */
-  .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); overflow: hidden; }
-  .zbtn { width: 36px; min-height: 36px; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; }
-  .zbtn + .zbtn { border-left: 1px solid var(--line); }
-  .zbtn:hover:not(:disabled) { background: var(--bg); }
-  .zbtn:hover .ic { translate: none; }
-  .zbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; }
-  .zbtn:disabled { cursor: default; }
-  .zbtn:disabled .ic { opacity: .35; }
-</style>

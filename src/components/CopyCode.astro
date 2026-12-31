@@ -1,164 +1,26 @@
 ---
+// A Copy button on every block of code. It is always in view, so touch and keyboard readers find it too. The frame it
+// sits in is made at build time (src/notes/frames.mjs); without a script there is no button.
 ---
 
-<div class="copy-toast" id="copy-toast" role="status" aria-live="polite"></div>
-
 <script>
-  function initCopyButtons() {
-    const codeBlocks = document.querySelectorAll<HTMLElement>('.prose pre');
-    
-    codeBlocks.forEach((pre) => {
-      if (pre.querySelector('.copy-code-button')) return;
-
-      const code = pre.querySelector('code');
-      const langClass = code?.className || '';
-      const lang = langClass.replace(/^language-/, '');
-      if (lang) {
-        const label = document.createElement('span');
-        label.className = 'copy-code-lang';
-        label.textContent = lang;
-        pre.prepend(label);
+  for (const frame of document.querySelectorAll<HTMLElement>('.prose .code')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-code';
+    button.setAttribute('aria-live', 'polite');
+    button.textContent = 'Copy';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(frame.querySelector('code')?.textContent ?? '');
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Copy failed';
       }
-
-      const button = document.createElement('button');
-      button.className = 'copy-code-button';
-      button.setAttribute('aria-label', 'Copy code to clipboard');
-      button.innerHTML = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
-          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
-        </svg>
-        <span class="copy-code-tooltip">Copy</span>
-      `;
-
-      const showToast = (message: string) => {
-        const toast = document.getElementById('copy-toast');
-        if (!toast) return;
-        toast.textContent = message;
-        toast.classList.add('show');
-        setTimeout(() => {
-          toast.classList.remove('show');
-          toast.textContent = '';
-        }, 2000);
-      };
-
-      const flashTooltip = (message: string) => {
-        const tooltip = button.querySelector('.copy-code-tooltip');
-        if (!tooltip) return;
-        tooltip.textContent = message;
-        setTimeout(() => {
-          tooltip.textContent = 'Copy';
-        }, 2000);
-      };
-
-      button.addEventListener('click', async () => {
-        const code = pre.querySelector('code');
-        if (!code) return;
-
-        try {
-          await navigator.clipboard.writeText(code.textContent || '');
-          button.classList.add('copied');
-          flashTooltip('Copied!');
-          showToast('Copied!');
-          setTimeout(() => button.classList.remove('copied'), 2000);
-        } catch {
-          flashTooltip('Copy failed');
-          showToast('Copy failed');
-        }
-      });
-
-      pre.style.position = 'relative';
-      pre.appendChild(button);
+      clearTimeout(timer);
+      timer = setTimeout(() => { button.textContent = 'Copy'; }, 1600);
     });
+    frame.append(button);
   }
-
-  document.addEventListener('DOMContentLoaded', initCopyButtons);
 </script>
-
-<style>
-  :global(.copy-code-button) {
-    position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
-    padding: 0.375rem 0.625rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    color: var(--faint);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: 15px;
-    opacity: 0;
-    transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, scale 0.15s ease;
-  }
-
-  :global(.copy-code-button:active) {
-    scale: 0.97;
-  }
-
-  :global(.prose pre:hover .copy-code-button),
-  :global(.copy-code-button:focus-visible) {
-    opacity: 1;
-  }
-
-  /* Touch devices never hover: the copy affordance must stay reachable. */
-  @media (hover: none) {
-    :global(.copy-code-button) {
-      opacity: 1;
-    }
-  }
-
-  :global(.copy-code-button:hover) {
-    background: var(--soft);
-    border-color: var(--ink);
-    color: var(--ink);
-  }
-
-  :global(.copy-code-button.copied) {
-    background: var(--ink);
-    color: var(--surface);
-    border-color: var(--ink);
-  }
-
-  :global(.copy-code-lang) {
-    position: absolute;
-    bottom: 0.5rem;
-    right: 0.75rem;
-    font-family: inherit;
-    font-size: 15px;
-    color: var(--faint);
-    opacity: 0.4;
-    pointer-events: none;
-  }
-
-  :global(.copy-code-tooltip) {
-    font-size: 15px;
-  }
-
-  .copy-toast {
-    position: fixed;
-    bottom: 2rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(100px);
-    padding: 0.75rem 1.5rem;
-    background: var(--ink);
-    color: var(--surface);
-    border-radius: 8px;
-    font-size: 15px;
-    z-index: 1000;
-    opacity: 0;
-    /* Exit runs shorter than the entrance. */
-    transition: transform 0.2s ease, opacity 0.2s ease;
-    pointer-events: none;
-  }
-
-  .copy-toast.show {
-    transform: translateX(-50%) translateY(0);
-    opacity: 1;
-    transition:
-      transform 0.3s cubic-bezier(0.2, 0, 0, 1),
-      opacity 0.3s cubic-bezier(0.2, 0, 0, 1);
-  }
-</style>

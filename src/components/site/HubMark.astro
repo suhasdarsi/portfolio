@@ -1,0 +1,9 @@
+---
+// The site's mark: the hub of the home page's net, an ink circle with a knot. In the header, and resting in the footer's thread.
+interface Props {
+  class?: string;
+}
+const { class: name } = Astro.props;
+---
+
+<svg class:list={['brand-mark', name]} viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><circle cx="18" cy="18" r="17" /><path d="M8.5 13Q18 13 18 18T27.5 23M8.5 23Q18 23 18 18T27.5 13" /></svg>

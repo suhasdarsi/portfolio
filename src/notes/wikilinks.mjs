@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { parseFrontmatter } from 'astro/markdown';
 import { NOTES_DIRECTORY, isHiddenFolder, isPublished, noteHref, noteId, noteTitle } from './publishing.mjs';
+import { rankSeries, seriesBead } from './series.mjs';
 import { slugify } from '../site/slug.mjs';
 import { escapeHtml, stripComments } from './obsidian.mjs';
 
@@ -62,6 +63,7 @@ export function buildWikilinkIndex(directory = NOTES_DIRECTORY) {
   const root = resolve(process.cwd(), directory);
   const index = new Map();
   const documents = [];
+  const entries = [];
 
   for (const file of markdownFiles(root)) {
     const document = parseMarkdownDocument(file);
@@ -75,6 +77,7 @@ export function buildWikilinkIndex(directory = NOTES_DIRECTORY) {
     document.id = id;
     const title = noteTitle(file, document.data);
     const entry = { id, title, href: noteHref(id) };
+    entries.push(entry);
 
     const aliases = [document.data.aliases].flat().filter((alias) => typeof alias === 'string' && alias.trim());
     for (const key of new Set([id, path, basename(path), title, slugify(title), ...aliases])) {
@@ -86,6 +89,11 @@ export function buildWikilinkIndex(directory = NOTES_DIRECTORY) {
       index.set(normalized, entry);
     }
   }
+
+  // Which bead each note's links carry; it takes every note to know.
+  const series = documents.map(({ data }) => (typeof data.series === 'string' && data.series.trim()) || undefined);
+  const { slot } = rankSeries(series);
+  entries.forEach((entry, i) => { entry.series = slot(series[i]); });
 
   // A link to a note that isn't written or published yet is allowed: it shows as plain text until that note
   // goes live (see wikilinkRoutesPlugin). Block references can't be shown at all, so they stop the build.
@@ -155,6 +163,7 @@ export function wikilinkRoutesPlugin() {
         ...node.data,
         hProperties: { ...node.data?.hProperties, className: ['wikilink'] },
       });
+      context.prependChild(node, { type: 'html', value: seriesBead(resolved.series) });
     },
   };
 }

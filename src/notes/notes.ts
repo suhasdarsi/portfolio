@@ -1,6 +1,7 @@
 // Published notes and what pages derive from them: links, backlinks, reading time and plain text.
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { isPublished, noteHref } from './publishing.mjs';
+import { rankSeries } from './series.mjs';
 import { extractWikilinkTargets, resolveWikilink } from './wikilinks.mjs';
 import { stripDiagramSource } from './diagrams.mjs';
 import { stripComments } from './obsidian.mjs';
@@ -41,20 +42,8 @@ export const stageInfo: Record<NoteStage, { label: string; means: string }> = {
   evergreen: { label: 'Evergreen', means: 'Settled and kept up to date' },
 };
 
-/**
- * Series, biggest first, so the main thread keeps the site's blue; ties go by name. Three colours are defined
- * (--series-1 to 3 in site.css): `slot` gives a series its colour, and nothing for a fourth series or none.
- */
-export function noteSeries(notes: Note[]) {
-  const counts = new Map<string, number>();
-  for (const note of notes) if (note.data.series) counts.set(note.data.series, (counts.get(note.data.series) ?? 0) + 1);
-  const names = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
-  const slot = (name?: string) => {
-    const index = name ? names.indexOf(name) : -1;
-    return index < 0 || index > 2 ? undefined : index + 1;
-  };
-  return { names, counts, slot };
-}
+/** The series of these notes, and which bead each has. */
+export const noteSeries = (notes: Note[]) => rankSeries(notes.map((note) => note.data.series));
 
 export interface NoteLinks {
   /** Notes this note links to, in the order they first appear. */

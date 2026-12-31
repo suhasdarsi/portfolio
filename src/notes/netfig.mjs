@@ -1,18 +1,18 @@
-// Draws a mermaid flowchart as an animated network figure (.gf in site.css): an inline SVG per panel, laid out in
+// Draws a mermaid flowchart as a network figure that can play (.gf in site.css): an inline SVG per panel, laid out in
 // ranks left to right, or top to bottom when that is what fits a phone. Opt in with a `%% animate` line.
 //
-// The motion comes from the diagram itself, so the Markdown stays the only source:
+// It rests until "Play the drawing" is pressed (PlayFigures.astro). The motion comes from the diagram itself, so the
+// Markdown stays the only source:
 // - a link out of an `:::alert` node carries the failure: red dots spread hop by hop and each node they reach
 //   flashes, then the whole wave starts again (a cascade);
 // - when the links form a loop, one dot walks the loop step by step, round it and out (a process);
 // - every other solid link carries steady traffic, as in the hub fan-out;
 // - a dotted link (`-.-`, `-.->`) is cut: drawn faint and still.
-// Hubs pulse and nodes rise in as they scroll into view. CSS and SMIL only; reduced motion shows the still picture,
-// which keeps alert colours, cut links and arrowheads, so it reads without the motion.
+// CSS and SMIL only. The picture at rest keeps alert colours, cut links and arrowheads, so it reads without the motion.
 
 import { escapeHtml } from './obsidian.mjs';
 
-const CH = 9.1; // width of a 15px Paper Mono character (monospace, so every glyph)
+const CH = 9.1; // width allowed for a character; the labels are 17px Podkova, which is a little narrower on average
 const LINE = 18;
 const BOX_H = 30;
 const PAD = 12;
@@ -124,7 +124,7 @@ function layout(panel, graph, tb, wrapAt) {
     at = start + before + after + GAP_MAIN;
   });
 
-  const nodes = new Map(panel.nodes.map((n) => [n, { ...box.get(n), shape: n.shape, x: tb ? cross.get(n) : main.get(n), y: tb ? main.get(n) : cross.get(n), rank: ranks.get(n) }]));
+  const nodes = new Map(panel.nodes.map((n) => [n, { ...box.get(n), shape: n.shape, x: tb ? cross.get(n) : main.get(n), y: tb ? main.get(n) : cross.get(n) }]));
   const edges = panel.edges.map((edge) => besideLink({ ...edge, ...route(nodes.get(edge.from), nodes.get(edge.to), back.has(edge), tb) }, tb));
 
   // Bounds: node footprints, the outside of loops and the edge labels.
@@ -318,11 +318,6 @@ function renderPanel(panel, budget) {
     return `<path class="gf-link${kind}" d="${e.d}"/>${arrow}`;
   }).join('');
 
-  const sources = new Set(panel.edges.filter((e) => !e.dotted).map((e) => e.from));
-  const pulses = [...nodes.entries()]
-    .filter(([node]) => node.shape === 'circle' && sources.has(node) && (node.style === 'hub' || node.style === 'alert'))
-    .map(([node, n]) => `<circle class="gf-pulse${node.style === 'alert' ? ' alert' : ''}" cx="${n2(n.x)}" cy="${n2(n.y)}" r="${R}"/>`).join('');
-
   const hits = new Map(panel.nodes.map((node) => [node, []]));
   const dots = [];
   if (move.mode === 'walk') {
@@ -352,10 +347,10 @@ function renderPanel(panel, budget) {
   const shapes = [...nodes.entries()].map(([node, n]) => {
     const style = ['hub', 'alert', 'faded'].includes(node.style) ? node.style : '';
     const kind = n.shape === 'circle' ? 'gf-c' : 'gf-b';
-    return `<g class="gf-n" style="--i:${n.rank}">${nodeShape(n, style ? `${kind} ${style}` : kind)}${nodeText(n, style)}${hits.get(node).join('')}</g>`;
+    return `<g class="gf-n">${nodeShape(n, style ? `${kind} ${style}` : kind)}${nodeText(n, style)}${hits.get(node).join('')}</g>`;
   }).join('');
 
-  return { width: Math.ceil(width), height: Math.ceil(height), body: `<g aria-hidden="true">${links}${pulses}${shapes}${dots.join('')}${labels}</g>` };
+  return { width: Math.ceil(width), height: Math.ceil(height), body: `<g aria-hidden="true">${links}${shapes}${dots.join('')}${labels}</g>` };
 }
 
 /** The whole figure: one SVG for a single panel, or a row of titled panels that wraps on a phone. */

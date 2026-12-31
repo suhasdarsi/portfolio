@@ -1,4 +1,5 @@
 ---
+import OutIcon from '../components/OutIcon.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { hostname } from '../site/format';
 import { site } from '../site/site';
@@ -56,19 +57,11 @@ const sections = [
       <div class="sec-label"><h2>{section.label}</h2><p>{section.items.length} items</p></div>
       <div class="ugrid">
         {section.items.map((item) => (
-          <a class="uitem" href={item.url} target="_blank" rel="noopener noreferrer"><span>{item.name}</span><span class="h">{hostname(item.url)} ↗</span></a>
+          <a class="uitem" href={item.url} target="_blank" rel="noopener noreferrer"><span>{item.name}</span><span class="h">{hostname(item.url)}<OutIcon /></span></a>
         ))}
       </div>
     </section>
   ))}
 
-  <p class="muted" style="padding-block: 8px 64px; font-size: 15px;">Have a recommendation? <a class="tlink" href={site.x} target="_blank" rel="noopener noreferrer">Say hi on X</a>.</p>
+  <p class="muted">Have a recommendation? <a class="tlink" href={site.x} target="_blank" rel="noopener noreferrer">Say hi on X</a>.</p>
 </SiteLayout>
-
-<style is:global>
-  .ugrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
-  .uitem { display: flex; justify-content: space-between; gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
-  .uitem .h { font-family: "Paper Mono", monospace; font-size: 15px; color: var(--faint); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .uitem:hover > span:first-child { color: var(--accent-text); }
-  @media (max-width: 640px) { .ugrid { grid-template-columns: minmax(0, 1fr); } }
-</style>

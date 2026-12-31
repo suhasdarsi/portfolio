@@ -8,8 +8,9 @@ export interface SearchEntry {
   body?: string;
 }
 
+// Titles show a curly apostrophe and phones type one, but notes are named with a straight one: either finds the other.
 function normalize(value: string): string {
-  return value.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+  return value.toLocaleLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ').trim();
 }
 
 export function searchDocuments<T extends Pick<SearchEntry, 'title' | 'description' | 'body'>>(documents: T[], query: string): T[] {

@@ -6,7 +6,10 @@ import SiteLayout from '../layouts/SiteLayout.astro';
   title="Page not found — Suhas Darsi"
   description="The page you were looking for could not be found. Browse the notes or search to find what you need."
 >
+  <div class="letter-sheet">
   <section class="page-head">
+    {/* The home page's net, snapped: the hub lies between the loose ends. */}
+    <svg class="adrift" viewBox="0 0 676 170" aria-hidden="true"><path class="t" d="M4 12L150 60M150 60L300 74M150 60L190 128" /><path class="t" d="M672 12L548 56M548 56L430 78" /><path class="t" d="M300 74Q316 120 306 150M430 78Q420 118 428 142" /><circle class="peg" cx="4" cy="12" r="4" /><circle class="peg" cx="672" cy="12" r="4" /><circle cx="150" cy="60" r="11" fill="var(--c3)" /><rect x="180" y="118" width="20" height="20" rx="2" fill="var(--c2)" /><circle cx="300" cy="74" r="8" fill="var(--bg)" stroke="var(--c4)" stroke-width="5.5" /><path d="M548 43l13 13-13 13-13-13z" fill="var(--c3)" /><path d="M430 66l12 20h-24z" fill="var(--c2)" /><circle class="h" cx="366" cy="144" r="24" /><path class="k" d="M353 137Q366 137 366 144T379 151M353 151Q366 151 366 144T379 137" /></svg>
     <span class="eyebrow">404</span>
     <h1 class="title">This page wandered off.</h1>
     <p class="lede">The link may be old, or the note may have moved. Try one of these, or search the notes below.</p>
@@ -14,20 +17,22 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       <a class="btn dark" href="/">Go home</a>
       <a class="btn" href="/notes">Browse notes</a>
     </div>
-    <div style="display: grid; gap: 8px; padding-top: 16px;">
+    <div style="display: grid; gap: 8px; padding-top: 12px;">
       <div class="field-wrap">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
         <label for="error-search-input" class="vh">Search all notes</label>
         <input id="error-search-input" class="field" type="search" placeholder="Try “network risk”" autocomplete="off" />
       </div>
       <div class="rows" id="error-search-results"></div>
-      <p class="muted" id="error-search-status" role="status" style="font-size: 15px;"></p>
+      <p class="muted" id="error-search-status" role="status"></p>
     </div>
   </section>
+  </div>
 </SiteLayout>
 
 <script>
   import { createSearchLoader, liveSearch, searchDocuments } from '../search/client';
+  import { curl } from '../site/format';
 
   const input = document.getElementById('error-search-input') as HTMLInputElement;
   const results = document.getElementById('error-search-results')!;
@@ -49,8 +54,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
         link.className = 'mrow error-search-result';
         link.href = hit.href;
         const title = document.createElement('span');
-        title.className = 'serif';
-        title.textContent = hit.title;
+        title.textContent = curl(hit.title);
         const date = document.createElement('span');
         date.className = 'l';
         date.textContent = hit.meta;
@@ -62,7 +66,3 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     }
   });
 </script>
-
-<style is:global>
-  #error-search-status:empty { display: none; }
-</style>

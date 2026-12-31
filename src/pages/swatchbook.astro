@@ -14,30 +14,30 @@ const counts = Object.fromEntries(categories.map((c) => [c, c === 'All' ? design
     <p class="lede">A directory of public design systems from product teams, platforms and governments. Find one to learn from, then open it on its own site.</p>
   </section>
 
-  <section style="display: grid; gap: 16px; padding-bottom: 24px;">
+  <section class="tools">
     <form class="field-wrap" role="search" id="system-search-form">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
       <label for="system-search" class="vh">Find a design system</label>
       <input id="system-search" class="field" type="search" placeholder="Search by name or owner" autocomplete="off" aria-controls="system-list" />
     </form>
-    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+    <div class="tools-row">
       <div class="chips" role="group" aria-label="Category">
         {categories.map((category) => (
           <button type="button" class:list={['chip', { on: category === 'All' }]} data-category={category} aria-pressed={category === 'All' ? 'true' : 'false'}>{category} <span class="k" aria-hidden="true">{counts[category]}</span></button>
         ))}
       </div>
-      <span class="faint" style="font-size: 15px;" id="system-count" role="status" aria-live="polite">{designSystems.length} systems</span>
+      <span class="muted" id="system-count" role="status" aria-live="polite">{designSystems.length} systems</span>
     </div>
   </section>
 
-  <ul id="system-list" class="sgrid" style="padding-bottom: 64px;">
+  <ul id="system-list" class="sgrid">
     {designSystems.map((system) => (
       <li data-system data-category={system.category} data-search={`${system.name} ${system.owner} ${system.category}`.toLowerCase()}>
         <a class="sys" href={system.url} target="_blank" rel="noopener noreferrer"><span class="n">{system.name}</span><span class="c">{system.category}</span><span class="o">{system.owner} · {hostname(system.url)}</span><span class="vh"> (opens in a new tab)</span></a>
       </li>
     ))}
   </ul>
-  <p id="system-empty" class="muted" style="padding-bottom: 64px;" hidden>No systems match.</p>
+  <p id="system-empty" class="muted" hidden>No systems match.</p>
 </SiteLayout>
 
 <script>
@@ -74,14 +74,3 @@ const counts = Object.fromEntries(categories.map((c) => [c, c === 'All' ? design
     });
   }
 </script>
-
-<style is:global>
-  .sgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; list-style: none; margin: 0; padding: 0; }
-  .sys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-block: 12px; border-bottom: 1px solid var(--line); align-items: baseline; }
-  .sys .n { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sys .c { font-size: 15px; color: var(--faint); white-space: nowrap; }
-  .sys .o { grid-column: 1 / -1; font-size: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sys:hover .n { color: var(--accent-text); }
-  @media (max-width: 1000px) { .sgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 640px) { .sgrid { grid-template-columns: minmax(0, 1fr); } }
-</style>

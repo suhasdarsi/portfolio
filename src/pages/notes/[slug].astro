@@ -8,11 +8,11 @@ import CopyLink from '../../components/CopyLink.astro';
 import NoteGraph from '../../components/NoteGraph.astro';
 import NotePreviews from '../../components/NotePreviews.astro';
 import NoteStage from '../../components/NoteStage.astro';
+import PlayFigures from '../../components/PlayFigures.astro';
 import ReadingGuide from '../../components/ReadingGuide.astro';
-import ReadingProgress from '../../components/ReadingProgress.astro';
 import { noteBanner, noteCover } from '../../notes/cover';
-import { getNoteLinks, getNotes, lastRevised, noteHref, readingTime as noteReadingTime, type Note, type NoteLinks } from '../../notes/notes';
-import { formatDate } from '../../site/format';
+import { getNoteLinks, getNotes, lastRevised, noteHref, noteSeries, readingTime as noteReadingTime, type Note, type NoteLinks } from '../../notes/notes';
+import { curl, formatDate } from '../../site/format';
 import { absoluteUrl, site } from '../../site/site';
 import { PERSON_ID, breadcrumbs, type JsonLd } from '../../site/structured-data';
 
@@ -61,6 +61,7 @@ const updatedDate = lastRevised(post);
 const tendedDate = updatedDate && updatedDate.valueOf() > post.data.pubDate.valueOf() ? updatedDate : undefined;
 // Every note connected to this one, whichever way the link runs: readers see one list of linked notes.
 const neighbours = [...new Set([...linksTo, ...linkedFrom])];
+const series = noteSeries([...byId.values()]);
 const readingTime = noteReadingTime(post);
 const pubDay = post.data.pubDate.toISOString().slice(0, 10);
 
@@ -110,12 +111,12 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
   <div class="reading">
     <div>
     <article class="article" data-reader>
-      <header style="display: grid; gap: 16px;">
+      <header>
         <div class="note-nav">
           <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10" /></svg><span>Notes</span></a>
           <span>{readingTime}</span>
         </div>
-        <h1 class="title">{post.data.title}</h1>
+        <h1 class="title">{curl(post.data.title)}</h1>
         {post.data.description && <p class="lede">{post.data.description}</p>}
       </header>
 
@@ -127,9 +128,11 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
         <p class="takeaway-hint">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M7 14h10v7H7z" /></svg>
           <span>Comes with a <b>printable {printable.kind.toLowerCase()}</b> you can fill in or take to the meeting.</span>
-          <a href="#takeaway">Jump to it ↓</a>
+          <a href="#takeaway">Jump to it</a>
         </p>
       )}
+
+      <ReadingGuide headings={headings} folded />
 
       <div class="prose">
         <Content />
@@ -153,18 +156,18 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
 
       {(older || newer) && (
         <nav class="pager" aria-label="More notes">
-          {older && <a class="linkcard" href={href(older)}><span class="k">← Older</span><span class="t">{older.data.title}</span></a>}
-          {newer && <a class="linkcard" href={href(newer)} style="text-align: right;"><span class="k">Newer →</span><span class="t">{newer.data.title}</span></a>}
+          {older && <a class="linkcard" href={href(older)}><span class="k"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8H3M7 4L3 8l4 4" /></svg>Older</span><span class="t">{curl(older.data.title)}</span></a>}
+          {newer && <a class="linkcard newer" href={href(newer)}><span class="k">Newer<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8H13M9 4l4 4-4 4" /></svg></span><span class="t">{curl(newer.data.title)}</span></a>}
         </nav>
       )}
 
       {isMe ? (
         <a href="/about" class="byline">
           <span aria-hidden="true" class="avatar">SD</span>
-          <span style="display: grid;"><span style="font-weight: 500;">{site.name}</span><span class="muted" style="font-size: 15px;">Co-founder of {site.company.name}. Writes about how AI systems fail.</span></span>
+          <span class="who"><span>{site.name}</span><span class="muted">Co-founder of {site.company.name}. Writes about how AI systems fail.</span></span>
         </a>
       ) : (
-        <p class="byline"><span style="font-weight: 500;">{post.data.author}</span></p>
+        <p class="byline">{post.data.author}</p>
       )}
     </article>
     </div>
@@ -175,68 +178,15 @@ const pageTitle = fullTitle.length <= 65 ? fullTitle : post.data.title;
       {neighbours.length > 0 && (
         <nav class="connected" aria-label="Linked notes">
           <span class="eyebrow">Linked notes</span>
-          {neighbours.map((note) => <a href={href(note)}>{note.data.title}</a>)}
+          {neighbours.map((note) => <a href={href(note)}><i class="sdot" data-series={series.slot(note.data.series)}></i>{curl(note.data.title)}</a>)}
         </nav>
       )}
     </aside>
   </div>
 
   <Fragment slot="after">
-    <ReadingProgress />
     <CopyCode />
+    <PlayFigures />
     <NotePreviews notes={neighbours} />
   </Fragment>
 </SiteLayout>
-
-<style is:global>
-  /* The article starts at the page's left edge like every other page; the contents list is a rail on the right. */
-  .reading { display: grid; grid-template-columns: minmax(0, 640px) 320px; justify-content: space-between; gap: 48px; align-items: start; padding-bottom: 64px; }
-  .note-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); }
-  .note-nav .back-link { color: var(--accent-text); }
-  .back-link { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding-block: 8px; font-size: 15px; }
-  .note-nav .back-link:hover { color: var(--ink); }
-  .note-foot { display: grid; gap: 16px; }
-  .article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 32px; }
-  .article .lede { text-wrap: balance; color: var(--muted); }
-  .article .prose { font-family: "Paper Mono", monospace; font-size: 18px; line-height: 1.6; max-width: none; gap: 20px; }
-  .article .prose p, .article .prose li { text-wrap: pretty; }
-  .article .prose a.wikilink { color: var(--accent-text); text-decoration-color: color-mix(in srgb, currentColor 42%, transparent); }
-  .article .prose a.wikilink:hover { text-decoration-color: currentColor; }
-  .article .prose li::marker { color: var(--faint); }
-  .article .prose b, .article .prose strong, .article .prose th { font-weight: 500; letter-spacing: 0; font-synthesis: none; }
-  .article .prose h2 { font-family: "Paper Mono", monospace; font-size: 28px; line-height: 1.25; font-weight: 550; margin-top: 24px; margin-bottom: -6px; letter-spacing: -.025em; }
-  .article .prose h3 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; margin-top: 12px; margin-bottom: -12px; }
-  .article .prose ul, .article .prose ol { padding-left: 28px; gap: 12px; }
-  .article .prose .fig { font-size: 15px; line-height: 1.6; }
-  /* The rail holds everything about the note that isn't the text: contents, the graph, and the linked notes. */
-  .rail { display: grid; gap: 32px; position: sticky; top: 24px; margin-top: 40px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; }
-  .connected { display: grid; gap: 8px; font-size: 15px; }
-  .connected a { font-size: 15px; font-weight: 500; color: var(--ink); }
-  .connected a:hover { color: var(--accent-text); }
-  .tool, .share .tool { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 15px; color: var(--muted); background: none; border: 0; padding: 8px 0; cursor: pointer; }
-  .tool:hover, .tool.on, .share .tool:hover { color: var(--ink); }
-  .share { display: flex; flex-wrap: wrap; gap: 4px 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-block: 8px; }
-  .linkcard { display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-  .linkcard:hover { border-color: var(--line-strong); translate: 0 -2px; }
-  .linkcard .k { font-family: "Paper Mono", monospace; font-size: 15px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
-  .linkcard .t { font-size: 15px; font-weight: 500; color: var(--ink); }
-  .linkcard:hover .t { color: var(--accent-text); }
-  .pager .linkcard:only-child { grid-column: 1 / -1; }
-  .pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .byline { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
-  .avatar { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--soft); font-size: 15px; font-weight: 600; }
-  /* No room for a rail: the linked notes follow the note, and the contents list and graph are left out. */
-  @media (max-width: 1000px) {
-    .reading { grid-template-columns: minmax(0, 640px); justify-content: center; }
-    .rail { position: static; margin-top: 0; max-height: none; overflow: visible; border-top: 1px solid var(--line); padding-top: 24px; }
-    .reading .rail .guide, .reading .rail .graph { display: none; }
-    .connected a { padding-block: 8px; }
-  }
-  @media (max-width: 760px) {
-    .pager { grid-template-columns: minmax(0, 1fr); }
-    .article { gap: 24px; padding-top: 16px; }
-    .article .prose h2 { font-size: 24px; margin-top: 16px; }
-    .article .prose h3 { font-size: 18px; margin-top: 8px; margin-bottom: -8px; }
-  }
-  @media print { .share, .pager, .rail, .g-cover, .back-link { display: none; } }
-</style>

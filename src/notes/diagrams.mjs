@@ -6,9 +6,9 @@
 //   statement becomes a row of nodes and connectors. `:::hub`, `:::alert` and `:::faded` style a node.
 //   A statement that starts with a labelled edge (`Q -- Yes --> B`) reads as that branch: "Yes → B".
 // - a hub fan-out: a flowchart that is only one statement, a `:::hub` node pointing at three or more nodes
-//   (`H((Hub)):::hub --> a[A] & b[B] & c[C]`), is drawn as an animated SVG (.hubfig in site.css): flowing links,
-//   dots travelling from the hub and a gentle pulse, all CSS and SMIL. Reduced motion shows it still.
-// - any flowchart with a `%% animate` line is drawn as an animated network (netfig.mjs, .gf in site.css): a red
+//   (`H((Hub)):::hub --> a[A] & b[B] & c[C]`), is drawn as an SVG (.hubfig in site.css). It rests until
+//   "Play the drawing" is pressed; then dots travel from the hub, all CSS and SMIL.
+// - any flowchart with a `%% animate` line is drawn as a network (netfig.mjs, .gf in site.css) that plays: a red
 //   wave out of `:::alert` nodes, a dot walking any loop, steady traffic elsewhere, cut links for dotted ones.
 // - xychart-beta: the `bar` series becomes a bar chart labelled by the x-axis; the last bar is highlighted.
 
@@ -121,7 +121,7 @@ function hubFanOut(panels) {
   return { hub: hub.node.label, targets: targets.map((t) => t.node.label) };
 }
 
-// Drawn at 1:1 in a phone-width box: 15px labels stay readable when the figure scales down.
+// Drawn at 1:1 in a phone-width box: labels stay readable when the figure scales down.
 function renderHub({ hub, targets }, title, description) {
   const gap = 48;
   const height = Math.max(200, 50 + (targets.length - 1) * gap);
@@ -142,13 +142,13 @@ function renderHub({ hub, targets }, title, description) {
   }).join('');
   const nodes = targets.map((label, i) => {
     const y = top + i * gap;
-    return `<g class="hf-co" style="--i:${i}"><rect class="hf-node" x="${nodeX}" y="${y - 15}" width="${nodeW}" height="30" rx="8"/><text x="${nodeX + 12}" y="${y + 5}">${escapeHtml(label)}</text></g>`;
+    return `<g><rect class="hf-node" x="${nodeX}" y="${y - 15}" width="${nodeW}" height="30" rx="8"/><text x="${nodeX + 12}" y="${y + 5}">${escapeHtml(label)}</text></g>`;
   }).join('');
   const hubLines = wrap(hub, 18).map((line, i) => `<tspan x="${cx}" dy="${i ? 18 : 0}">${escapeHtml(line)}</tspan>`).join('');
   const hubText = `<text class="hf-hub-t" x="${cx}" y="${cy + r + 24}" text-anchor="middle">${hubLines}</text>`;
   const a11y = `<title>${escapeHtml(title ?? hub)}</title>${description ? `<desc>${escapeHtml(description)}</desc>` : ''}`;
   return `<svg class="hubfig" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">${a11y}`
-    + `<g aria-hidden="true">${links}<circle class="hf-pulse" cx="${cx}" cy="${cy}" r="${r}"/><circle class="hf-hub" cx="${cx}" cy="${cy}" r="${r}"/>${dots}${hubText}${nodes}</g></svg>`;
+    + `<g aria-hidden="true">${links}<circle class="hf-hub" cx="${cx}" cy="${cy}" r="${r}"/>${dots}${hubText}${nodes}</g></svg>`;
 }
 
 function parseList(source) {

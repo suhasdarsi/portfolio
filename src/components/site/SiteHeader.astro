@@ -1,4 +1,6 @@
 ---
+// A thread pulled tight between two pegs. The bead of the page you are on hangs on it, under the page's name.
+import HubMark from './HubMark.astro';
 import ThemeButton from './ThemeButton.astro';
 import { nav, type NavKey } from '../../site/sections';
 import { site } from '../../site/site';
@@ -8,19 +10,19 @@ interface Props {
 }
 
 const { current } = Astro.props;
+// Notes, Apps and About have the same bead as on the home page (src/home/drawings.ts). The other two have none there, so theirs are ink.
+const beads: Record<NavKey, string> = { notes: 'square', apps: 'ring', printables: 'sheet', about: 'diamond', uses: 'plus' };
 ---
 
 <header class="topbar">
   <a class="brand" href="/">
-    <svg class="brand-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => <ellipse cx="18" cy="18" rx="7" ry="16.5" transform={`rotate(${i * 30} 18 18)`} />)}
-    </svg>
+    <HubMark />
     {site.name}
   </a>
   <div class="top-group">
     <nav aria-label="Main" class="nav">
       {nav.map((link) => (
-        <a class:list={['navlink', { on: current === link.key }]} href={link.href} aria-current={current === link.key ? 'page' : undefined}>{link.label}</a>
+        <a class:list={['navlink', { on: current === link.key }]} href={link.href} aria-current={current === link.key ? 'page' : undefined}>{current === link.key && <i class={`mk ${beads[link.key]}`}></i>}{link.label}</a>
       ))}
     </nav>
     <div class="top-icons">

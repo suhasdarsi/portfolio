@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NOTES_DIRECTORY } from './publishing.mjs';
+import { seriesBead } from './series.mjs';
 import { resolveWikilink, safeDecode } from './wikilinks.mjs';
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
@@ -114,7 +115,7 @@ export function obsidianSyntaxPlugin() {
         const label = escapeHtml(note?.title ?? url);
         context.replaceNode(node, {
           type: 'html',
-          value: note ? `<a class="wikilink" href="${escapeHtml(note.href)}">${label}</a>` : `<span class="wikilink unwritten">${label}</span>`,
+          value: note ? `<a class="wikilink" href="${escapeHtml(note.href)}">${seriesBead(note.series)}${label}</a>` : `<span class="wikilink unwritten">${label}</span>`,
         });
         return;
       }
