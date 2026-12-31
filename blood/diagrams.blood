@@ -143,7 +143,7 @@ fn read_flow_node(mut flow: Flow, mut panel: Panel, source: str) -> u64 fails { 
     let label = ""
     let shape: Shape = .Box
     if !rest.is_empty() {
-        let shapes: Vec<(str, str, Shape)> = [("((", "))", .Circle), ("[(", ")]", .Database), ("[", "]", .Box), ("{", "}", .Decision), ("(", ")", .Rounded)]
+        let shapes: Vec<(str, str, Shape)> = [("((", "))", .Circle), ("[(", ")]", .Database), ("[", "]", .Box), ("{{", "}}", .Box), ("{", "}", .Decision), ("(", ")", .Rounded)]
         for s in shapes {
             if label.is_empty() && rest.starts_with(s.0) && rest.ends_with(s.1) && rest.len() > s.0.len() + s.1.len() {
                 label = unquote(rest[s.0.len()..rest.len() - s.1.len()])

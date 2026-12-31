@@ -24,9 +24,27 @@ pub struct PageFile {
     markup: str
 }
 
-/// The notes index, a catalogue: one line per note, newest first, grouped by month. On a wide screen the graph of every
-/// note sits beside the list, and pointing at a line lights its note there. Each month is a thread and each note a bead on
-/// it: the bead's shape and colour are its series, as in the key and the graph.
+/// Beside the notes list: the drawing of the note being pointed at, or the net of every note. Two radio buttons switch
+/// between them in the styles; the script changes the drawing.
+fn note_sheets(site: Site) -> str {
+    let sheets = ""
+    for n in site.vault.notes {
+        let .Some(o) = find_opening(site.openings, n.id) else { continue }
+        sheets.push("<div data-for=\"${n.id}\"${when(!sheets.is_empty(), " hidden")}><svg class=\"open-tall\" viewBox=\"0 0 288 330\">${raw(o.tall)}</svg><p>${esc(o.caption)}</p></div>")
+    }
+    plain("note-sheets", """
+        <fieldset class="views">
+          <legend class="vh">Beside the list</legend>
+          <label><input type="radio" name="view" value="drawing" checked>Drawing</label>
+          <label><input type="radio" name="view" value="net">Every note as a net</label>
+        </fieldset>
+        <div class="sheet" aria-hidden="true">$sheets</div>
+    """)
+}
+
+/// The notes index: each note's title, date and one line, newest first, grouped by month, with the drawings and the graph
+/// beside it, or the graph below it on a narrow screen. Each month is a thread and each note a bead on it: the bead's shape
+/// and colour are its series, as in the key and the graph.
 fn notes_page(site: Site) -> PageFile {
     let slots = series_slots(site.vault.notes)
     let months: Vec<(str, u64, str)> = []
@@ -35,20 +53,25 @@ fn notes_page(site: Site) -> PageFile {
         if months.is_empty() || months[months.len() - 1].0 != month { months.push((month, 0, "")) }
         let last = months.len() - 1
         months[last].1 += 1
-        months[last].2.push("<li data-note-id=\"${n.id}\"><a class=\"cat-row\" href=\"${note_href(n.id)}\" data-graph-link><time datetime=\"${iso(n.published)}\">${format_date(n.published, false)}</time><span class=\"cat-t\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i><span>${esc(curl(n.title))}</span></span><span class=\"cat-d\">${esc(n.description)}</span></a></li>")
+        // A no-break space, so the date never stands alone on a line.
+        months[last].2.push("<li data-note-id=\"${n.id}\"><a class=\"cat-row\" href=\"${note_href(n.id)}\" data-graph-link><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i><span class=\"cat-t\">${esc(curl(n.title))}</span>&nbsp;<time datetime=\"${iso(n.published)}\">${format_date(n.published, false)}</time><span class=\"cat-d\">${esc(n.in_a_line())}</span></a></li>")
     }
     let list = concat(["<section class=\"cat-month\"><h2 class=\"cat-mh\">${m.0}<span class=\"k\" aria-hidden=\"true\">${m.1}</span></h2><ul>${m.2}</ul></section>" for m in months])
     let names = series_names(site.vault.notes)
     let key = concat(["<li><i class=\"sdot\" data-series=\"${i + 1}\"></i>${esc(names[i])}</li>" for i in 0..std.num.min(3u64, names.len())])
     let content = plain("notes", """
-        <section class="page-head">
+        <section class="page-head notes">
           <h1 class="title">Notes</h1>
           <p class="lede">Field notes on AI security and how networks fail. ${site.vault.notes.len()} so far, each linked to others. New ones go out on <a class="tlink" href="/rss.xml">RSS</a>.</p>
           <ul class="key" aria-label="Series">$key<li><i class="sdot"></i>No series</li></ul>
         </section>
         <div class="cat">
           <div class="cat-list">$list</div>
-          <div class="cat-side cat-graph">${note_map(site.vault, .None)}</div>
+          <div class="cat-side" id="net">
+            ${note_sheets(site)}
+            <h2 class="net-h">Every note as a net</h2>
+            ${note_map(site.vault, .None)}
+          </div>
         </div>
     """)
     let head = Head { path: "/notes", title: "Notes on AI Security and Agent Systems — $NAME", description: "Practical field notes on AI security, agent systems, and network risk." }
@@ -60,21 +83,24 @@ fn filter_chip(label: str, name: str, value: str, count: u64, on: bool) -> str {
     "<button type=\"button\" class=\"chip${when(on, " on")}\" $name=\"${esc(value)}\" aria-pressed=\"$on\">${esc(label)} <span class=\"k\" aria-hidden=\"true\">$count</span></button>"
 }
 
-/// The note's contents list: a bead for each section, strung on a thread. Its script marks the section being read. It is in
-/// the rail beside the text; where there is no rail, a closed "On this page" row before the text holds the same list
-/// (`folded`), and the styles show one of the two.
+/// The note's contents: a bead for each section, strung on a thread. Its script marks the section being read. With a mouse
+/// only the beads show, in the left margin, until they are pointed at; otherwise a closed "On this page" row before the text
+/// holds the same list (`folded`), and stays at the top of the screen in a note with five sections or more. The styles show
+/// one of the two.
 fn reading_guide(note: Note, folded: bool) -> str {
     let items = ""
+    let count: u64 = 0
     for h in note.headings {
         // The footnotes' own heading is for screen readers only.
         if h.depth != 2 || h.slug == "footnote-label" { continue }
+        count += 1
         items.push("<li><a href=\"#${encode_component(h.slug)}\" data-section=\"${esc(h.slug)}\"><span class=\"tick\" aria-hidden=\"true\"></span><span class=\"label\">${esc(h.text)}</span></a></li>")
     }
     if items.is_empty() { return plain("reading-guide", "") }
     if folded {
-        return plain("reading-guide", "<details class=\"contents\"><summary>On this page<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></summary><nav class=\"guide\" aria-label=\"On this page\"><ol>$items</ol></nav></details>")
+        return plain("reading-guide", "<details class=\"contents${when(count >= 5, " long")}\"><summary><span>On this page</span><span class=\"now\" aria-hidden=\"true\"></span><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></summary><nav class=\"guide\" aria-label=\"On this page\"><ol>$items</ol></nav></details>")
     }
-    plain("reading-guide", "<nav class=\"guide\" aria-label=\"In this note\"><span class=\"eyebrow\">On this page</span><ol>$items</ol></nav>")
+    plain("reading-guide", "<div class=\"margin\"><nav class=\"guide thread\" aria-label=\"On this page\"><ol>$items</ol></nav></div>")
 }
 
 fn copy_link(url: str) -> str {
@@ -132,7 +158,18 @@ fn note_page(site: Site, at: u64) -> PageFile {
     let me = "<a href=\"/about\" class=\"byline\"><span aria-hidden=\"true\" class=\"avatar\">SD</span><span class=\"who\"><span>$NAME</span><span class=\"muted\">Co-founder of $COMPANY. Writes about how AI systems fail.</span></span></a>"
     let guest = "<p class=\"byline\">${esc(note.author)}</p>"
     let slots = series_slots(site.vault.notes)
-    let connected = "<nav class=\"connected\" aria-label=\"Linked notes\"><span class=\"eyebrow\">Linked notes</span>${concat(["<a href=\"${note_href(n.id)}\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i>${esc(curl(n.title))}</a>" for n in linked])}</nav>"
+    let rows = concat(["<li><a class=\"link\" href=\"${note_href(n.id)}\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i><span class=\"tt\">${esc(curl(n.title))}</span><span class=\"d\">${esc(n.in_a_line())}</span></a></li>" for n in linked])
+    let connected = """
+        <section class="linked" aria-labelledby="linked-notes">
+          <h2 id="linked-notes">Linked notes</h2>
+          ${note_map(site.vault, .Some(note.clone()))}
+          <ul>$rows</ul>
+          <p class="all"><a class="tlink" href="/notes#net">See every note as a net</a></p>
+        </section>
+    """
+    let opening = find_opening(site.openings, note.id)
+    let day = "<time datetime=\"${iso_day(note.published)}\">${format_date(note.published, true)}</time>"
+    let minutes = note.reading_time()
     let sheet = ""
     for p in printables() {
         if p.note != note.id { continue }
@@ -145,21 +182,22 @@ fn note_page(site: Site, at: u64) -> PageFile {
         """
     }
     let content = plain("note", """
-        <div class="reading">
-          <div>
-            <article class="article" data-reader>
-              <header>
-                <div class="note-nav">
-                  <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10"/></svg><span>Notes</span></a>
-                  <span>${note.reading_time()}</span>
-                </div>
-                <h1 class="title">$title</h1>
-                ${when(!note.description.is_empty(), "<p class=\"lede\">${esc(note.description)}</p>")}
-              </header>
-              ${note_banner(note)}
-              $sheet
-              ${reading_guide(note, true)}
-              <div class="prose">${raw(note.html)}</div>
+        <article class="article" data-reader>
+          <header>
+            <h1 class="title">$title</h1>
+            <p class="lede">${when(!note.description.is_empty(), "${esc(note.description)} ")}<span class="when">$day${when(!minutes.is_empty(), ", $minutes")}</span></p>
+          </header>
+          ${if opening is .Some(o) { note_opening(o) } else { "" }}
+          $sheet
+          <div class="text">
+            ${reading_guide(note, true)}
+            ${reading_guide(note, false)}
+            <div class="prose">${raw(note.html)}</div>
+          </div>
+          <div class="end">
+            ${when(!linked.is_empty(), connected)}
+            ${contact_cta()}
+            <div class="small">
               <footer class="note-foot">
                 <p class="g-meta">
                   ${stage_mark(note.stage)}
@@ -173,19 +211,14 @@ fn note_page(site: Site, at: u64) -> PageFile {
                   <a class="tool" href="https://bsky.app/intent/compose?text=${encode_component("${note.title} $url")}"$NEW_TAB aria-label="Share on Bluesky">Bluesky</a>
                 </div>
               </footer>
-              ${contact_cta()}
               ${when(!pager.is_empty(), "<nav class=\"pager\" aria-label=\"More notes\">$pager</nav>")}
               ${if is_me { me } else { guest }}
-            </article>
+            </div>
           </div>
-          <aside class="rail">
-            ${reading_guide(note, false)}
-            ${note_map(site.vault, .Some(note.clone()))}
-            ${when(!linked.is_empty(), connected)}
-          </aside>
-        </div>
+        </article>
     """)
-    let overlays = "${plain("copy-code", "")}${plain("play-figures", "")}${note_previews(linked)}"
+    let playable = if opening is .Some(o) { !o.play.is_empty() } else { false }
+    let overlays = "${plain("copy-code", "")}${plain("play-figures", "")}${when(playable, plain("play-opening", ""))}${note_previews(linked)}"
     // Search results cut a title at about 65 characters, so a long one goes without the site's name.
     let full = "${note.title} — $NAME"
     let image = absolute_url("/og/${note.id}.png")

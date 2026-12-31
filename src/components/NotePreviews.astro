@@ -1,5 +1,5 @@
 ---
-// Hover previews: point at a link to another note (in the text, the graph or the lists beside it) and a small card shows what
+// Hover previews: point at a link to another note (in the text or the graph) and a small card shows what
 // that note is, without leaving the page. The cards are built with the page; the script only places them.
 // Mouse and keyboard only: on a touch screen a tap follows the link as usual.
 import NoteStage from './NoteStage.astro';
@@ -29,7 +29,7 @@ const { notes } = Astro.props;
   let shownAt = 0;
 
   const cardFor = (target: EventTarget | null) => {
-    const link = target instanceof Element ? target.closest<HTMLAnchorElement | SVGAElement>('.prose a.wikilink, .graph a, .connected a') : null;
+    const link = target instanceof Element ? target.closest<HTMLAnchorElement | SVGAElement>('.prose a.wikilink, .graph a') : null;
     if (!link) return {};
     return { link, card: cards.get((link.getAttribute('href') ?? '').split('#')[0]) };
   };

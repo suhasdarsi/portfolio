@@ -189,13 +189,13 @@ test.describe('homepage typography', () => {
   });
 });
 
-test('no published note scrolls sideways at any width, and all its text reaches 4.5:1 in light and dark', async ({ page, request }, testInfo) => {
+test('neither the notes list nor any note scrolls sideways at any width, and all its text reaches 4.5:1 in light and dark', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
   test.setTimeout(120_000);
   const entries = (await (await request.get('/search.json')).json()) as { kind: string; href: string }[];
   const notes = entries.filter((entry) => entry.kind === 'Note').map((entry) => entry.href);
   expect(notes.length).toBeGreaterThanOrEqual(17);
-  for (const path of notes) {
+  for (const path of ['/notes', ...notes]) {
     await page.goto(path);
     for (const width of [1440, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });

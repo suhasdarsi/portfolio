@@ -60,7 +60,7 @@ role, with its sizes, is in `tests/browser/type-roles.ts`; the main ones:
 | --- | --- | --- | --- |
 | Home greeting | 60 | 42 | 1.05 |
 | Page title / note title | 52 / 48 | 38 | 1.06 / 1.08 |
-| Page intro / note intro | 25 / 24 | 22 | 1.36 |
+| Page intro / note intro | 25 / 23 | 22 / 21 | 1.36 / 1.4 |
 | Heading / smaller heading in a note | 31 / 24 | 27 / 22 | 1.2 / 1.3 |
 | Section heading, card title | 25 | 25 | 1.24 |
 | Note text | 21 | 19 | 1.58, 1.55 on phones |
@@ -99,15 +99,25 @@ A short letter held by a small net. No header, footer or search. It is the only 
 
 ## A note
 
-- A 640px column and a 320px rail. At 1000px and below the rail goes, a closed "On this page" row comes before the text, and
-  the linked notes follow it.
+- One centred 676px column, as wide as the home page's letter: title, summary with the date, opening drawing, text, linked notes,
+  email card, small print. The drawing, figures and tables reach up to 60px past the text on each side (`--out`).
+- **Opening drawing:** labelled, in two layouts: 680 × 360, and 288 × 330 for phones and the notes list. Labels are 17px. Every
+  published note needs one. Two can be played with (the badge, small worlds); nothing in them changes until a control is used.
 - **Nothing moves by itself.** A figure rests in its finished state. "Play the drawing" runs it for up to 9 seconds, "Stop"
-  ends it. Covers never move.
-- **Contents list:** beads on a thread: hollow ahead, filled behind, larger and ink for the section being read.
+  ends it.
+- **Contents:** beads on a thread: hollow ahead, filled behind, larger and ink for the section being read. With a mouse, from
+  1001px, they sit in the left margin and pointing or tabbing opens the names. Otherwise a closed "On this page" row comes before
+  the text; with five sections or more it stays at the top of the screen.
+- **Linked notes:** their graph and a list, at the end, on every screen.
 - **Tables and code** scroll inside a frame the keyboard can reach. Code has a Copy button that is always in view.
 - **Callouts:** a bead on a thread; a red triangle on a red thread for warnings.
 - **Diagrams:** between two threads. Plain nodes ink, the main one violet, failed ones red with a heavier line.
 - **Graph:** threads and beads. The main note has a ring round it; lit threads turn ink.
+
+## The notes list
+
+- Rows by month: bead, title, date, and one line (`line` in the note, or its description).
+- Beside it, from 901px, the drawing of the note last pointed at, or every note as a net. Below that, only the net, after the list.
 
 ## Movement
 

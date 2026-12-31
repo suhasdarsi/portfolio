@@ -1,6 +1,7 @@
 ---
 slug: "small-world-networks-and-hubs"
 description: "Why highly connected hubs make AI systems efficient, and how the same network structure creates concentrated security risk."
+line: "Hubs make AI systems efficient, and concentrate the security risk."
 pubDate: "2026-04-04"
 topics: ["AI Security"]
 stage: "budding"

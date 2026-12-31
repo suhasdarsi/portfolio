@@ -1,0 +1,45 @@
+namespace portfolio
+
+// The drawing at the top of each note, also shown beside the notes list. They are drawn in src/notes/openings.ts;
+// data/openings.json is its copy, written by scripts/build-openings.ts.
+
+@derive(std.Json)
+pub struct Opening {
+    /// The note's id.
+    id: str
+    /// "world" or "badge" for a drawing the reader can play with, or "".
+    play: str
+    caption: str
+    /// What it shows, for a reader who can't see it.
+    alt: str
+    /// Two layouts: 680 x 360 beside the text, and 288 x 330 for phones and the notes list.
+    wide: str
+    tall: str
+}
+
+pub fn find_opening(openings: Vec<Opening>, id: str) -> Option<Opening> {
+    for o in openings {
+        if o.id == id { return .Some(o.clone()) }
+    }
+    .None
+}
+
+/// Stops the build at the first published note without a drawing.
+pub fn check_openings(notes: Vec<Note>, openings: Vec<Opening>) fails { SiteError } {
+    for n in notes {
+        if find_opening(openings, n.id).is_none() { fail SiteError { message: "${n.file}: this note has no opening drawing. Draw one for \"${n.id}\" in src/notes/openings.ts and run scripts/build-openings.ts before publishing it." } }
+    }
+}
+
+/// A note's drawing and the line under it. The styles show one of the two layouts.
+pub fn note_opening(o: Opening) -> str {
+    let play = when(!o.play.is_empty(), " data-play=\"${o.play}\"")
+    let alt = esc(o.alt)
+    plain("opening", """
+        <figure class="opening"$play>
+          <svg class="open-wide" viewBox="0 0 680 360" role="img" aria-label="$alt">${raw(o.wide)}</svg>
+          <svg class="open-tall" viewBox="0 0 288 330" role="img" aria-label="$alt">${raw(o.tall)}</svg>
+          <figcaption>${esc(o.caption)}</figcaption>
+        </figure>
+    """)
+}

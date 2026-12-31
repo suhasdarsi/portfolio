@@ -1,5 +1,6 @@
 ---
 description: "Traditional security assumes boundaries. AI is designed to break them. That’s the problem."
+line: "Traditional security assumes boundaries. AI is designed to break them."
 pubDate: "2026-04-05"
 topics: ["AI Security"]
 stage: "budding"

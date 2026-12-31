@@ -19,6 +19,8 @@ pub struct Note {
     id: str
     title: str
     description: str
+    /// The description in a few words, for lists, or "".
+    line: str
     published: i64
     /// The latest revision; `.None` if it was never revised.
     revised: Option<i64>
@@ -41,6 +43,9 @@ pub struct Note {
     /// Notes linking to this one, newest first.
     linked_from: Vec<str> = []
 }
+
+/// A note in one line, for lists: its `line`, or its whole description.
+pub fn Note.in_a_line(note: Note) -> str { if note.line.is_empty() { note.description.clone() } else { note.line.clone() } }
 
 pub fn note_href(id: str) -> str { "/notes/$id" }
 
@@ -258,6 +263,7 @@ priv fn read_note(root: str, path: str, now: i64, today: i64, strict: bool, mut 
     .Some(Note {
         id, title, published, revised, topics, stage, body,
         description: p.text("description"),
+        line: p.text("line"),
         author: if author.is_empty() { NAME.clone() } else { author },
         short: p.text("short"),
         series: p.text("series"),

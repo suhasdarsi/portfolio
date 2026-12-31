@@ -225,7 +225,7 @@ test.describe('motion', () => {
 
   test('nothing in a note moves by itself', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const path of [note, '/notes/rethinking-ai-safety-through-network-science', '/notes/the-attacker-doesnt-sleep-anymore']) {
+    for (const path of [note, '/notes/small-world-networks-and-hubs', '/notes/your-ai-agent-has-a-badge-who-takes-it-back', '/notes/rethinking-ai-safety-through-network-science', '/notes/the-attacker-doesnt-sleep-anymore']) {
       await page.goto(path);
       expect(await longMotion(page), path).toEqual([]);
       // Every drawing's own clock is stopped, and its travelling dots are out of sight.

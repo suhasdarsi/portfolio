@@ -1,6 +1,7 @@
 ---
 slug: "questions-boards-should-ask-ai-agent-security"
 description: "Five questions boards should ask about AI agent security, with what a strong answer sounds like and what should worry you. Built for directors, not engineers."
+line: "Five questions, what a strong answer sounds like, and what should worry you."
 pubDate: "2026-11-28"
 topics: ["AI Security"]
 stage: "budding"

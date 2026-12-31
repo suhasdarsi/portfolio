@@ -1,12 +1,13 @@
 ---
-// The notes index, a catalogue: one line per note, newest first, grouped by month. On a wide screen the graph of every
-// note sits beside the list and stays in view: pointing at a line lights its note there, and pointing at a note lights its
-// line. On a narrow screen the graph is hidden and each line shows its description instead.
+// The notes index: each note's title, date and one line, newest first, grouped by month. On a wide screen the drawing of the
+// note being pointed at stays in view beside the list; its other view is the graph of every note, where pointing at a line
+// lights its note and pointing at a note lights its line. On a narrow screen the graph follows the list.
 // Each month is a thread and each note a bead on it: the bead's shape and colour are its series, as in the key and the
 // graph. There is no filter: every note is on AI security.
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import NoteGraph from '../../components/NoteGraph.astro';
-import { getNoteLinks, getNotes, noteHref, noteSeries } from '../../notes/notes';
+import NoteSheets from '../../components/NoteSheets.astro';
+import { getNoteLinks, getNotes, noteHref, noteLine, noteSeries } from '../../notes/notes';
 import { curl, formatDate } from '../../site/format';
 
 const posts = await getNotes();
@@ -17,7 +18,7 @@ const notes = posts.map((post) => ({
   id: post.id,
   href: noteHref(post.id),
   title: curl(post.data.title),
-  desc: post.data.description,
+  line: noteLine(post),
   day: formatDate(post.data.pubDate),
   month: post.data.pubDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
   datetime: post.data.pubDate.toISOString(),
@@ -31,7 +32,7 @@ const months = [...new Set(notes.map((note) => note.month))].map((month) => ({ m
   description="Practical field notes on AI security, agent systems, and network risk."
   current="notes"
 >
-  <section class="page-head">
+  <section class="page-head notes">
     <h1 class="title">Notes</h1>
     <p class="lede">Field notes on AI security and how networks fail. {notes.length} so far, each linked to others. New ones go out on <a class="tlink" href="/rss.xml">RSS</a>.</p>
     <ul class="key" aria-label="Series">
@@ -49,9 +50,10 @@ const months = [...new Set(notes.map((note) => note.month))].map((month) => ({ m
             {group.map((note) => (
               <li data-note-id={note.id}>
                 <a class="cat-row" href={note.href} data-graph-link>
-                  <time datetime={note.datetime}>{note.day}</time>
-                  <span class="cat-t"><i class="sdot" data-series={note.slot}></i><span>{note.title}</span></span>
-                  <span class="cat-d">{note.desc}</span>
+                  <i class="sdot" data-series={note.slot}></i>
+                  {/* A no-break space, so the date never stands alone on a line. */}
+                  <span class="cat-t">{note.title}</span>&nbsp;<time datetime={note.datetime}>{note.day}</time>
+                  <span class="cat-d">{note.line}</span>
                 </a>
               </li>
             ))}
@@ -59,6 +61,10 @@ const months = [...new Set(notes.map((note) => note.month))].map((month) => ({ m
         </section>
       ))}
     </div>
-    <div class="cat-side cat-graph"><NoteGraph notes={posts} links={links} /></div>
+    <div class="cat-side" id="net">
+      <NoteSheets notes={posts} />
+      <h2 class="net-h">Every note as a net</h2>
+      <NoteGraph notes={posts} links={links} />
+    </div>
   </div>
 </SiteLayout>

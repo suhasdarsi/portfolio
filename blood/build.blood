@@ -16,13 +16,18 @@ pub fn build_site(options: BuildOptions) -> Output needs { std.sys.Fs, std.sys.C
     let now = now_ms()
     let vault = read_vault("${options.root}/content", now, now - now % DAY_MS, options.strict)?
     check_covers(vault.notes)?
+    let drawn = std.sys.Fs.read_text("${options.home}/data/openings.json")?
+    let openings: Vec<Opening> = std.json.decode(drawn) catch {
+        e => fail SiteError { message: "data/openings.json: ${e.format()}" }
+    }
+    check_openings(vault.notes, openings)?
     render_notes(mut vault, "${options.root}/content", mut out)?
     let text = std.sys.Fs.read_text("${options.home}/data/design-systems.json")?
     let systems: Systems = std.json.decode(text) catch {
         e => fail SiteError { message: "data/design-systems.json: ${e.format()}" }
     }
     let year = std.time.utc(std.time.Timestamp { ns: now * 1_000_000 }).date.year.to_i64()
-    let site = Site { vault, systems, kit: read_kit(options.home)?, year }
+    let site = Site { vault, systems, openings, kit: read_kit(options.home)?, year }
 
     for path in walk("${options.root}/public")? {
         out.files.insert(path.clone(), std.sys.Fs.read("${options.root}/public/$path")?)

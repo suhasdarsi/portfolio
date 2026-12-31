@@ -1,6 +1,7 @@
 ---
 slug: "the-attacker-doesnt-sleep-anymore"
 description: "Cases from Perplexity, Microsoft and CISA show why security teams need to rehearse fast, limited containment and keep people for the big calls."
+line: "Rehearse fast, limited containment, and keep people for the big calls."
 topics: ["AI Security"]
 stage: seedling
 short: "Attacker's clock"

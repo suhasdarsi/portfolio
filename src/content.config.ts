@@ -24,6 +24,8 @@ const blog = defineCollection({
     // Pins the note's address when the file is renamed. Without it the address comes from the file name.
     slug: z.string().optional(),
     description: z.string().default(''),
+    // The description in a few words, for the notes list and linked notes. Without it, they show the description.
+    line: z.string().trim().optional(),
     pubDate: dateSchema,
     updatedDate: dateSchema.optional(),
     revisions: z.array(z.object({ date: dateSchema, summary: z.string().trim().min(1) })).default([]),

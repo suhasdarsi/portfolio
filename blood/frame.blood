@@ -194,6 +194,7 @@ fn search_overlay(vault: Vault) -> str {
 pub struct Site {
     vault: Vault
     systems: Systems
+    openings: Vec<Opening>
     kit: Kit
     year: i64
 }

@@ -115,3 +115,8 @@ test "a broken diagram is refused, not crashed on" {
     }
     assert (try render_diagram("flowchart LR\n%% animate\nsubgraph s\nend\nA --> A", "")).is_ok()
 }
+
+test "a hexagon in a diagram loses both pairs of braces" {
+    let html = render_diagram("flowchart LR\nV{{Revoke signal}} --> A{Really?}", "")?
+    assert html.contains("Revoke signal") && html.contains("Really?") && !html.contains("{")
+}

@@ -1,6 +1,7 @@
 ---
 slug: "you-rated-the-answer-you-sent-the-conversation"
 description: "A thumbs-down can send a whole AI chat. Follow what happens to your data when you rate, switch models, search, use a tool, or delete."
+line: "A thumbs-down can send a whole AI chat."
 pubDate: "2026-11-22"
 topics: ["AI Security"]
 stage: "budding"

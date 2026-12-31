@@ -24,10 +24,11 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
 - `src/site/` — `site.ts` (name, URL, profiles, `roles`, `absoluteUrl`, `isIndexed`), `sections.ts` (header, footer, search and llms.txt
   links), `structured-data.ts`, `format.ts` (`curl`, dates), `theme.ts`.
 - `src/notes/` — `publishing.mjs` (`noteHref`, draft rule), `notes.ts` (`getNotes`, links, reading time), `series.mjs` (which bead a series
-  has), `cover.ts` (covers and banners), `graph.ts` (layout of the note graph), `share-card.ts` (og:image). Markdown plugins:
+  has), `openings.ts` + `playable.ts` (the labelled drawing at the top of each note and
+  beside the notes list; `playable.ts` is the part the browser uses), `cover.ts` (small covers, for previews), `graph.ts` (layout of the note graph), `share-card.ts` (og:image). Markdown plugins:
   `wikilinks.mjs`, `obsidian.mjs` (callouts, highlights, comments, embeds, inlined `.svg`), `frames.mjs` (scrolling frames for tables and
   code), `diagrams.mjs` + `netfig.mjs` (mermaid → figures; `%% animate` makes one that can play).
-- `src/components/` — note page parts: `ReadingGuide`, `NoteGraph`, `NotePreviews`, `PlayFigures`, `CopyCode`, `ContactCta`; `site/` has
+- `src/components/` — note page parts: `Opening`, `PlayOpening`, `ReadingGuide`, `NoteGraph`, `NoteSheets` (beside the notes list), `NotePreviews`, `PlayFigures`, `CopyCode`, `ContactCta`; `site/` has
   header, footer, search, theme button and `HubMark` (the site's mark).
 - `src/search/`, `src/pocket-card/`, `src/swatchbook/`, `src/printables/` — each feature's data and logic.
 - `content/` — the Obsidian vault: every `.md` is a note, except in folders starting with `_` or `.`.
@@ -45,8 +46,10 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
   scripts run through TypeScript, and markup is written again in `*.blood`. The two builds give the same HTML, tag for tag.
 - After changing the note schema, a Markdown plugin or an inlined SVG, delete `.astro/data-store.json` and
   `node_modules/.astro/data-store.json`: both builds and the dev server reuse old note HTML.
-- Every published note needs a cover in `src/notes/cover.ts` and `blood/cover.blood`, or the build throws.
-- A note's file name is its title and address (`title` / `slug` override); `notes publish` writes `pubDate`. A `[[link]]` to a draft is
+- Every published note needs a cover in `src/notes/cover.ts` and `blood/cover.blood`, and an opening drawing in
+  `src/notes/openings.ts` (then `bun scripts/build-openings.ts` writes Blood's copy, `blood/data/openings.json`), or the build throws.
+- A note's file name is its title and address (`title` / `slug` override); `line` is its one-line description for
+  lists. `notes publish` writes `pubDate`. A `[[link]]` to a draft is
   plain text. Titles are curled (`curl`) wherever they show, but stay straight in search, feeds and structured data.
 - Series, shapes and colours: a series keeps one bead everywhere; three are defined. Red is only for failure.
 - Nothing in a note moves until "Play the drawing"; nothing outside the home page takes over 300ms (tested).

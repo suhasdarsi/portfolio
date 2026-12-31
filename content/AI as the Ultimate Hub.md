@@ -1,5 +1,6 @@
 ---
 description: "AI isn’t just another node in our networks — it’s a fundamentally new type of hub that compresses complexity in ways we haven’t fully reckoned with."
+line: "AI is a new type of hub, one that compresses complexity."
 pubDate: "2026-04-04"
 topics: ["AI Security"]
 stage: "budding"

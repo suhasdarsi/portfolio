@@ -153,56 +153,6 @@ const drawn: Record<string, () => string> = {
   },
 };
 
-// A labelled, animated drawing that replaces the cover at the top of one note's own page (cards, previews and the
-// share image keep the plain cover above). Two drawings: side by side from 761px, stacked below. Styles: `.lanes` in site.css.
-const lane = (x: number, title: string, sub: string) =>
-  `<text class="h c" x="${x}" y="40">${title}</text><text class="m c" x="${x}" y="62">${sub}</text>`;
-const banners: Record<string, string> = {
-  'next-foundation-model-lab-should-come-from-cybersecurity':
-    `<svg class="lanes lanes-wide" viewBox="0 0 680 298" role="img"><title>An open gate and a closed one</title><desc>Models in an evaluation, with cyber refusals turned down, got through. Responders asking for help, with safeguards on, were refused.</desc><g aria-hidden="true">`
-    + lane(200, 'Models in an evaluation', 'cyber refusals turned down') + lane(480, 'Responders asking for help', 'safeguards on')
-    + '<line class="track" x1="200" y1="92" x2="200" y2="262"/><line class="track" x1="480" y1="92" x2="480" y2="262"/>'
-    + '<line class="open" x1="160" y1="176" x2="186" y2="176"/><line class="open" x1="214" y1="176" x2="240" y2="176"/><text class="m" x="256" y="181">got through</text>'
-    + '<line class="shut" x1="440" y1="176" x2="520" y2="176"/><text class="w" x="536" y="181">refused</text>'
-    + '<circle class="dot go" cx="200" cy="240" r="6"/><circle class="dot stop" cx="480" cy="164" r="6"/></g></svg>'
-    + `<svg class="lanes lanes-tall" viewBox="0 0 360 252" role="img"><title>An open gate and a closed one</title><desc>Models in an evaluation, with cyber refusals turned down, got through. Responders asking for help, with safeguards on, were refused.</desc><g aria-hidden="true">`
-    + '<text class="h" x="20" y="32">Models in an evaluation</text><text class="m" x="20" y="54">cyber refusals turned down</text>'
-    + '<line class="track" x1="20" y1="82" x2="340" y2="82"/><line class="open" x1="200" y1="64" x2="200" y2="76"/><line class="open" x1="200" y1="88" x2="200" y2="100"/><text class="m" x="212" y="108">got through</text>'
-    + '<text class="h" x="20" y="158">Responders asking for help</text><text class="m" x="20" y="180">safeguards on</text>'
-    + '<line class="track" x1="20" y1="208" x2="340" y2="208"/><line class="shut" x1="200" y1="190" x2="200" y2="226"/><text class="w" x="212" y="234">refused</text>'
-    + '<circle class="dot go" cx="300" cy="82" r="6"/><circle class="dot stop" cx="188" cy="208" r="6"/></g></svg>',
-  // A route: your app, then three hops not in your contract. The dot walks it and leaves a fading copy at each hop.
-  'your-prompt-has-more-hops-than-your-contract': (() => {
-    const title = '<title>A route with more hops than the contract</title><desc>A prompt leaves your app, which is in your contract, then passes a router, a reseller and a host, which are not. Each of those three keeps a copy.</desc>';
-    const names = ['Your app', 'Router', 'Reseller', 'Host'];
-    // Wide: left to right, brackets below.
-    const wx = [100, 260, 420, 580];
-    const wide = `<svg class="lanes route route-wide lanes-wide" viewBox="0 0 680 298" role="img">${title}<g aria-hidden="true">`
-      + '<line class="track" x1="100" y1="124" x2="580" y2="124"/>'
-      + wx.map((x, i) => `<rect class="${i ? 'hop' : 'own'}" x="${x - 60}" y="72" width="120" height="84" rx="10"/><text class="h c" x="${x}" y="105">${names[i]}</text>`).join('')
-      + wx.slice(1).map((x, i) => `<circle class="copy c${i + 1}" cx="${x}" cy="141" r="4"/>`).join('')
-      + '<circle class="dot walk" cx="580" cy="124" r="6"/>'
-      + '<path class="brace" d="M40 178v8h120v-8M200 178v8h440v-8"/>'
-      + '<text class="m c" x="100" y="214">in your contract</text><text class="w c" x="420" y="214">not in your contract</text></g></svg>';
-    // Tall (phones): top to bottom, brackets on the right.
-    const ty = [42, 114, 186, 258];
-    const tall = `<svg class="lanes route route-tall lanes-tall" viewBox="0 0 296 300" role="img">${title}<g aria-hidden="true">`
-      + '<line class="track" x1="144" y1="42" x2="144" y2="258"/>'
-      + ty.map((y, i) => `<rect class="${i ? 'hop' : 'own'}" x="16" y="${y - 24}" width="148" height="48" rx="10"/><text class="h" x="32" y="${y + 5}">${names[i]}</text>`).join('')
-      + ty.slice(1).map((y, i) => `<circle class="copy c${i + 1}" cx="124" cy="${y}" r="4"/>`).join('')
-      + '<circle class="dot walk" cx="144" cy="258" r="6"/>'
-      + '<path class="brace" d="M180 20h8v44h-8M180 92h8v188h-8"/>'
-      + '<text class="m" x="200" y="38">in your</text><text class="m" x="200" y="58">contract</text>'
-      + '<text class="w" x="200" y="180">not in your</text><text class="w" x="200" y="200">contract</text></g></svg>';
-    return wide + tall;
-  })(),
-};
-
-/** The drawing for the top of a note's page, when the note has its own; otherwise the page shows its cover. */
-export function noteBanner(id: string): string | undefined {
-  return banners[id];
-}
-
 export function noteCover(id: string): string {
   const draw = drawn[id];
   if (!draw) {

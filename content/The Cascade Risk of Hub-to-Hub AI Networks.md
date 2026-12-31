@@ -1,5 +1,6 @@
 ---
 description: "The danger isn’t just AI hubs failing — it’s what happens when they start talking to each other."
+line: "The danger isn’t just AI hubs failing. It’s what happens when they talk."
 pubDate: "2026-04-05"
 topics: ["AI Security"]
 stage: "budding"

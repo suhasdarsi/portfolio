@@ -25,9 +25,10 @@ function directive(lines, name) {
 // Connectors, labelled forms first: `-- label -->`, `-->|label|`, then the plain arrows and lines.
 const LINK = /\s*(?:--\s+([^-]+?)\s+(-->|---)|(-->|---|-\.->|-\.-)(?:\|([^|]+)\|)?)\s*/g;
 const SYMBOL = { '-->': '→', '---': '—', '-.->': '- -', '-.-': '- -' };
-// The bracket groups in NODE, in order: ((circle)), [(database)], [box], {decision}, (rounded).
-const SHAPES = ['circle', 'database', 'box', 'decision', 'rounded'];
-const NODE = /^([\w-]+)\s*(?:\(\((.+)\)\)|\[\((.+)\)\]|\[(.+)\]|\{(.+)\}|\((.+)\))?\s*(?::::(\w+))?$/;
+// The bracket groups in NODE, in order: ((circle)), [(database)], [box], {{hexagon}}, {decision}, (rounded). A hexagon is drawn
+// as a box.
+const SHAPES = ['circle', 'database', 'box', 'box', 'decision', 'rounded'];
+const NODE = /^([\w-]+)\s*(?:\(\((.+)\)\)|\[\((.+)\)\]|\[(.+)\]|\{\{(.+)\}\}|\{(.+)\}|\((.+)\))?\s*(?::::(\w+))?$/;
 
 function parseFlowchart(lines) {
   const nodes = new Map();
