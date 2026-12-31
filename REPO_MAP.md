@@ -1,4 +1,4 @@
-<!-- commit: 418cff53 -->
+<!-- commit: 02ad390a -->
 # suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Grove's landing page
 
 ## Stack
