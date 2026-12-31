@@ -314,7 +314,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .nd.hub { border-radius: 17px; background: var(--c3); border-color: var(--c3); color: var(--bg); }
 .nd.alert { border: 2px solid var(--alert); color: var(--alert-text); }
 .nd.faded { color: var(--muted); border-style: dashed; }
-.to { color: var(--muted); }
+.to { display: inline-flex; color: var(--muted); }
 :is(.hubfig, .gf, .ill) { display: block; max-width: 100%; height: auto; margin: 0 auto; overflow: visible; }
 .hubfig { width: 100%; max-width: 420px; }
 .ill { width: 100%; max-width: 360px; }

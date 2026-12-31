@@ -148,7 +148,6 @@ test('a drawing plays only when asked, for nine seconds or until Stop, and never
   await button.click();
   await page.clock.runFor(4000);
   await expect(button).toHaveText('Stop');
-  await expect(button).toHaveAccessibleDescription(/\S/);
   // Asking for less motion while it plays stops it.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(figure).not.toHaveClass(/\bplaying\b/);
@@ -251,4 +250,15 @@ test('the local graph links to each linked note and is hidden on phones', async 
   const href = await nodes.first().getAttribute('href');
   await nodes.first().locator('.node').click();
   await expect(page).toHaveURL(new RegExp(href! + '$'));
+});
+test('two drawings on a page have Play buttons a screen reader can tell apart', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const slug of ['questions-boards-should-ask-ai-agent-security', 'cybersecurity-built-for-human-speed']) {
+    await page.goto(`/notes/${slug}`);
+    const buttons = page.getByRole('button', { name: 'Play the drawing' });
+    await expect(buttons).toHaveCount(2);
+    const about = await buttons.evaluateAll((all) => all.map((el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent?.trim()));
+    expect(about.every(Boolean)).toBe(true);
+    expect(new Set(about).size).toBe(2);
+  }
 });

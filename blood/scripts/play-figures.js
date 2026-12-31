@@ -29,8 +29,8 @@ for (const figure of document.querySelectorAll('.prose .fig')) {
     button.addEventListener('click', () => run(!figure.classList.contains('playing')));
     reduced.addEventListener('change', () => run(false));
     run(false);
-    // Two buttons on a page have the same name, so each is described by its own caption.
-    const caption = figure.querySelector('figcaption');
+    // Two buttons on a page have the same name, so each is described by its caption, or its drawing's title.
+    const caption = figure.querySelector('figcaption, svg > title');
     if (caption) {
         caption.id ||= `drawing-${++captions}`;
         button.setAttribute('aria-describedby', caption.id);
