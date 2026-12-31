@@ -1,17 +1,18 @@
 ---
-// A slack thread with the hub resting in it.
+// A slack thread with the hub resting in it, and every page: the way round first, then the rest.
 import HubMark from './HubMark.astro';
-import { apps, pages } from '../../site/sections';
+import { apps, pages, sections } from '../../site/sections';
 import { site } from '../../site/site';
 
-const links = [{ title: 'Home', href: '/' }, { title: 'Notes', href: '/notes' }, ...pages, ...apps, { title: 'RSS', href: '/rss.xml' }];
+const main = [{ title: 'Home', href: '/' }, { title: 'Notes', href: sections.notes }, { title: 'Apps', href: sections.apps }, { title: 'About', href: sections.about }, { title: 'Email', href: `mailto:${site.email}` }];
+const rest = [...apps, ...pages.filter((page) => page.href !== sections.about), { title: 'RSS', href: '/rss.xml' }];
 ---
 
 <footer class="foot">
   <svg class="sag" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 76 100 0" vector-effect="non-scaling-stroke" /></svg>
   <HubMark class="hub" />
-  <span>© 2026 {site.name}</span>
   <nav aria-label="Footer">
-    {links.map((link) => <a href={link.href}>{link.title}</a>)}
+    {[main, rest].map((links) => <ul>{links.map((link) => <li><a href={link.href}>{link.title}</a></li>)}</ul>)}
   </nav>
+  <span>© 2026 {site.name}</span>
 </footer>

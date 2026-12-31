@@ -1,6 +1,6 @@
 ---
 // The home page: a short letter held by a small net. The net draws itself, loses its hub and catches itself, and the
-// letter's lines sag with it (src/home/). It has no top bar, footer or search. The look is described in design.md.
+// letter's lines sag with it (src/home/). It has no header, footer or search. The look is described in design.md.
 import BeadLink from '../components/BeadLink.astro';
 import SiteHead from '../components/SiteHead.astro';
 import ThemeButton from '../components/site/ThemeButton.astro';
@@ -26,7 +26,7 @@ const away = { target: '_blank', rel: 'noopener noreferrer' };
   </head>
   <body class="sd letter-page">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <ThemeButton words />
+    <ThemeButton />
     <main id="main-content">
       <div class="letter">
         <h1>Hi, I’m Suhas.</h1>

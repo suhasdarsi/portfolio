@@ -8,10 +8,10 @@ prototypes are `design-directions/the-net-site.md` and `design-directions/the-ne
 
 On the home page the net moves. Everywhere else it is pulled tight and holds still. Three parts carry the look:
 
-- **Thread:** a 1.6px line in `--thread`: the header line, the footer, the contents list, each month of notes, section
+- **Thread:** a 1.6px line in `--thread`: the slash in the line, the footer, the contents list, each month of notes, section
   dividers and link underlines.
 - **Bead:** a small shape. A page or series always has the same shape and colour, so colour is never the only clue.
-- **Hub:** the ink circle with a knot. It is the site's mark in the header, the footer and `favicon.svg`, and the piece
+- **Hub:** the ink circle with a knot. It is the site's mark in the footer and `favicon.svg`, and the piece
   that falls on the home page.
 
 **Red means something failed, is under attack, or needs care. Nothing else.**
@@ -43,8 +43,8 @@ printed sheet, a QR code, GOV.UK's blue).
 | Where | Shape |
 | --- | --- |
 | SuperAlign · Notes · Apps · About · Email · The internet (home) | violet circle · green square · orange ring · violet diamond · green triangle · orange pair |
-| Notes, Apps, About (header) | the same as on the home page |
-| Printables, Uses (header) | ink sheet, ink plus |
+| Notes, Apps, About (the line) | the same as on the home page |
+| Printables, Uses (the line) | ink sheet, ink plus |
 | Series, biggest first: 1 · 2 · 3 · none | violet circle · orange square · green diamond · ink ring |
 
 A note takes its series' bead in the notes list, its key, the graph, the linked notes and links in the text. The order comes
@@ -53,7 +53,7 @@ from `src/notes/series.mjs`. A fourth series would need a new shape, not a reuse
 ## Type
 
 Podkova everywhere (400, and 600 for strong words), from `public/fonts/podkova.woff2` with its licence beside it. Paper Mono is
-for code only. Nothing readable is under 16px, except the home page's theme switch (15px) and footnote numbers (14px). Every
+for code only. Nothing readable is under 16px, except search and the light/dark switch (15px) and footnote numbers (14px). Every
 role, with its sizes, is in `tests/browser/type-roles.ts`; the main ones:
 
 | Role | Desktop | 760px and below | Line height |
@@ -73,9 +73,15 @@ typed, searched and published in feeds with straight ones.
 
 ## Shared parts
 
-- **Frame:** 1180px of content with 24px side padding. Home, About and page-not-found use a centred 676px letter column.
-- **Header:** 76px tall, a tight thread with a peg at each end. The current page's bead sits on the thread under its name.
-  On phones the links are a second row. It does not stick. **Footer:** a slack thread with the hub resting in it.
+- **Frame:** 1180px of content with 24px side padding. Home, About and page-not-found use a centred 676px letter column, and every
+  other page but a note starts its line, title, intro and footer on that column's left edge (`--edge`). Wider content uses the full frame.
+- **The line:** in place of a menu, every page but home opens with "Suhas / notes": home, then the section, marked up as
+  breadcrumbs. 17px, muted, 44px targets, its middle 34px down. The slash is a short thread with the section's bead on it. On the
+  section's own page the second part is ink and not a link. Pointing at or focusing a part turns it ink with a thread under it,
+  and its bead grows and turns. It does not stick.
+- **Search and light/dark:** quiet words in the top right corner, where home has its switch. Below 380px they are icons. They drop
+  below the line when large text leaves no room, and are hidden without JavaScript.
+- **Footer:** a slack thread with the hub resting in it, then every page: Home, Notes, Apps, About and Email in ink, the rest muted.
 - **Links in text:** ink words on a thread underline; hover makes the underline ink and thicker.
 - **Buttons:** 46px pills with an ink border; the main one is filled, and hover swaps the two. **Fields:** 48px tall.
 - **Pinned card:** ink border, 4px corners, an ink pin at the top centre: link previews, the contact card, search and

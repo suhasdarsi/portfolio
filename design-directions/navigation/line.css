@@ -1,0 +1,51 @@
+/* Navigation, option A: the line. Replaces ".topbar", ".brand", ".nav*", ".top-*" in site.css. */
+.sd { --edge: max(0px, (100% - 676px) / 2); position: relative; }   /* where the home page's letter starts, inside .page */
+
+/* The line: Suhas / notes. Its middle is 34px down, level with the home page's light and dark switch. */
+.crumbs { min-height: 77px; padding: 12px 0 0 var(--edge); }
+.crumbs ol { display: flex; margin: 0; padding: 0; list-style: none; }
+.crumbs :is(a, .here) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--muted); white-space: nowrap; }
+.crumbs li:last-child :is(a, .here) { padding-right: 12px; }
+.crumbs .here { color: var(--ink); }
+.crumbs a:hover { color: var(--ink); }
+.crumbs a:hover .word { text-decoration: underline 1.5px var(--thread); text-underline-offset: 5px; }
+
+/* The slash is a short thread with the section's bead strung on it. Same shapes and colours as the home page's links. */
+.slash { width: 18px; height: 30px; margin: 0 9px 0 8px; flex: none; overflow: visible; }
+.slash .t { stroke: var(--thread); stroke-width: 1.6; stroke-linecap: round; }
+.slash .bead { transform-box: fill-box; transform-origin: center; transition: scale .24s var(--ease-spring), rotate .24s var(--ease-spring); }
+.crumbs a:hover .bead { scale: 1.35; rotate: 20deg; }
+.slash .green { fill: var(--c2); } .slash .violet { fill: var(--c3); } .slash .ink { fill: var(--ink); }
+.slash .ring { fill: var(--bg); stroke: var(--c4); stroke-width: 3; }
+
+/* Search and light/dark, in the corner where the home page keeps its switch. Same words, size and colour. */
+.corner { position: absolute; top: 12px; right: 16px; display: flex; }
+.corner button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+.corner button:hover { color: var(--ink); }
+.corner .ic, .dark .corner .ic.i-sun { display: none; }
+@media (scripting: none) { .corner { display: none; } }   /* neither works without a script */
+
+/* Every page starts on the letter's edge. Wider things, like cards and lists, still use the full frame below. */
+.page-head { width: min(676px, 100%); margin-inline: auto; }
+
+/* The footer lists every page: the way round first, then the rest. */
+.foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 72px 0 40px var(--edge); }
+.foot nav { display: block; }
+.foot ul { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0 0 0 -8px; padding: 0; list-style: none; }
+.foot a { min-width: 44px; padding: 0 8px; justify-content: center; }
+.foot ul:first-child { color: var(--ink); }
+
+@media (max-width: 760px) { .crumbs { min-height: 56px; } }
+@media (max-width: 379px) {   /* the words no longer fit beside "Suhas / printables" */
+  .corner { right: 8px; }
+  .corner button { display: inline-grid; place-items: center; padding: 0; }
+  .corner .ic { display: block; }
+  .corner .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* still the button's name */
+  .corner .ic.i-sun, .dark .corner .ic.i-moon { display: none; }
+  .dark .corner .ic.i-sun { display: block; }
+}
+@media print { .corner, .foot nav { display: none; } }
+
+/* Two pages whose content can meet the same edge: the Uses lists, and Printables while it holds one sheet. */
+@media (min-width: 1228px) { .sec { column-gap: 52px; } }
+.printables.one { margin-left: var(--edge); }

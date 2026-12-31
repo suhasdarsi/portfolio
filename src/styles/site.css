@@ -41,68 +41,71 @@ pre, code, kbd, samp { font-family: "Paper Mono", ui-monospace, monospace; font-
 .sd .skip-link:focus { top: 8px; }
 .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .muted, .faint { color: var(--muted); }
-.theme-btn .i-sun, .dark .theme-btn .i-moon { display: none; }
-.dark .theme-btn .i-sun { display: block; }
+html:not(.dark) .theme-btn .i-sun, .dark .theme-btn .i-moon { display: none; }
 
 /* Text links: the home page's. Ink words on a thread; the thread darkens and thickens when pointed at. */
 :where(.sd) :is(.tlink, .bio a, .prose a, .back-link span, .connected a, .pl, .takeaway-hint a) { text-decoration: underline; text-decoration-color: var(--thread); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
 :where(.sd) :is(.tlink, .bio a, .prose a, .connected a, .pl, .takeaway-hint a):hover, .back-link:hover span { text-decoration-color: var(--ink); text-decoration-thickness: 2.5px; }
 
-/* A bead: the small shape that stands for a page or a series. Size it with --d. Shape and colour always go together. */
-.mk, .sdot { --d: 11px; display: inline-block; flex: none; width: var(--d); height: var(--d); background: var(--c, var(--ink)); }
-.mk.circle, .sdot[data-series="1"] { border-radius: 50%; --c: var(--c3); }
-.mk.square { border-radius: 2px; --c: var(--c2); }
-.mk.ring { border-radius: 50%; background: var(--bg); border: 3px solid var(--c4); }
-.mk.diamond { border-radius: 1px; rotate: 45deg; scale: .9; --c: var(--c3); }
-.mk.sheet { border-radius: 1.5px; width: calc(var(--d) * .74); height: calc(var(--d) * 1.1); }
-.mk.plus { background: linear-gradient(var(--ink) 0 0) center / 100% 34% no-repeat, linear-gradient(var(--ink) 0 0) center / 34% 100% no-repeat; }
+/* A bead: the small shape that stands for a series. Size it with --d. Shape and colour always go together. */
+.sdot { --d: 11px; display: inline-block; flex: none; width: var(--d); height: var(--d); background: var(--c, var(--ink)); }
+.sdot[data-series="1"] { border-radius: 50%; --c: var(--c3); }
 .sdot[data-series="2"] { border-radius: 2px; --c: var(--c4); }
 .sdot[data-series="3"] { border-radius: 1px; rotate: 45deg; scale: .9; --c: var(--c2); }
 .sdot:not([data-series]) { border-radius: 50%; background: var(--bg); border: 2.5px solid var(--ink); }
 
 /* ---- Frame: header, footer ------------------------------------------------------------------------------------- */
-.page { max-width: 1228px; margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
-/* A thread pulled tight between two pegs. The bead of the page you are on hangs on it. */
-.topbar { position: relative; display: flex; justify-content: space-between; gap: 16px; border-bottom: 1.6px solid var(--thread); }
-.topbar::before, .topbar::after { content: ""; position: absolute; bottom: -4.8px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
-.topbar::before { left: -4px; }
-.topbar::after { right: -4px; }
-.brand { display: inline-flex; align-items: center; gap: 11px; min-height: 76px; font-size: 21px; white-space: nowrap; }
+/* --edge is where the home page's letter starts: every page's line, title and footer start there too. */
+.page { --edge: max(0px, (100% - 676px) / 2); max-width: 1228px; margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+/* The line at the top of every page but home: Suhas / notes. Search and light/dark sit in the corner where home keeps its
+   switch, on the same row, and drop below the line when large text leaves no room. The row's middle is 34px down. */
+.crumbs { display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 77px; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px), (100% - 676px) / 2); }
+.crumbs ol { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.crumbs :is(a, .here) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--muted); white-space: nowrap; }
+.crumbs li:last-child :is(a, .here) { padding-right: 12px; }
+.crumbs :is(.here, a:hover, a:focus-visible) { color: var(--ink); }
+.crumbs a:is(:hover, :focus-visible) .word { text-decoration: underline 1.5px var(--thread); text-underline-offset: 5px; }
+/* The slash is a short thread with the section's bead strung on it: the shapes and colours of the home page's links. */
+.slash { width: 18px; height: 30px; margin: 0 9px 0 8px; flex: none; overflow: visible; }
+.slash .t { stroke: var(--thread); stroke-width: 1.6; stroke-linecap: round; }
+.slash .bead { fill: var(--ink); transform-box: fill-box; transform-origin: center; }
+.slash .green { fill: var(--c2); }
+.slash .violet { fill: var(--c3); }
+.slash .ring { fill: var(--bg); stroke: var(--c4); stroke-width: 3; }
+.corner { display: flex; margin-left: auto; }
+.corner button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--muted); font-size: 15px; white-space: nowrap; cursor: pointer; }
+.corner button:hover { color: var(--ink); }
+.corner .ic { display: none; }
+@media (scripting: none) { .corner { display: none; } } /* neither works without a script */
+.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.icon-btn:hover { background: var(--soft); }
 .brand-mark { width: 30px; height: 30px; flex: none; }
 .brand-mark circle { fill: var(--ink); }
 .brand-mark path { fill: none; stroke: var(--bg); stroke-width: 2.5; }
-.top-group { display: flex; gap: 20px; }
-.nav { display: flex; gap: 28px; }
-.navlink { position: relative; display: flex; align-items: center; color: var(--muted); white-space: nowrap; }
-.navlink.on { color: var(--ink); }
-.navlink:hover { color: var(--ink); text-decoration: underline 1.5px var(--thread); text-underline-offset: 6px; }
-.navlink .mk { --d: 14px; position: absolute; left: 50%; bottom: 0; translate: -50% calc(50% + .8px); }
-.navlink:not(.on) .mk { display: none; }
-.top-icons { display: flex; align-items: center; margin-right: -12px; }
-.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
-.icon-btn:hover { background: var(--soft); }
 
 /* A slack thread, with the hub resting in it. */
-.foot { position: relative; margin-top: 72px; padding: 72px 0 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 32px; color: var(--muted); }
+.foot { position: relative; margin-top: 72px; padding: 72px 0 40px var(--edge); color: var(--muted); }
 .foot .sag { position: absolute; left: 0; top: 0; width: 100%; height: 44px; overflow: visible; }
 .foot .sag path { fill: none; stroke: var(--thread); stroke-width: 1.6; }
 .foot::before, .foot::after { content: ""; position: absolute; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 .foot::before { left: -4px; }
 .foot::after { right: -4px; }
 .foot .hub { position: absolute; left: 50%; top: 24px; margin-left: -15px; }
-.foot nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
-.foot a { display: inline-flex; align-items: center; min-height: 44px; }
+.foot ul { display: flex; flex-wrap: wrap; gap: 0 6px; margin-left: -8px; padding: 0; list-style: none; }
+.foot ul:first-child { color: var(--ink); }
+.foot a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; }
 .foot a:hover { color: var(--ink); text-decoration: underline 1.5px var(--thread); text-underline-offset: 5px; }
-.foot > span { padding-block: 10px; }
+.foot > span { display: block; padding-block: 10px; }
 
 /* ---- Page head, sections, rows --------------------------------------------------------------------------------- */
-.page-head { display: grid; gap: 16px; padding-block: 56px 44px; }
+/* On the letter's edge. Wider things, like cards and lists, use the full frame below it. */
+.page-head { display: grid; gap: 16px; width: min(676px, 100%); margin-inline: auto; padding-block: 56px 44px; }
 .title { font-size: 52px; line-height: 1.06; letter-spacing: -.015em; }
 .lede { font-size: 25px; line-height: 1.36; max-width: 32em; text-wrap: pretty; }
 .eyebrow { font-size: 17px; color: var(--muted); }
 :is(.sec-label h2, .sec-h, .card-title, .takeaway-title) { font-size: 25px; line-height: 1.24; }
 :is(.card-desc, .g-desc) { font-size: 18px; line-height: 1.42; color: var(--muted); text-wrap: pretty; }
-.sec { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px 48px; padding-block: 36px; border-top: 1.6px solid var(--thread); }
+.sec { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px 52px; padding-block: 36px; border-top: 1.6px solid var(--thread); }
 .sec-label { display: grid; gap: 4px; align-content: start; }
 .sec-label p { color: var(--muted); }
 .rows { display: grid; }
@@ -452,7 +455,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 /* ---- Apps, printables ------------------------------------------------------------------------------------------ */
 :is(.apps, .printables) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
 :is(.app, .printable) { display: flex; flex-direction: column; min-width: 0; }
-.printables.one { grid-template-columns: minmax(0, 760px); }
+.printables.one { grid-template-columns: minmax(0, 760px); margin-left: var(--edge); }
 .printables.one .printable { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 32px; align-content: center; }
 .printables.one .sheet-thumb { grid-row: 1 / 5; margin: 0; }
 .printables.one .pn { align-self: end; }
@@ -545,6 +548,10 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .sd :is(a, button) { transition: color .18s, background-color .18s, border-color .18s, text-decoration-color .18s, scale .12s; }
 .sd button:active { scale: .98; }
 .sdot, .node { transition: scale .24s var(--ease-spring); }
+@media (prefers-reduced-motion: no-preference) {
+  .slash .bead { transition: scale .24s var(--ease-spring), rotate .24s var(--ease-spring); }
+  .crumbs a:is(:hover, :focus-visible) .bead { scale: 1.35; rotate: 20deg; }
+}
 @media (prefers-reduced-motion: reduce) {
   .sd *, .sd *::before, .sd *::after { animation: none !important; transition: none !important; } /* !important: must beat every rule above, so nobody who asks for less motion gets any */
   .sd .play { display: none; }
@@ -578,11 +585,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
   .cat-list ul::before { bottom: 40px; }
 }
 @media (max-width: 760px) {
-  .topbar { flex-wrap: wrap; gap: 0; }
-  .brand { min-height: 60px; }
-  .top-group { display: contents; }
-  .nav { order: 3; width: 100%; justify-content: space-between; gap: 4px; }
-  .navlink { min-height: 46px; padding-bottom: 4px; }
+  .crumbs { min-height: 56px; }
   .title, .article .title { font-size: 38px; }
   .lede, .article .lede, .letter-sheet .lede { font-size: 22px; }
   .page-head { padding-block: 36px 32px; gap: 14px; }
@@ -619,5 +622,10 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
   .grove-end { padding: 24px 20px; }
 }
 @media (max-width: 640px) { .ugrid, .sgrid, .two { grid-template-columns: minmax(0, 1fr); } .preview { max-width: none; } .foot { padding-top: 76px; } }
-@media (max-width: 360px) { .navlink { font-size: 16px; } }
-@media print { .topbar .top-group, .share, .pager, .rail, .contents, .cta, .play, .copy-code, .peek, .g-cover, .back-link, .overlay, .foot nav { display: none; } }
+@media (max-width: 379px) { /* The words no longer fit beside "Suhas / printables". They stay as the buttons' names. */
+  .crumbs { padding-right: 8px; }
+  .corner button { display: inline-grid; place-items: center; padding: 0; }
+  .corner button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .corner .ic { display: block; }
+}
+@media print { .corner, .share, .pager, .rail, .contents, .cta, .play, .copy-code, .peek, .g-cover, .back-link, .overlay, .foot nav { display: none; } }

@@ -1,7 +1,7 @@
 namespace portfolio
 
 // The home page: a short letter held by a small net. The net draws itself, loses its hub and catches itself, and the
-// letter's lines sag with it (scripts/home.js, and the rope simulation in scripts/lib/net.js). It has no top bar,
+// letter's lines sag with it (scripts/home.js, and the rope simulation in scripts/lib/net.js). It has no header,
 // footer or search. The same page as src/pages/index.astro and src/home/.
 
 /// One of the letter's six links. Each owns one bead in the net, matched by colour and shape.
@@ -173,7 +173,7 @@ fn home_page(site: Site) -> PageFile {
     let profiles = "<span id=\"profiles\" class=\"profiles\" popover><a href=\"$LINKEDIN\"$NEW_TAB aria-label=\"LinkedIn, opens in a new tab\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4V21H3V9.75Zm6.25 0h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.5 4.8 5.9V21h-4v-5.2c0-1.24-.02-2.84-1.73-2.84-1.73 0-2 1.35-2 2.75V21h-4V9.75Z\"/></svg></a> <a href=\"$X_URL\"$NEW_TAB aria-label=\"X, opens in a new tab\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64Z\"/></svg></a><svg class=\"strings\" viewBox=\"0 0 110 22\" width=\"110\" height=\"22\" aria-hidden=\"true\"><path d=\"M24 0L55 20L86 0\"/></svg></span>"
     let body = plain("home", """
         ${raw("<script>document.documentElement.classList.add('js')</script>")}
-        ${theme_words()}
+        ${theme_button(false)}
         <main id="main-content">
           <div class="letter">
             <h1>Hi, I’m Suhas.</h1>
