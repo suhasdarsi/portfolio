@@ -9,8 +9,9 @@ pub struct Head {
     description: str
     kind: str = "WebPage"
     og_type: str = "website"
-    /// The preview image; "" uses the site's card.
+    /// The page's own share image and what it shows; "" uses the site's.
     image: str = ""
+    image_alt: str = ""
     author: str = NAME
     /// More schema.org entities, as JSON, beside the WebPage one every indexed page gets.
     entities: Vec<str> = []
@@ -20,7 +21,7 @@ pub fn site_head(head: Head, theme_init: str) -> str {
     let url = absolute_url(head.path)
     let title = esc(head.title)
     let about = esc(if head.description.is_empty() { "$NAME — practical writing about AI security, agent systems, and network risk." } else { head.description.clone() })
-    let image = if head.image.is_empty() { "$SITE_URL/og/site.png" } else { head.image.clone() }
+    let (image, image_alt) = if head.image.is_empty() { (share_image("site"), site_image_alt()) } else { (head.image.clone(), head.image_alt.clone()) }
     let indexed = is_indexed(head.path)
     let entities: Vec<str> = []
     if indexed {
@@ -45,9 +46,9 @@ pub fn site_head(head: Head, theme_init: str) -> str {
         <meta property="og:image" content="${esc(image)}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
-        <meta property="og:image:alt" content="$title">
+        <meta property="og:image:alt" content="${esc(image_alt)}">
         <meta name="twitter:image" content="${esc(image)}">
-        <meta name="twitter:image:alt" content="$title">
+        <meta name="twitter:image:alt" content="${esc(image_alt)}">
         <meta name="twitter:title" content="$title">
         <meta name="twitter:description" content="$about">
         <meta name="twitter:card" content="summary_large_image">

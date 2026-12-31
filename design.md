@@ -118,4 +118,10 @@ Play button is hidden.
 ## Dark mode
 
 A `dark` class on `<html>`, set before first paint by `ThemeInit.astro` from storage or the system setting, and switched by
-`ThemeButton.astro`. The share images (`/og/…`), the Wallet card and the printable sheets have their own fixed look.
+`ThemeButton.astro`. The Wallet card and the printable sheets have their own fixed look.
+
+## Share images
+
+The pictures apps show for a link (`/og/…`) use the light theme's colours, Podkova, threads and beads, whatever the reader's theme.
+The spec is `design-directions/share-images.md`. Raise `LOOK` (`src/site/share-image.ts`) and `SHARE_LOOK` (`blood/site.blood`) when
+their look changes, so apps fetch them again.

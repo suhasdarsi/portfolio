@@ -1,7 +1,7 @@
 namespace portfolio
 
 // Reads a TrueType font: which glyph draws a character, how far it advances, how pairs are kerned, and its outline.
-// It covers what the share cards need from the three files in fonts/: no ligatures, marks or variable axes.
+// It covers what the share images need from the files in fonts/: no ligatures, marks or variable axes.
 //
 // Every offset comes from the file, and the files are part of this project. A damaged one stops the build.
 

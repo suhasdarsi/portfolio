@@ -60,11 +60,11 @@ THE SOFTWARE.
 
 ## Fonts
 
-`fonts/` holds Paper Mono (at weights 450, 500 and 600) and Geist Serif, made into fixed-weight TrueType files with
+`fonts/` holds Podkova (at weights 400 and 600) and Geist Serif, made into fixed-weight TrueType files with
 fonttools. Both use the licence below.
 
 ```
-Copyright 2025 The Paper-Mono.Git Project Authors (https://github.com/paper-design/paper-mono.git)
+Copyright 2011 The Podkova Project Authors (https://github.com/cyrealtype/Podkova)
 Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

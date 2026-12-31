@@ -7,7 +7,7 @@ export const site = {
   x: 'https://x.com/suhas_darsi',
   xHandle: '@suhas_darsi',
   company: { name: 'SuperAlign', url: 'https://superalign.ai/' },
-  /** The home page headline; also the title on the site's share card. */
+  /** The home page headline, which is also on the site's share image. */
   headline: 'I study how AI systems fail, and how to deploy them safely.',
 } as const;
 

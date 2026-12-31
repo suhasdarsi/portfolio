@@ -46,7 +46,8 @@ Blood is pre-alpha. On Cloudflare it only runs while the site is being built; `s
 - `main` commands · `build` puts the files together · `server` and `api` answer requests · `publish` the notes command
 - `notes`, `markdown`, `diagrams`, `netfig`, `graph`, `force`, `cover`: from the vault to HTML and drawings
 - `pages`, `graph_view`, `printables`, `banners`, `frame`, `feeds`: the pages
-- `share_card`, `font`: the share pictures, set with the fonts in `fonts/`
+- `share_card`, `font`: the share pictures, set with the fonts in `fonts/`. Podkova there is made from `public/fonts/podkova.woff2`:
+  `uvx --from 'fonttools[woff]' fonttools varLib.instancer podkova.woff2 wght=400`, then saved without its `woff2` flavour
 - `contact`, `web_address`, `wallet`: checking the form, and Wallet passes
 - `html`, `css`, `assets`, `text`, `site`: shared parts
 - `styles/`, `scripts/`: the CSS and the browser's JavaScript. `data/`: Swatchbook's list
