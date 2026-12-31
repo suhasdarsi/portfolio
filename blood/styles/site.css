@@ -162,6 +162,7 @@ html:not(.dark) .theme-btn .i-sun, .dark .theme-btn .i-moon { display: none; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; padding: 0; color: var(--muted); }
 .key li { display: inline-flex; align-items: center; gap: 9px; }
 .cat { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 64px; align-items: start; }
+.cat-list { padding-bottom: 44px; } /* so the drawing beside the last note is still wholly in view */
 .cat-month + .cat-month { margin-top: 36px; }
 .cat-mh { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; font-size: 21px; color: var(--ink); }
 .cat-mh .k { color: var(--muted); font-size: 17px; }
@@ -655,6 +656,7 @@ a.node-group:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 @media (max-width: 1000px) {
   /* No room beside the list, so the drawings stay with their notes, and the net follows the list. */
   .cat { grid-template-columns: minmax(0, 1fr); gap: 48px; margin-right: var(--edge); }
+  .cat-list { padding-bottom: 0; }
   .cat-side { position: static; }
   .cat-side :is(.views, .sheet) { display: none; }
   .cat-side:has([value="drawing"]:checked) .graph { display: grid; }

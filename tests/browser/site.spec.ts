@@ -17,7 +17,7 @@ test('the notes list shows every note, newest first, with no filter to pick', as
 });
 
 const sheet = (page: Page) => page.locator('.sheet > div:visible');
-const wide = (page: Page) => page.viewportSize()!.width > 900;
+const wide = (page: Page) => page.viewportSize()!.width > 1000;
 
 test('beside the list is the drawing of the note last pointed at or tabbed to, and it stays in view', async ({ page }) => {
   await page.goto('/notes');
