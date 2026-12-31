@@ -217,7 +217,7 @@ test.describe('motion', () => {
 
   test('without the reduced-motion setting every declared transition and animation is 300ms or shorter', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const path of ['/about', '/notes', '/apps', '/grove', '/printables', '/no-such-page-for-styling-check', '/uses', '/swatchbook', '/pocket-card']) {
+    for (const path of ['/about', '/notes', '/apps', '/twig', '/printables', '/no-such-page-for-styling-check', '/uses', '/swatchbook', '/pocket-card']) {
       await page.goto(path);
       expect(await longMotion(page), path).toEqual([]);
     }

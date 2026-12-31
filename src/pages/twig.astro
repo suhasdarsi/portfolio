@@ -1,0 +1,99 @@
+---
+// Twig's landing page: what it is, a look at it, and where to get it. The pictures are drawn by the released app itself,
+// with no window: design-directions/twig/make-pictures.sh.
+import SiteLayout from '../layouts/SiteLayout.astro';
+
+const repo = 'https://github.com/suhasdarsi/grove';
+const download = `${repo}/releases/latest`;
+
+const features = [
+  {
+    title: 'Your notes stay plain files',
+    text: 'Every page is a Markdown file in a folder you choose. Twig changes only the lines you edit and never rewrites a file you didn’t touch.',
+    shot: 'today', alt: 'A day’s journal in Twig: notes, a task with its due date, and a line tagged as a book',
+  },
+  {
+    title: 'Links work in both directions',
+    text: 'Type [[ to link a page, # to tag it, (( to embed a block. Each page lists the blocks that link to it, and you can edit them where they are shown.',
+    shot: 'references', alt: 'Two linked references, from two days of the journal, listed under a page in Twig',
+  },
+  {
+    title: 'One box finds pages, blocks and commands',
+    text: '⌘K searches every page and block and runs any command. ⌘F finds in the page, and replace takes regular expressions.',
+    shot: 'search', alt: 'Twig’s search box listing the pages and blocks that match “garden”',
+  },
+  {
+    title: 'Set it up your way',
+    text: 'Follow the system’s light or dark, or keep one. Choose a font and size for your notes, and change the keyboard shortcuts.',
+    shot: 'settings', alt: 'Twig’s Appearance settings: color scheme, animation, note font and text size',
+  },
+];
+
+const speed = [
+  ['70 ms', 'to load 100,000 blocks and lay out the first page'],
+  ['1.6 ms', 'for a keystroke and the frame it draws'],
+];
+---
+
+<SiteLayout title="Twig — A Fast Outliner for Mac on Plain Markdown" description="Twig is a free, open-source outliner for Mac: blocks, links and daily notes kept as plain Markdown files on your own computer." current="apps">
+  <section class="page-head">
+    <span class="eyebrow">Open source · macOS</span>
+    <h1 class="title">Twig</h1>
+    <p class="lede">A fast, quiet outliner for the Mac. Blocks, links and daily notes, kept as plain Markdown files on your own computer.</p>
+    <div class="twig-get">
+      <a class="btn dark" href={download}>Download for Mac <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+      <a class="btn" href={repo}>View on GitHub</a>
+    </div>
+    <p class="twig-note">Formerly Grove. Free, MIT licensed. Needs Apple silicon and macOS 13 or later. macOS blocks the first launch: <a class="tlink" href="#first-launch">how to open it</a>.</p>
+  </section>
+
+  <figure class="twig-window">
+    <img class="only-light" src="/twig/page.webp" width="1600" height="1000" alt="A page in Twig: a garden plan with a Project tag, its fields, nested bullets and tasks" />
+    <img class="only-dark" src="/twig/page-dark.webp" width="1600" height="1000" alt="A page in Twig in dark mode: a garden plan with a Project tag, its fields, nested bullets and tasks" />
+  </figure>
+
+  <section class="twig-features" aria-label="What Twig does">
+    {features.map((f) => (
+      <article class="twig-feature">
+        <div class="twig-text">
+          <h2 class="sec-h">{f.title}</h2>
+          <p>{f.text}</p>
+        </div>
+        <div class="twig-shot">
+          <img class="only-light" src={`/twig/${f.shot}.webp`} width="1600" height="1000" loading="lazy" alt={f.alt} />
+          <img class="only-dark" src={`/twig/${f.shot}-dark.webp`} width="1600" height="1000" loading="lazy" alt={f.alt} />
+        </div>
+      </article>
+    ))}
+  </section>
+
+  <section class="twig-speed" aria-labelledby="twig-speed-title">
+    <div class="twig-text">
+      <h2 id="twig-speed-title" class="sec-h">Fast on large graphs</h2>
+      <p>Twig is written in <a class="tlink" href="https://github.com/anomalyco/blood">Blood</a>. Both figures are for a graph of 100,000 blocks, in pages of 50, on an Apple M4. They were measured without a window, and each is the median of three runs.</p>
+    </div>
+    <dl class="twig-stats">
+      {speed.map(([n, what]) => (<div><dt class="sec-h">{n}</dt><dd>{what}</dd></div>))}
+    </dl>
+  </section>
+
+  <aside class="twig-end" aria-labelledby="twig-end-title">
+    <div class="twig-text">
+      <h2 id="twig-end-title" class="sec-h">Start your own outline</h2>
+      <p>Open a folder of Markdown, or an existing Logseq graph, and write.</p>
+    </div>
+    <div class="twig-get">
+      <a class="btn dark" href={download}>Download for Mac <svg class="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+      <a class="btn" href={repo}>View on GitHub</a>
+    </div>
+    <div class="twig-first" id="first-launch">
+      <h3>The first launch</h3>
+      <p>Twig is not signed with an Apple developer certificate, so macOS blocks the first launch.</p>
+      <ol>
+        <li>Download the file that starts with <b>twig-</b>, open it and drag Twig to Applications.</li>
+        <li>Open Twig. macOS blocks it.</li>
+        <li>Go to System Settings, Privacy &amp; Security, and click “Open Anyway”.</li>
+      </ol>
+    </div>
+  </aside>
+</SiteLayout>

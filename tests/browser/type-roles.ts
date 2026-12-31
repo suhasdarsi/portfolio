@@ -38,7 +38,7 @@ export const roles: Role[] = [
   { name: 'Note text', use: 'the text of a note', desktop: [21], phone: [19], weights: [400, 600], leading: [1.58, 1.55], tracking: [0] },
   { name: 'Letter text', use: 'the About page', desktop: [21], phone: [19], weights: [400], leading: [1.5], tracking: [0] },
   { name: 'Section heading', use: 'card titles and section headings', desktop: [25], phone: [25], weights: [400], leading: [1.24], tracking: [0] },
-  { name: 'Figure of speed', use: 'the numbers on Grove’s page', desktop: [31], phone: [31], weights: [400], leading: [1.24], tracking: [0] },
+  { name: 'Figure of speed', use: 'the numbers on Twig’s page', desktop: [31], phone: [31], weights: [400], leading: [1.24], tracking: [0] },
   { name: 'Note heading', use: 'h2 inside a note, and “Linked notes”', desktop: [31], phone: [27], weights: [400], leading: [1.2], tracking: [-0.01] },
   { name: 'Subheading', use: 'h3 inside a note', desktop: [24], phone: [22], weights: [400], leading: [1.3], tracking: [0] },
   { name: 'Note intro', use: 'the paragraph under a note’s title', desktop: [23], phone: [21], weights: [400], leading: [1.4], tracking: [0] },

@@ -312,7 +312,7 @@ fn qr_picture() -> str {
 
 const SPINES: [(str, u64); 6] = [("Carbon", 78), ("Primer", 92), ("GOV.UK", 70), ("Polaris", 86), ("Radix", 64), ("Fluent 2", 96)]
 
-/// Grove's thumbnail: how deep each line of an outline sits, and how wide it is.
+/// Twig's thumbnail: how deep each line of an outline sits, and how wide it is.
 const OUTLINE: [(u64, u64); 7] = [(0, 46), (1, 62), (2, 38), (2, 50), (1, 56), (0, 34), (1, 48)]
 
 fn apps_page(site: Site) -> PageFile {
@@ -325,11 +325,11 @@ fn apps_page(site: Site) -> PageFile {
         </section>
         <section class="apps-list">
           <div class="apps">
-            <a class="app" href="/grove">
+            <a class="app" href="/twig">
               <div class="thumb" aria-hidden="true" data-type-drawing>
                 <div class="outline">$outline</div>
               </div>
-              <span class="an card-title">Grove</span>
+              <span class="an card-title">Twig</span>
               <span class="ad card-desc">A fast, open-source outliner for Mac. Your notes stay plain Markdown files.</span>
             </a>
             <a class="app" href="/pocket-card">
@@ -352,7 +352,7 @@ fn apps_page(site: Site) -> PageFile {
           </div>
         </section>
     """)
-    let head = Head { path: "/apps", title: "Tiny Apps by $NAME — Small Free Web Apps", description: "Small free apps by $NAME that each do one job: Grove, Pocket Card and Swatchbook. No account needed." }
+    let head = Head { path: "/apps", title: "Tiny Apps by $NAME — Small Free Web Apps", description: "Small free apps by $NAME that each do one job: Twig, Pocket Card and Swatchbook. No account needed." }
     PageFile { path: "/apps", markup: site_page(site, head, "apps", content, "") }
 }
 
@@ -549,57 +549,67 @@ fn pocket_card_page(site: Site) -> PageFile {
     PageFile { path: "/pocket-card", markup: site_page(site, head, "apps", content, "") }
 }
 
-const GROVE_REPO: str = "https://github.com/suhasdarsi/grove"
+/// The repository kept the app's old name.
+const TWIG_REPO: str = "https://github.com/suhasdarsi/grove"
 
-/// Title, text, screenshot, and what the screenshot shows.
-const GROVE_FEATURES: [(str, str, str, str); 4] = [
-    ("Your notes stay plain files", "Every page is a Markdown file in a folder you choose, laid out the way Logseq reads it. Grove changes only the lines you edit and never rewrites a file you didn’t touch.", "today", "Today’s journal in Grove, with open tasks carried under an Action Item block"),
-    ("Links work in both directions", "Type [[ to link a page, # to tag it, (( to embed a block. Each page lists the blocks that link to it, and you can edit them where they are shown.", "references", "Linked references listed under a page in Grove"),
-    ("One box finds pages, blocks and commands", "⌘K searches every page and block and runs any command. ⌘F finds in the page, and replace takes regular expressions.", "search", "Grove’s search box listing matching pages and blocks"),
-    ("Set it up your way", "Four themes in light and dark, separate fonts for the interface and your notes, and every shortcut can be changed.", "settings", "Grove’s Appearance settings with a live preview of the chosen theme"),
+/// Title, text, picture, and what the picture shows.
+const TWIG_FEATURES: [(str, str, str, str); 4] = [
+    ("Your notes stay plain files", "Every page is a Markdown file in a folder you choose. Twig changes only the lines you edit and never rewrites a file you didn’t touch.", "today", "A day’s journal in Twig: notes, a task with its due date, and a line tagged as a book"),
+    ("Links work in both directions", "Type [[ to link a page, # to tag it, (( to embed a block. Each page lists the blocks that link to it, and you can edit them where they are shown.", "references", "Two linked references, from two days of the journal, listed under a page in Twig"),
+    ("One box finds pages, blocks and commands", "⌘K searches every page and block and runs any command. ⌘F finds in the page, and replace takes regular expressions.", "search", "Twig’s search box listing the pages and blocks that match “garden”"),
+    ("Set it up your way", "Follow the system’s light or dark, or keep one. Choose a font and size for your notes, and change the keyboard shortcuts.", "settings", "Twig’s Appearance settings: color scheme, animation, note font and text size"),
 ]
 
-const GROVE_SPEED: [(str, str); 3] = [
-    ("111 ms", "to open a graph of 100,000 blocks"),
-    ("1 ms", "for a keystroke and the frame it draws"),
-    ("17 ms", "to save a 100,000-block page"),
+const TWIG_SPEED: [(str, str); 2] = [
+    ("70 ms", "to load 100,000 blocks and lay out the first page"),
+    ("1.6 ms", "for a keystroke and the frame it draws"),
 ]
 
-/// Grove's landing page: what it is, a look at it, and where to get it.
-fn grove_page(site: Site) -> PageFile {
-    let get = "<div class=\"grove-get\"><a class=\"btn dark\" href=\"$GROVE_REPO/releases/latest\">Download for Mac $ARROW_ICON</a><a class=\"btn\" href=\"$GROVE_REPO\">View on GitHub</a></div>"
-    let features = concat(["<article class=\"grove-feature\"><div class=\"grove-text\"><h2 class=\"sec-h\">${f.0}</h2><p>${f.1}</p></div><img src=\"/grove/${f.2}.webp\" width=\"1600\" height=\"1000\" loading=\"lazy\" alt=\"${esc(f.3)}\"></article>" for f in GROVE_FEATURES])
-    let speed = concat(["<div><dt class=\"sec-h\">${n.0}</dt><dd>${n.1}</dd></div>" for n in GROVE_SPEED])
-    let content = plain("grove", """
+/// Twig's landing page: what it is, a look at it, and where to get it. The pictures are drawn by the released app itself,
+/// with no window: design-directions/twig/make-pictures.sh.
+fn twig_page(site: Site) -> PageFile {
+    let get = "<div class=\"twig-get\"><a class=\"btn dark\" href=\"$TWIG_REPO/releases/latest\">Download for Mac $ARROW_ICON</a><a class=\"btn\" href=\"$TWIG_REPO\">View on GitHub</a></div>"
+    let features = concat(["<article class=\"twig-feature\"><div class=\"twig-text\"><h2 class=\"sec-h\">${f.0}</h2><p>${f.1}</p></div><div class=\"twig-shot\"><img class=\"only-light\" src=\"/twig/${f.2}.webp\" width=\"1600\" height=\"1000\" loading=\"lazy\" alt=\"${esc(f.3)}\"><img class=\"only-dark\" src=\"/twig/${f.2}-dark.webp\" width=\"1600\" height=\"1000\" loading=\"lazy\" alt=\"${esc(f.3)}\"></div></article>" for f in TWIG_FEATURES])
+    let speed = concat(["<div><dt class=\"sec-h\">${n.0}</dt><dd>${n.1}</dd></div>" for n in TWIG_SPEED])
+    let content = plain("twig", """
         <section class="page-head">
           <span class="eyebrow">Open source · macOS</span>
-          <h1 class="title">Grove</h1>
+          <h1 class="title">Twig</h1>
           <p class="lede">A fast, quiet outliner for the Mac. Blocks, links and daily notes, kept as plain Markdown files on your own computer.</p>
           $get
-          <p class="grove-note">Free, MIT licensed. Apple silicon. No account, and nothing leaves your Mac except an update check.</p>
+          <p class="twig-note">Formerly Grove. Free, MIT licensed. Needs Apple silicon and macOS 13 or later. macOS blocks the first launch: <a class="tlink" href="#first-launch">how to open it</a>.</p>
         </section>
-        <figure class="grove-window">
-          <img class="only-light" src="/grove/theme-moon.webp" width="1600" height="1000" alt="A page in Grove: an outline of a garden plan with nested bullets, tasks and a tag">
-          <img class="only-dark" src="/grove/theme-moon-dark.webp" width="1600" height="1000" alt="A page in Grove in the dark theme: an outline of a garden plan with nested bullets, tasks and a tag">
+        <figure class="twig-window">
+          <img class="only-light" src="/twig/page.webp" width="1600" height="1000" alt="A page in Twig: a garden plan with a Project tag, its fields, nested bullets and tasks">
+          <img class="only-dark" src="/twig/page-dark.webp" width="1600" height="1000" alt="A page in Twig in dark mode: a garden plan with a Project tag, its fields, nested bullets and tasks">
         </figure>
-        <section class="grove-features" aria-label="What Grove does">$features</section>
-        <section class="grove-speed" aria-labelledby="grove-speed-title">
-          <div class="grove-text">
-            <h2 id="grove-speed-title" class="sec-h">Fast on large graphs</h2>
-            <p>Grove is written in Go and draws its own interface on the GPU, with no browser inside. Measured on an Apple M4 by the benchmarks in the repository.</p>
+        <section class="twig-features" aria-label="What Twig does">$features</section>
+        <section class="twig-speed" aria-labelledby="twig-speed-title">
+          <div class="twig-text">
+            <h2 id="twig-speed-title" class="sec-h">Fast on large graphs</h2>
+            <p>Twig is written in <a class="tlink" href="https://github.com/anomalyco/blood">Blood</a>. Both figures are for a graph of 100,000 blocks, in pages of 50, on an Apple M4. They were measured without a window, and each is the median of three runs.</p>
           </div>
-          <dl class="grove-stats">$speed</dl>
+          <dl class="twig-stats">$speed</dl>
         </section>
-        <aside class="grove-end" aria-labelledby="grove-end-title">
-          <div class="grove-text">
-            <h2 id="grove-end-title" class="sec-h">Start your own outline</h2>
-            <p>Open a folder of Markdown, or an existing Logseq graph, and write. The installer is not notarised yet, so macOS asks you to confirm the first launch.</p>
+        <aside class="twig-end" aria-labelledby="twig-end-title">
+          <div class="twig-text">
+            <h2 id="twig-end-title" class="sec-h">Start your own outline</h2>
+            <p>Open a folder of Markdown, or an existing Logseq graph, and write.</p>
           </div>
           $get
+          <div class="twig-first" id="first-launch">
+            <h3>The first launch</h3>
+            <p>Twig is not signed with an Apple developer certificate, so macOS blocks the first launch.</p>
+            <ol>
+              <li>Download the file that starts with <b>twig-</b>, open it and drag Twig to Applications.</li>
+              <li>Open Twig. macOS blocks it.</li>
+              <li>Go to System Settings, Privacy &amp; Security, and click “Open Anyway”.</li>
+            </ol>
+          </div>
         </aside>
     """)
-    let head = Head { path: "/grove", title: "Grove — A Fast Outliner for Mac on Plain Markdown", description: "Grove is a free, open-source outliner for Mac: blocks, links and daily notes kept as plain Markdown files on your own computer." }
-    PageFile { path: "/grove", markup: site_page(site, head, "apps", content, "") }
+    let head = Head { path: "/twig", title: "Twig — A Fast Outliner for Mac on Plain Markdown", description: "Twig is a free, open-source outliner for Mac: blocks, links and daily notes kept as plain Markdown files on your own computer." }
+    PageFile { path: "/twig", markup: site_page(site, head, "apps", content, "") }
 }
 
 fn printables_page(site: Site) -> PageFile {
@@ -618,7 +628,7 @@ fn printables_page(site: Site) -> PageFile {
 
 /// Every page of the site.
 pub fn all_pages(site: Site) -> Vec<PageFile> {
-    let pages = [home_page(site), notes_page(site), about_page(site), apps_page(site), uses_page(site), missing_page(site), swatchbook_page(site), grove_page(site), printables_page(site), pocket_card_page(site)]
+    let pages = [home_page(site), notes_page(site), about_page(site), apps_page(site), uses_page(site), missing_page(site), swatchbook_page(site), twig_page(site), printables_page(site), pocket_card_page(site)]
     for i in 0..site.vault.notes.len() { pages.push(note_page(site, i)) }
     pages
 }

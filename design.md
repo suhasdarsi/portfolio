@@ -87,7 +87,7 @@ typed, searched and published in feeds with straight ones.
 - **Links in text:** ink words on a thread underline; hover makes the underline ink and thicker.
 - **Buttons:** 46px pills with an ink border; the main one is filled, and hover swaps the two. **Fields:** 48px tall.
 - **Pinned card:** ink border, 4px corners, an ink pin at the top centre: link previews, the contact card, search and
-  Grove's closing block.
+  Twig's closing block.
 - **Focus:** a 2px outline, 4px away. Beads in the graph show it as a ring.
 
 ## The home page

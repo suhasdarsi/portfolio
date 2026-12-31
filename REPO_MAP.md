@@ -1,5 +1,5 @@
-<!-- commit: 02ad390a -->
-# suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Grove's landing page
+<!-- commit: 68c5aba0 -->
+# suhas-darsi-portfolio — personal site: AI-security notes plus tiny apps (Pocket Card, Swatchbook) and Twig's landing page
 
 ## Stack
 Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare Workers static assets + a small Worker for
@@ -66,4 +66,6 @@ Astro 7 (static, `build.format: 'file'`), TypeScript, Bun, plain CSS, Cloudflare
 - `touch-action` goes on an `<svg>`, never a shape inside it: Chromium ignores it there.
 - Never build URLs by hand: `noteHref`, `absoluteUrl`. New page or app: add it to `sections.ts` (and `blood/site.blood`).
 - The one call to action is an email button (`ContactButton.astro`, `contact_button` in `blood/frame.blood`).
+- Twig (formerly Grove; its repository is still `suhasdarsi/grove`) has its page at `/twig`; `public/_redirects` sends `/grove` there. Copy,
+  and how to retake the pictures in `public/twig/`: `design-directions/twig.md`. Claims must match the README at the released tag.
 - Dependency pins are explained in `docs/dependency-maintenance.md`. Unit tests run one file at a time because two build the site.

@@ -4,7 +4,7 @@ import { expectEmailButtons } from './contact';
 // Every page but home, the section it shows in its line, and that section's bead. The page-not-found line names no section.
 const lines: [path: string, section: string, bead: string][] = [
   ['/notes', 'notes', 'rect.bead.green'], ['/notes/ai-as-the-ultimate-hub', 'notes', 'rect.bead.green'],
-  ['/apps', 'apps', 'circle.bead.ring'], ['/grove', 'apps', 'circle.bead.ring'], ['/pocket-card', 'apps', 'circle.bead.ring'], ['/swatchbook', 'apps', 'circle.bead.ring'],
+  ['/apps', 'apps', 'circle.bead.ring'], ['/twig', 'apps', 'circle.bead.ring'], ['/pocket-card', 'apps', 'circle.bead.ring'], ['/swatchbook', 'apps', 'circle.bead.ring'],
   ['/about', 'about', 'path.bead.violet'], ['/printables', 'printables', 'rect.bead'], ['/uses', 'uses', 'path.bead'], ['/missing-page', 'not found', ''],
 ];
 
@@ -25,11 +25,11 @@ test('every page but home starts with a line that leads home and up to its secti
     await expect(line.getByRole('link', { name: section, exact: true }), path).toHaveCount(own ? 0 : 1);
     if (!own) await expect(line.getByRole('link', { name: section, exact: true }), path).toHaveAttribute('href', `/${section}`);
   }
-  await page.goto('/grove');
+  await page.goto('/twig');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'apps' }).click();
   await expect(page).toHaveURL(/\/apps$/);
   await expect(page.getByRole('heading', { name: 'Tiny apps', level: 1 })).toBeVisible();
-  await expect(page.locator('.app .an')).toHaveText(['Grove', 'Pocket Card', 'Swatchbook']);
+  await expect(page.locator('.app .an')).toHaveText(['Twig', 'Pocket Card', 'Swatchbook']);
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Suhas Darsi, home' }).click();
   await expect(page).toHaveURL(/\/$/);
 });
@@ -39,7 +39,7 @@ test('the footer lists every page, and a way to write', async ({ page }) => {
   const links = page.getByRole('navigation', { name: 'Footer' }).getByRole('link');
   expect(await links.evaluateAll((els) => els.map((el) => `${el.textContent} ${el.getAttribute('href')}`))).toEqual([
     'Home /', 'Notes /notes', 'Apps /apps', 'About /about', 'Email mailto:suhas@superalign.ai',
-    'Pocket Card /pocket-card', 'Grove /grove', 'Swatchbook /swatchbook', 'Printables /printables', 'Uses /uses', 'RSS /rss.xml',
+    'Pocket Card /pocket-card', 'Twig /twig', 'Swatchbook /swatchbook', 'Printables /printables', 'Uses /uses', 'RSS /rss.xml',
   ]);
 });
 
@@ -102,7 +102,7 @@ test('a part of the line answers to the keyboard as it does to pointing, and its
   });
   for (const [reducedMotion, scale, rotate] of [['no-preference', '1.35', '20deg'], ['reduce', 'none', 'none']] as const) {
     await page.emulateMedia({ reducedMotion });
-    await page.goto('/grove');
+    await page.goto('/twig');
     expect(await look()).toEqual({ ink: false, line: 'none', scale: 'none', rotate: 'none' });
     for (let i = 0; i < 3; i++) await page.keyboard.press('Tab'); // the skip link, home, the section
     await expect(part).toBeFocused();
@@ -345,7 +345,7 @@ test('every page has one left edge: the line, title, content and footer, at ever
   test.skip(testInfo.project.name !== 'desktop', 'one browser is enough: this resizes the window itself');
   test.setTimeout(90_000);
   const withTable = '/notes/your-ai-agent-has-a-badge-who-takes-it-back'; // and figures
-  const paths = ['/about', '/apps', '/printables', '/uses', '/grove', '/swatchbook', '/pocket-card', '/notes', '/notes/ai-as-the-ultimate-hub', withTable, '/no-such-page'];
+  const paths = ['/about', '/apps', '/printables', '/uses', '/twig', '/swatchbook', '/pocket-card', '/notes', '/notes/ai-as-the-ultimate-hub', withTable, '/no-such-page'];
   const tops = new Map<string, number>();
   for (const path of paths) {
     await page.goto(path);

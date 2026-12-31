@@ -162,7 +162,7 @@ fn home_page(site: Site) -> PageFile {
     let previews: Vec<Preview> = [
         Preview { key: "superalign", title: COMPANY, text: "Helps security teams see, understand and control AI adoption. Opens in a new tab.", picture: picture("superalign") },
         Preview { key: "notes", title: "Notes", text: "Every note, newest first.", picture: picture("notes") },
-        Preview { key: "apps", title: "Tiny apps", text: "Grove, Pocket Card and Swatchbook. Free, no account needed.", picture: picture("apps") },
+        Preview { key: "apps", title: "Tiny apps", text: "Twig, Pocket Card and Swatchbook. Free, no account needed.", picture: picture("apps") },
         Preview { key: "about", title: "About", text: "Background and current work.", picture: picture("about") },
         Preview { key: "email", title: EMAIL, text: "Opens your email app.", picture: picture("email") },
     ]
