@@ -1,6 +1,6 @@
 "use strict";
 // Pointing at (with a mouse) or tabbing to a note marks it, its links and the notes at the other end; the stylesheet
-// fades the rest and runs the lit links outward. A link to a note beside the graph (a line
+// fades the rest. A link to a note beside the graph (a line
 // on the notes list, marked data-graph-link) and its node light each other.
 // Touch is left alone: lighting on touch would make Safari treat the first tap as a hover and not open the note.
 const svgs = [...document.querySelectorAll('.graph svg.art')];
@@ -23,8 +23,6 @@ const focus = (id) => {
             if (edge.dataset.a !== id && edge.dataset.b !== id)
                 continue;
             edge.classList.add('lit');
-            // The flow runs away from the note being pointed at.
-            edge.classList.toggle('back', edge.dataset.b === id);
             near.add(edge.dataset.a).add(edge.dataset.b);
         }
         for (const node of svg.querySelectorAll('.node-group'))
@@ -51,17 +49,24 @@ for (const svg of svgs) {
         settle(); });
     svg.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse')
         settle(); });
-    // Only keyboard focus lights the graph: a tap focuses the link too, and must just open the note.
-    svg.addEventListener('focusin', (event) => {
-        if (!(event.target instanceof Element) || !event.target.matches(':focus-visible'))
-            return;
-        keyboard = idOf(event.target);
-        focus(keyboard);
-        if (keyboard)
-            reveal(svg, keyboard);
-    });
-    svg.addEventListener('focusout', () => { keyboard = undefined; clear(); });
 }
+// Only keyboard focus lights the graph: a tap focuses the link too, and must just open the note. These listen on the
+// element round the drawing, not on it: Chromium makes an <svg> that listens for focus a Tab stop of its own.
+const stage = document.querySelector('.graph .stage');
+const drawingOf = (target) => (target instanceof Element ? target.closest('svg.art') : null);
+stage?.addEventListener('focusin', (event) => {
+    const svg = drawingOf(event.target);
+    if (!svg || !event.target.matches(':focus-visible'))
+        return;
+    keyboard = idOf(event.target);
+    focus(keyboard);
+    if (keyboard)
+        reveal(svg, keyboard);
+});
+stage?.addEventListener('focusout', (event) => { if (drawingOf(event.target)) {
+    keyboard = undefined;
+    clear();
+} });
 const MAX = 4;
 const MAJOR = 1.5; // the most-linked notes are named from here
 const ALL = 2.2; // every note is named from here
@@ -112,7 +117,7 @@ const nameList = (svg) => {
         return list;
     list = [...svg.querySelectorAll('.name')].map((el) => {
         const nx = Number(el.dataset.x), ny = Number(el.dataset.y);
-        const r = Number(svg.querySelector(`.node-group[data-id="${el.dataset.for}"] .node`)?.getAttribute('r') ?? 6);
+        const r = Number(svg.querySelector(`.node-group[data-id="${el.dataset.for}"]`)?.dataset.r ?? 6);
         const box = el.getBBox();
         return { el, nx, ny, r, w: box.width, h: el.querySelectorAll('tspan').length * LINE, x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')), anchor: el.getAttribute('text-anchor') ?? 'start', major: el.classList.contains('major') };
     });
@@ -143,17 +148,16 @@ function placeNames(svg, v) {
     const screen = (nx, ny) => [nx * v.k + v.x, ny * v.k + v.y];
     const taken = [];
     for (const node of svg.querySelectorAll('.node-group')) {
-        const circle = node.querySelector('.node');
         const [sx, sy] = screen(Number(node.dataset.x), Number(node.dataset.y));
-        const r = Number(circle.getAttribute('r')) + 2;
+        const r = Number(node.dataset.r) + 2;
         taken.push({ left: sx - r, top: sy - r, right: sx + r, bottom: sy + r });
     }
     const hub = svg.querySelector('.node-group.hub');
-    const pill = hub?.querySelector('.pill');
-    if (hub && pill) {
+    if (hub?.dataset.tag) {
+        const [x, y, w, h] = hub.dataset.tag.split(' ').map(Number);
         const [sx, sy] = screen(Number(hub.dataset.x), Number(hub.dataset.y));
-        const left = Number(pill.getAttribute('x')) - Number(hub.dataset.x) + sx, top = Number(pill.getAttribute('y')) - Number(hub.dataset.y) + sy;
-        taken.push({ left, top, right: left + Number(pill.getAttribute('width')), bottom: top + Number(pill.getAttribute('height')) });
+        const left = x - Number(hub.dataset.x) + sx, top = y - Number(hub.dataset.y) + sy;
+        taken.push({ left, top, right: left + w, bottom: top + h });
     }
     // The zoom buttons sit over the drawing: no name goes under them.
     if (controls) {

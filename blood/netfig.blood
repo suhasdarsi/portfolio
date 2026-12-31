@@ -1,6 +1,6 @@
 namespace portfolio
 
-// Draws a mermaid flowchart as an animated network figure (.gf in styles/site.css): an inline SVG per panel, laid out
+// Draws a mermaid flowchart as a network figure that can play (.gf in styles/site.css): an inline SVG per panel, laid out
 // in ranks left to right, or top to bottom when that is what fits a phone. Opt in with a `%% animate` line.
 //
 // The motion comes from the diagram itself, so the Markdown stays the only source:
@@ -9,10 +9,10 @@ namespace portfolio
 // - when the links form a loop, one dot walks the loop step by step, round it and out (a process);
 // - every other solid link carries steady traffic, as in the hub fan-out;
 // - a dotted link (`-.-`, `-.->`) is cut: drawn faint and still.
-// Hubs pulse and nodes rise in as they scroll into view. CSS and SMIL only; reduced motion shows the still picture,
-// which keeps alert colours, cut links and arrowheads, so it reads without the motion.
+// It rests until "Play the drawing" is pressed (scripts/play-figures.js). CSS and SMIL only. The picture at
+// rest keeps alert colours, cut links and arrowheads, so it reads without the motion.
 
-const CH: f64 = 9.1 // width of a 15px Paper Mono character
+const CH: f64 = 9.1 // width allowed for a character; the labels are 17px Podkova, which is a little narrower on average
 const LINE_H: f64 = 18.0
 const BOX_H: f64 = 30.0
 const PAD: f64 = 12.0
@@ -43,7 +43,6 @@ struct NetNode {
     cross_after: f64
     x: f64 = 0.0
     y: f64 = 0.0
-    rank: u64 = 0
 }
 
 struct NetEdge {
@@ -230,7 +229,6 @@ fn lay_out(flow: Flow, panel: Panel, edges: Vec<FlowEdge>, ranks: Ranks, tb: boo
     for n in 0..nodes.len() {
         nodes[n].x = if tb { cross[n] } else { main[n] }
         nodes[n].y = if tb { main[n] } else { cross[n] }
-        nodes[n].rank = ranks.rank[n]
     }
     let routed: Vec<NetEdge> = []
     for i in 0..edges.len() { routed.push(route(edges[i], nodes[edges[i].a], nodes[edges[i].b], ranks.back[i], tb)) }
@@ -507,15 +505,6 @@ fn draw_panel(flow: Flow, panel: Panel, budget: f64) -> Drawing {
         }
     }
 
-    let pulses = ""
-    for i in 0..net.nodes.len() {
-        let n = net.nodes[i].clone()
-        let sends = net.edges.find_index({ e => !e.dotted && e.a == i }).is_some()
-        if n.shape == .Circle && sends && (n.style == "hub" || n.style == "alert") {
-            pulses.push("<circle class=\"gf-pulse${if n.style == "alert" { " alert" } else { "" }}\" cx=\"${n1(n.x)}\" cy=\"${n1(n.y)}\" r=\"${num(R)}\"/>")
-        }
-    }
-
     let hits = Vec.filled(net.nodes.len(), "")
     let dots = ""
     for i in 0..motion.steps.len() {
@@ -547,9 +536,9 @@ fn draw_panel(flow: Flow, panel: Panel, budget: f64) -> Drawing {
         let style = known_style(n.style)
         let kind = if n.shape == .Circle { "gf-c" } else { "gf-b" }
         let cls = if style.is_empty() { kind.clone() } else { "$kind $style" }
-        shapes.push("<g class=\"gf-n\" style=\"--i:${n.rank}\">${node_shape(n, cls, 0.0, "")}${node_text(n, style)}${hits[i]}</g>")
+        shapes.push("<g class=\"gf-n\">${node_shape(n, cls, 0.0, "")}${node_text(n, style)}${hits[i]}</g>")
     }
-    Drawing { width: std.f64.ceil(net.width), height: std.f64.ceil(net.height), body: "<g aria-hidden=\"true\">$links$pulses$shapes$dots$labels</g>" }
+    Drawing { width: std.f64.ceil(net.width), height: std.f64.ceil(net.height), body: "<g aria-hidden=\"true\">$links$shapes$dots$labels</g>" }
 }
 
 /// The whole figure: one SVG for a single panel, or a row of titled panels that wraps on a phone.

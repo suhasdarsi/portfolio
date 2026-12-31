@@ -1,6 +1,7 @@
 // Finds notes in /search.json and ranks them.
+// Titles show a curly apostrophe and phones type one, but notes are named with a straight one: either finds the other.
 function normalize(value) {
-    return value.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+    return value.toLocaleLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ').trim();
 }
 export function searchDocuments(documents, query) {
     const normalizedQuery = normalize(query);

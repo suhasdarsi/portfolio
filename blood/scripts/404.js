@@ -1,4 +1,5 @@
 import { createSearchLoader, liveSearch, searchDocuments } from './lib/search.js';
+import { curl } from './lib/curl.js';
 const input = document.getElementById('error-search-input');
 const results = document.getElementById('error-search-results');
 const status = document.getElementById('error-search-status');
@@ -19,8 +20,7 @@ liveSearch(input, async (query, isCurrent) => {
             link.className = 'mrow error-search-result';
             link.href = hit.href;
             const title = document.createElement('span');
-            title.className = 'serif';
-            title.textContent = hit.title;
+            title.textContent = curl(hit.title);
             const date = document.createElement('span');
             date.className = 'l';
             date.textContent = hit.meta;

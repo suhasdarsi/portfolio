@@ -4,13 +4,13 @@
 // The net is `tied` (the hub holds most threads) or `loose` (the hub lies on the floor and the neighbours hold each
 // other with threads of their own). Between the two there is a moment with neither, when everything sags.
 export const layouts = {
-    wide: { width: 1200, height: 366, pegs: [[34, 20], [232, 46], [968, 46], [1166, 20]], hub: [600, 196], r: 12, hubR: 25, beads: [[122, 146], [232, 236], [290, 184], [436, 276], [600, 300], [764, 276], [910, 184], [968, 236], [1078, 146]] },
-    phone: { width: 390, height: 340, pegs: [[14, 22], [128, 8], [262, 8], [376, 22]], hub: [195, 128], r: 10, hubR: 20, beads: [[48, 96], [62, 186], [122, 74], [112, 240], [195, 266], [280, 236], [270, 72], [330, 182], [344, 92]] },
+    wide: { width: 1200, height: 304, pegs: [[34, 16], [214, 40], [986, 40], [1166, 16]], hub: [600, 160], r: 12, hubR: 25, beads: [[124, 176], [286, 146], [436, 240], [764, 240], [914, 146], [1076, 176]] },
+    phone: { width: 390, height: 252, pegs: [[14, 16], [122, 8], [268, 8], [376, 16]], hub: [195, 108], r: 10, hubR: 20, beads: [[46, 92], [112, 70], [118, 176], [272, 176], [278, 70], [344, 92]] },
 };
 // Which beads each thread joins: p = peg, b = bead, h = hub.
-const ties = ['p0 b0', 'p1 b0', 'p1 b2', 'p2 b6', 'p2 b8', 'p3 b8', 'b0 b1', 'b1 b3', 'b3 b4', 'b4 b5', 'b5 b7', 'b7 b8', 'b0 b2', 'b6 b8'];
-const spokes = ['h b1', 'h b2', 'h b3', 'h b4', 'h b5', 'h b6', 'h b7'];
-const catches = ['b2 b3', 'b2 b6', 'b5 b6', 'b2 b4', 'b4 b6', 'b1 b2', 'b6 b7'];
+const ties = ['p0 b0', 'p1 b0', 'p1 b1', 'p2 b4', 'p2 b5', 'p3 b5', 'b0 b1', 'b0 b2', 'b1 b2', 'b2 b3', 'b3 b4', 'b3 b5', 'b4 b5'];
+const spokes = ['h b1', 'h b2', 'h b3', 'h b4'];
+const catches = ['b1 b4', 'b1 b3', 'b2 b4'];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** A tied net, not yet settled. */
 export function makeNet(name) {
@@ -23,7 +23,7 @@ export function makeNet(name) {
     const thread = (kind) => (ends) => {
         const [a, b] = ends.split(' ').map((id) => beads.get(id));
         // The two spokes at the top are a touch short, so the hub hangs from them.
-        const goal = distance(a, b) * (kind === 'spoke' && (b.id === 'b2' || b.id === 'b6') ? 0.97 : 1);
+        const goal = distance(a, b) * (kind === 'spoke' && (b.id === 'b1' || b.id === 'b4') ? 0.97 : 1);
         return { a, b, kind, len: goal, goal, on: kind !== 'catch' };
     };
     return { layout, beads, threads: [...ties.map(thread('tie')), ...spokes.map(thread('spoke')), ...catches.map(thread('catch'))] };

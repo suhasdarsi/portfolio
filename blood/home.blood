@@ -2,27 +2,24 @@ namespace portfolio
 
 // The home page: a short letter held by a small net. The net draws itself, loses its hub and catches itself, and the
 // letter's lines sag with it (scripts/home.js, and the rope simulation in scripts/lib/net.js). It has no top bar,
-// footer or search, and its own typeface and colours. The same page as src/pages/index.astro and src/home/.
+// footer or search. The same page as src/pages/index.astro and src/home/.
 
-/// One of the letter's nine links. Each owns one bead in the net, matched by colour and shape.
+/// One of the letter's six links. Each owns one bead in the net, matched by colour and shape.
 struct Mark {
     key: str
     shape: str
     colour: u64
 }
 
-/// In the order of the beads, b0 to b8.
+/// In the order of the beads, b0 to b5, which is the order the letter names them.
 fn marks() -> Vec<Mark> {
     [
-        Mark { key: "linkedin", shape: "diamond", colour: 2 },
+        Mark { key: "superalign", shape: "circle", colour: 3 },
+        Mark { key: "notes", shape: "square", colour: 2 },
         Mark { key: "apps", shape: "ring", colour: 4 },
-        Mark { key: "superalign", shape: "circle", colour: 1 },
-        Mark { key: "about", shape: "circle", colour: 3 },
-        Mark { key: "latest", shape: "square", colour: 2 },
-        Mark { key: "email", shape: "square", colour: 4 },
-        Mark { key: "notes", shape: "diamond", colour: 3 },
-        Mark { key: "printables", shape: "triangle", colour: 1 },
-        Mark { key: "x", shape: "triangle", colour: 3 },
+        Mark { key: "about", shape: "diamond", colour: 3 },
+        Mark { key: "email", shape: "triangle", colour: 2 },
+        Mark { key: "internet", shape: "pair", colour: 4 },
     ]
 }
 
@@ -33,6 +30,7 @@ fn mark_shape(m: Mark, r: f64) -> str {
     let c = "class=\"s c${m.colour}\""
     if m.shape == "circle" { return "<circle $c r=\"${fine(r)}\"/>" }
     if m.shape == "ring" { return "<circle class=\"s ring c${m.colour}\" r=\"${fine(r * 0.72)}\" stroke-width=\"${fine(r * 0.55)}\"/>" }
+    if m.shape == "pair" { return concat(["<circle $c cx=\"${fine(r * 0.56 * side)}\" r=\"${fine(r * 0.54)}\"/>" for side in [-1.0f64, 1.0]]) }
     if m.shape == "square" { return "<rect $c x=\"${fine(r * -0.88)}\" y=\"${fine(r * -0.88)}\" width=\"${fine(r * 1.76)}\" height=\"${fine(r * 1.76)}\" rx=\"${fine(r * 0.2)}\"/>" }
     if m.shape == "diamond" { return "<path $c d=\"M0 ${fine(r * -1.2)}L${fine(r * 1.2)} 0 0 ${fine(r * 1.2)} ${fine(r * -1.2)} 0z\"/>" }
     "<path $c d=\"M0 ${fine(r * -1.1)}L${fine(r * 1.12)} ${fine(r * 0.85)}H${fine(r * -1.12)}z\"/>"
@@ -54,24 +52,24 @@ struct StillNet {
 fn still_nets() -> Vec<StillNet> {
     [
         StillNet {
-            name: "wide", width: 1200.0, height: 366.0, r: 12.0, hub_r: 25.0,
-            pegs: [(34.0, 20.0), (232.0, 46.0), (968.0, 46.0), (1166.0, 20.0)],
-            beads: [(124.4, 144.3), (234.0, 234.7), (292.3, 183.0), (436.4, 277.9), (600.0, 304.9), (763.5, 277.9), (907.7, 183.0), (966.0, 234.7), (1075.6, 144.3)],
-            hub: (739.2, 336.0),
+            name: "wide", width: 1200.0, height: 304.0, r: 12.0, hub_r: 25.0,
+            pegs: [(34.0, 16.0), (214.0, 40.0), (986.0, 40.0), (1166.0, 16.0)],
+            beads: [(124.0, 176.0), (286.0, 146.0), (436.0, 240.1), (764.0, 240.1), (913.9, 145.9), (1075.9, 175.9)],
+            hub: (736.9, 274.0),
         },
         StillNet {
-            name: "phone", width: 390.0, height: 340.0, r: 10.0, hub_r: 20.0,
-            pegs: [(14.0, 22.0), (128.0, 8.0), (262.0, 8.0), (376.0, 22.0)],
-            beads: [(48.0, 96.0), (62.0, 186.0), (122.0, 74.0), (112.0, 240.0), (195.0, 266.0), (280.0, 236.0), (269.9, 72.0), (329.9, 182.0), (343.9, 92.0)],
-            hub: (241.3, 315.0),
+            name: "phone", width: 390.0, height: 252.0, r: 10.0, hub_r: 20.0,
+            pegs: [(14.0, 16.0), (122.0, 8.0), (268.0, 8.0), (376.0, 16.0)],
+            beads: [(46.6, 91.8), (112.7, 70.1), (118.0, 176.1), (272.0, 176.1), (277.3, 70.1), (343.4, 91.8)],
+            hub: (239.6, 227.0),
         },
     ]
 }
 
-// Which places each thread joins, in the order scripts/lib/net.js makes them: 0 to 8 a bead, 9 the hub, 10 to 13 a peg.
-const TIES: [(u64, u64); 14] = [(10, 0), (11, 0), (11, 2), (12, 6), (12, 8), (13, 8), (0, 1), (1, 3), (3, 4), (4, 5), (5, 7), (7, 8), (0, 2), (6, 8)]
-const SPOKES: [(u64, u64); 7] = [(9, 1), (9, 2), (9, 3), (9, 4), (9, 5), (9, 6), (9, 7)]
-const CATCHES: [(u64, u64); 7] = [(2, 3), (2, 6), (5, 6), (2, 4), (4, 6), (1, 2), (6, 7)]
+// Which places each thread joins, in the order scripts/lib/net.js makes them: 0 to 5 a bead, 6 the hub, 7 to 10 a peg.
+const TIES: [(u64, u64); 13] = [(7, 0), (8, 0), (8, 1), (9, 4), (9, 5), (10, 5), (0, 1), (0, 2), (1, 2), (2, 3), (3, 4), (3, 5), (4, 5)]
+const SPOKES: [(u64, u64); 4] = [(6, 1), (6, 2), (6, 3), (6, 4)]
+const CATCHES: [(u64, u64); 3] = [(1, 4), (1, 3), (2, 4)]
 
 fn thread_line(places: Vec<(f64, f64)>, ends: (u64, u64), kind: str) -> str {
     let a = places[ends.0]
@@ -101,39 +99,26 @@ fn still_net(net: StillNet) -> str {
     "$out</svg>"
 }
 
-/// Titles are typed with a straight apostrophe; a letter has a curly one.
-fn curl(text: str) -> str {
-    let out = ""
-    let from: u64 = 0
-    for i in 1..text.len() {
-        // A byte over 127 is part of an accented letter.
-        let before = text.byte(i - 1)
-        if text.byte(i) != '\'' || !(std.text.is_ascii_alnum(before) || before > 127) { continue }
-        out.push(text[from..i])
-        out.push("’")
-        from = i + 1
-    }
-    out.push(text[from..])
-    out
-}
-
 fn letters(word: str) -> u64 {
     let count: u64 = 0
     for _ in word.chars() { count += 1 }
     count
 }
 
+fn link_mark(key: str) -> str {
+    let all = marks()
+    "<svg viewBox=\"-10 -10 20 20\" aria-hidden=\"true\">${mark_shape(all[all.find_index({ m => m.key == key }) ?? 0], 8.0)}</svg>"
+}
+
 /// A link in the letter, with the shape and colour of its bead. The shape stays on the line with the first word, unless
 /// that word is so long that it may have to break on a small phone.
 fn bead_link(key: str, href: str, text: str) -> str {
-    let all = marks()
-    let mark = mark_shape(all[all.find_index({ m => m.key == key }) ?? 0], 8.0)
     let words = text.split(" ")
     let first = words[0].clone()
     let rest = text[first.len()..].clone()
     let keep = when(letters(first) <= 19, " class=\"keep\"")
     let away = when(href.starts_with("https:"), NEW_TAB)
-    "<a class=\"l\" data-link=\"$key\" href=\"${esc(href)}\"$away aria-describedby=\"about-$key\"><span$keep><svg viewBox=\"-10 -10 20 20\" aria-hidden=\"true\">$mark</svg>${esc(first)}</span>${esc(rest)}</a>"
+    "<a class=\"l\" data-link=\"$key\" href=\"${esc(href)}\"$away aria-describedby=\"about-$key\"><span$keep>${link_mark(key)}${esc(first)}</span>${esc(rest)}</a>"
 }
 
 // The pictures in the previews, for a 320x220 viewBox.
@@ -161,15 +146,8 @@ fn picture(key: str) -> str {
         let tiles: [i64; 3] = [56, 134, 212]
         return "${stroke((82, 110), (238, 110))}${concat(["<rect class=\"n${when(x == 134, " hub")}\" x=\"$x\" y=\"84\" width=\"52\" height=\"52\" rx=\"13\"/>" for x in tiles])}"
     }
-    if key == "printables" {
-        let rows: [i64; 3] = [66, 104, 142]
-        return "<rect class=\"box\" x=\"102\" y=\"30\" width=\"116\" height=\"160\" rx=\"6\"/>${concat(["${spot(126, y, if y == 104 { 11 } else { 7 }, when(y == 104, " hub"))}${stroke((148, y), (198, y))}" for y in rows])}"
-    }
     if key == "about" { return star((160, 84), 24, [(70, 160), (130, 178), (190, 178), (250, 160)]) }
-    if key == "email" { return "<rect class=\"box\" x=\"80\" y=\"56\" width=\"160\" height=\"108\" rx=\"8\"/><path d=\"M84 62l76 58 76-58\"/>${spot(160, 120, 10, " hub")}" }
-    if key == "linkedin" { return "${stroke((100, 110), (220, 110))}${spot(100, 110, 20, " hub")}${spot(220, 110, 20, "")}" }
-    let ends: Vec<(i64, i64)> = [(112, 62), (208, 158), (208, 62), (112, 158)]
-    "${stroke(ends[0], ends[1])}${stroke(ends[2], ends[3])}${concat([spot(e.0, e.1, 9, "") for e in ends])}${spot(160, 110, 13, " hub")}"
+    "<rect class=\"box\" x=\"80\" y=\"56\" width=\"160\" height=\"108\" rx=\"8\"/><path d=\"M84 62l76 58 76-58\"/>${spot(160, 120, 10, " hub")}"
 }
 
 /// What a link's preview shows, and what screen readers hear about the link.
@@ -183,26 +161,16 @@ struct Preview {
 fn home_page(site: Site) -> PageFile {
     let previews: Vec<Preview> = [
         Preview { key: "superalign", title: COMPANY, text: "Helps security teams see, understand and control AI adoption. Opens in a new tab.", picture: picture("superalign") },
-    ]
-    let newest = "You can read "
-    if !site.vault.notes.is_empty() {
-        let n = site.vault.notes[0].clone()
-        let day = std.time.utc(std.time.Timestamp { ns: n.published * 1_000_000 }).date.day.to_u64()
-        previews.push(Preview { key: "latest", title: curl(n.title), text: "${curl(n.description)} $day ${format_month(n.published)}.", picture: note_cover(n) })
-        newest = "The newest is ${bead_link("latest", note_href(n.id), curl(n.title))}, or you can read "
-    }
-    previews.append_move([
-        Preview { key: "notes", title: "All notes", text: "Every note, newest first.", picture: picture("notes") },
+        Preview { key: "notes", title: "Notes", text: "Every note, newest first.", picture: picture("notes") },
         Preview { key: "apps", title: "Tiny apps", text: "Grove, Pocket Card and Swatchbook. Free, no account needed.", picture: picture("apps") },
-        Preview { key: "printables", title: "Printables", text: "One-page sheets to print or fill in, made alongside the notes.", picture: picture("printables") },
         Preview { key: "about", title: "About", text: "Background and current work.", picture: picture("about") },
         Preview { key: "email", title: EMAIL, text: "Opens your email app.", picture: picture("email") },
-        Preview { key: "linkedin", title: "LinkedIn", text: "Profile. Opens in a new tab.", picture: picture("linkedin") },
-        Preview { key: "x", title: "X", text: "$X_HANDLE. Opens in a new tab.", picture: picture("x") },
-    ])
+    ]
     let about = concat(["<span id=\"about-${p.key}\">${esc(p.text)}</span>" for p in previews])
     let cards = concat(["<template data-preview=\"${p.key}\"><svg viewBox=\"0 0 320 220\">${p.picture}</svg><div><b>${esc(p.title)}</b><span>${esc(p.text)}</span></div></template>" for p in previews])
     let nets = concat([still_net(net) for net in still_nets()])
+    // "The internet" opens a small row with both profiles: a native popover, so it needs no script.
+    let profiles = "<span id=\"profiles\" class=\"profiles\" popover><a href=\"$LINKEDIN\"$NEW_TAB aria-label=\"LinkedIn, opens in a new tab\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4V21H3V9.75Zm6.25 0h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.5 4.8 5.9V21h-4v-5.2c0-1.24-.02-2.84-1.73-2.84-1.73 0-2 1.35-2 2.75V21h-4V9.75Z\"/></svg></a> <a href=\"$X_URL\"$NEW_TAB aria-label=\"X, opens in a new tab\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64Z\"/></svg></a><svg class=\"strings\" viewBox=\"0 0 110 22\" width=\"110\" height=\"22\" aria-hidden=\"true\"><path d=\"M24 0L55 20L86 0\"/></svg></span>"
     let body = plain("home", """
         ${raw("<script>document.documentElement.classList.add('js')</script>")}
         ${theme_words()}
@@ -210,15 +178,14 @@ fn home_page(site: Site) -> PageFile {
           <div class="letter">
             <h1>Hi, I’m Suhas.</h1>
             <p class="lead">$HEADLINE</p>
-            <p>I co-founded ${bead_link("superalign", COMPANY_URL, COMPANY)}, where we help security teams see, understand and control AI adoption across their organizations.</p>
-            <p>My notes follow how failures spread through connected systems. $newest${bead_link("notes", "/notes", "all the notes")}.</p>
-            <p>I also make ${bead_link("apps", "/apps", "tiny apps")} and ${bead_link("printables", "/printables", "printables")}, and there is more ${bead_link("about", "/about", "about me")}.</p>
-            <p>Working through an AI security problem? Email me at ${bead_link("email", "mailto:$EMAIL", EMAIL)}. <button type="button" class="copy-address needs-js" data-copy-address="$EMAIL" aria-live="polite">Copy address</button> I’m on ${bead_link("linkedin", LINKEDIN, "LinkedIn")} and ${bead_link("x", X_URL, "X")} too.</p>
+            <p>I co-founded ${bead_link("superalign", COMPANY_URL, COMPANY)}, where we help security teams see, understand and control AI adoption.</p>
+            <p>I write ${bead_link("notes", "/notes", "notes")} on how failures spread, and I make ${bead_link("apps", "/apps", "tiny apps")}. There is more ${bead_link("about", "/about", "about me")}, too.</p>
+            <p>Email me at ${bead_link("email", "mailto:$EMAIL", EMAIL)}, or find me on <button type="button" class="l" data-link="internet" popovertarget="profiles"><span class="keep">${link_mark("internet")}the internet</span><span class="vh">: LinkedIn and X</span></button>$profiles.</p>
           </div>
           <div class="net-stage">$nets</div>
           <div class="bar needs-js">
             <button type="button" data-hub-toggle>Tie the hub back</button>
-            <p role="status" aria-live="off" data-net-status>The hub came loose. Its neighbours tied new threads and hold every link.</p>
+            <p role="status" aria-live="off" data-net-status>The hub came loose. Its neighbours hold every link.</p>
           </div>
         </main>
         <div hidden>$about</div>
@@ -230,12 +197,6 @@ fn home_page(site: Site) -> PageFile {
         title: "$NAME — AI Security Notes and Micro-Apps",
         description: "Notes on AI security, agent systems, and network risk, plus micro-apps and ways to connect with $NAME.",
         entities: [website_json(), person_json()],
-        bar_light: "#ffffff",
-        bar_dark: "#1d1426",
     }
     PageFile { path: "/", markup: document(site, head, "sd letter-page", body) }
-}
-
-test "apostrophes curl after a letter" {
-    assert curl("Doesn't it's 'so'") == "Doesn’t it’s 'so’"
 }

@@ -29,15 +29,15 @@ pub fn cover_svg(note: Note) -> str { "<svg viewBox=\"0 0 320 220\" aria-hidden=
 pub fn note_previews(notes: Vec<Note>) -> str {
     let cards = ""
     for n in notes {
-        cards.push("<div class=\"peek\" data-peek=\"${note_href(n.id)}\" aria-hidden=\"true\" hidden><span class=\"g-cover\"><svg viewBox=\"0 0 320 220\">${raw(note_cover(n))}</svg></span><span class=\"g-title\">${esc(n.title)}</span><span class=\"g-desc\">${esc(n.description)}</span><span class=\"g-meta\">${stage_mark(n.stage)}<span>${n.reading_time()}</span></span></div>")
+        cards.push("<div class=\"peek\" data-peek=\"${note_href(n.id)}\" aria-hidden=\"true\" hidden><span class=\"g-cover\"><svg viewBox=\"0 0 320 220\">${raw(note_cover(n))}</svg></span><span class=\"g-title\">${esc(curl(n.title))}</span><span class=\"g-desc\">${esc(n.description)}</span><span class=\"g-meta\">${stage_mark(n.stage)}<span>${n.reading_time()}</span></span></div>")
     }
-    view("note-previews", cards)
+    plain("note-previews", cards)
 }
 
 /// The name shown for a note on the graph.
-fn graph_label(note: Note) -> str { if note.short.is_empty() { note.title.split(":")[0].clone() } else { note.short.clone() } }
+fn graph_label(note: Note) -> str { curl(if note.short.is_empty() { note.title.split(":")[0].clone() } else { note.short.clone() }) }
 
-/// ` data-series="1"`, or nothing for a note drawn plain.
+/// ` data-series="1"`, or nothing for a note drawn hollow.
 fn series_attr(name: str, slots: Map<str, u64>, id: str) -> str {
     let .Some(slot) = slots.lookup(id) else { return "" }
     " $name=\"$slot\""
@@ -53,36 +53,55 @@ fn name_lines(l: GraphLabel) -> str {
     spans
 }
 
+// The main note's bead, and the ring round it.
+const HUB: f64 = 12.0
+const RING: f64 = 19.0
+
+/// A note's bead: a circle, a square or a diamond for its series, and a hollow ring without one. The shapes are sized to
+/// look alike: a square is a little smaller than its circle, a diamond a little larger.
+fn node_bead(n: GraphNode, slot: u64) -> str {
+    let r = if n.hub { HUB } else { n.r }
+    if slot == 2 {
+        let side = num(round1(r * 1.76))
+        return "<rect class=\"node\" x=\"${num(round1(n.x - r * 0.88))}\" y=\"${num(round1(n.y - r * 0.88))}\" width=\"$side\" height=\"$side\" rx=\"1.6\"/>"
+    }
+    if slot == 3 {
+        let d = round1(r * 1.2)
+        return "<path class=\"node\" d=\"M${num(n.x)} ${num(round1(n.y - d))}L${num(round1(n.x + d))} ${num(n.y)} ${num(n.x)} ${num(round1(n.y + d))} ${num(round1(n.x - d))} ${num(n.y)}z\"/>"
+    }
+    "<circle class=\"node\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(if slot == 1 { r } else { round1(r * 0.86) })}\"/>"
+}
+
 fn graph_node(n: GraphNode, vault: Vault, slots: Map<str, u64>) -> str {
     let name = ""
     let shown = ""
+    let tag = ""
     if n.label is .Some(l) {
         shown = std.text.join(l.lines, " ")
         if n.hub {
+            // The script keeps other names off this box.
             if l.pill is .Some(p) {
-                let height = round1(p.bottom - p.top)
-                name.push("<rect class=\"pill\" x=\"${num(p.left)}\" y=\"${num(p.top)}\" width=\"${num(round1(p.right - p.left))}\" height=\"${num(height)}\" rx=\"${num(height / 2.0)}\"/>")
+                tag = " data-tag=\"${num(p.left)} ${num(p.top)} ${num(round1(p.right - p.left))} ${num(round1(p.bottom - p.top))}\""
             }
             name.push("<text x=\"${num(l.x)}\" y=\"${num(l.y)}\" text-anchor=\"${l.anchor}\" aria-hidden=\"true\">${name_lines(l)}</text>")
         }
     }
-    let circle = "<circle class=\"node\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(n.r)}\"/>"
-    let pin = " data-id=\"${n.id}\" data-x=\"${num(n.x)}\" data-y=\"${num(n.y)}\"${series_attr("data-series", slots, n.id)}"
-    if n.here { return "<g class=\"node-group pin hub\"$pin>$circle$name</g>" }
+    let bead = node_bead(n, slots.lookup(n.id) ?? 0)
+    let ring = when(n.hub, "<circle class=\"here\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(RING)}\"/>")
+    let pin = " data-id=\"${n.id}\" data-x=\"${num(n.x)}\" data-y=\"${num(n.y)}\" data-r=\"${num(if n.hub { RING } else { n.r })}\"$tag${series_attr("data-series", slots, n.id)}"
+    if n.here { return "<g class=\"node-group pin hub\"$pin>$ring$bead$name</g>" }
     // A link starts with the name on the drawing, so voice control ("click Small worlds") finds it, then the full title.
-    let title = if vault.find(n.id) is .Some(note) { note.title.clone() } else { "" }
+    let title = if vault.find(n.id) is .Some(note) { curl(note.title) } else { "" }
     let label = if shown.is_empty() || shown == title { title } else { "$shown: $title" }
-    "<a class=\"node-group pin${when(n.hub, " hub")}\" href=\"${note_href(n.id)}\" aria-label=\"${esc(label)}\"$pin draggable=\"false\"><circle class=\"hit\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(n.hit)}\"/>$circle$name</a>"
+    "<a class=\"node-group pin${when(n.hub, " hub")}\" href=\"${note_href(n.id)}\" aria-label=\"${esc(label)}\"$pin draggable=\"false\"><circle class=\"hit\" cx=\"${num(n.x)}\" cy=\"${num(n.y)}\" r=\"${num(n.hit)}\"/>$ring$bead$name</a>"
 }
 
 fn graph_svg(name: str, g: NoteGraph, label: str, vault: Vault, zoomable: bool) -> str {
     let slots = series_slots(vault.notes)
-    let hub = g.nodes[g.nodes.find_index({ n => n.hub }) ?? 0].clone()
-    let out = "<svg class=\"art $name${when(zoomable, " zoomable")}\" viewBox=\"0 0 ${num(g.width)} ${num(g.height)}\" role=\"group\" aria-label=\"${esc(label)}\"${series_attr("data-hub-series", slots, hub.id)}><defs><pattern id=\"graph-dots-$name\" width=\"16\" height=\"16\" patternUnits=\"userSpaceOnUse\"><circle cx=\"2\" cy=\"2\" r=\"1\" class=\"dot\"/></pattern></defs><rect class=\"ground\" width=\"${num(g.width)}\" height=\"${num(g.height)}\" fill=\"url(#graph-dots-$name)\"/>"
-    // Zooming scales this layer; every .pin is scaled back about its note, so dots and names keep their size.
-    out.push("<g class=\"world\"><g class=\"pin halos\" data-x=\"${num(hub.x)}\" data-y=\"${num(hub.y)}\"${series_attr("data-series", slots, hub.id)}>")
-    out.push("<circle class=\"halo far\" cx=\"${num(hub.x)}\" cy=\"${num(hub.y)}\" r=\"${num(hub.r * 3.4)}\"/><circle class=\"halo\" cx=\"${num(hub.x)}\" cy=\"${num(hub.y)}\" r=\"${num(hub.r * 2.2)}\"/></g>")
-    for e in g.edges { out.push("<path class=\"edge${when(e.spoke, " spoke")}\" d=\"${e.d}\" data-a=\"${g.nodes[e.a].id}\" data-b=\"${g.nodes[e.b].id}\" vector-effect=\"non-scaling-stroke\"/>") }
+    let out = "<svg class=\"art $name${when(zoomable, " zoomable")}\" viewBox=\"0 0 ${num(g.width)} ${num(g.height)}\" role=\"group\" aria-label=\"${esc(label)}\">"
+    // Zooming scales this layer; every .pin is scaled back about its note, so beads and names keep their size.
+    out.push("<g class=\"world\">")
+    for e in g.edges { out.push("<path class=\"edge\" d=\"${e.d}\" data-a=\"${g.nodes[e.a].id}\" data-b=\"${g.nodes[e.b].id}\" vector-effect=\"non-scaling-stroke\"/>") }
     for n in g.nodes { out.push(graph_node(n, vault, slots)) }
     // The other names sit above everything, hidden until their note is pointed at or tabbed to, or the graph is zoomed.
     // Names of the most-linked notes (four links or more) appear first as it is zoomed.
@@ -109,14 +128,14 @@ pub fn note_map(vault: Vault, here: Option<Note>) -> str {
         let g = note_graph(vault.notes, note.id, labels, 320.0, 320.0, .None)
         if g.nodes.len() < 2 { return "" }
         let more = "<span class=\"graph-key\">and ${g.hidden} more, listed below</span>"
-        return view("note-graph", "<nav class=\"graph\" aria-label=\"Graph of linked notes\"><span class=\"eyebrow\">Graph</span><div class=\"stage\">${graph_svg("local", g, "${note.title} and its linked notes", vault, false)}</div>${when(g.hidden > 0, more)}</nav>")
+        return plain("note-graph", "<nav class=\"graph\" aria-label=\"Graph of linked notes\"><span class=\"eyebrow\">Graph</span><div class=\"stage\">${graph_svg("local", g, "${curl(note.title)} and its linked notes", vault, false)}</div>${when(g.hidden > 0, more)}</nav>")
     }
     if vault.notes.is_empty() { return "" }
     // wide: the two columns, 1180px and up. medium: the narrower two columns. Below 901px the list hides the graph.
     let sizes: Vec<(str, f64, f64)> = [("wide", 580.0, 400.0), ("medium", 420.0, 340.0)]
-    // The zoom buttons (112 by 38, 8 in from the corner) plus 6 of room round them.
-    let drawings = concat([graph_svg(s.0, note_graph(vault.notes, "", labels, s.1, s.2, .Some((126.0, 52.0))), "Every note and the links between them", vault, true) for s in sizes])
-    view("note-graph", """
+    // The zoom buttons (135 by 47, in the corner) plus 6 of room round them.
+    let drawings = concat([graph_svg(s.0, note_graph(vault.notes, "", labels, s.1, s.2, .Some((141.0, 53.0))), "Every note and the links between them", vault, true) for s in sizes])
+    plain("note-graph", """
         <nav class="graph" aria-label="Graph of all notes">
           <div class="stage zoomable">
             $drawings

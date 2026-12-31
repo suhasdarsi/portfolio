@@ -1,5 +1,5 @@
-// The home page's behaviour: the net moves, the letter's lines sag with it, links show previews, the address copies.
-// The page is complete without any of this.
+// The home page's behaviour: the net moves, the letter's lines sag with it, links show previews, and "the internet" opens
+// on pointing as well as by pressing. The page is complete without any of this.
 //
 // The net's states: opening (once per load) → loose ⇄ tied. Going from one to the next is a sequence of waits, and the
 // button is unavailable until the net is still again. A sequence always runs to its end: when the page is hidden, the
@@ -35,7 +35,7 @@ function split(parent) {
             child.classList.add('w');
             words.push(child);
         }
-        else if (child instanceof Element && !child.matches('button'))
+        else if (child instanceof Element && !child.matches('[popover]'))
             split(child);
     }
 }
@@ -48,7 +48,7 @@ function sag() {
     words.forEach((word, i) => {
         const across = Math.min(1, Math.max(0, (places[i].left + places[i].width / 2 - box.left) / box.width));
         word.style.transitionDelay = `${Math.abs(across - 0.5) * 160}ms`;
-        word.style.top = `${(4 * across * (1 - across) * (word.closest('a') ? 15 : 10)).toFixed(1)}px`;
+        word.style.top = `${(4 * across * (1 - across) * (word.closest('.l') ? 15 : 10)).toFixed(1)}px`;
     });
 }
 function straighten() {
@@ -146,14 +146,14 @@ async function cut() {
     each(catchNet);
     straighten();
     await stillness();
-    say('The hub came loose. Its neighbours tied new threads and hold every link.');
+    say('The hub came loose. Its neighbours hold every link.');
 }
 async function tie() {
     loose = false;
     label();
     each(tieHub);
     await stillness();
-    say('The hub is back, and most threads run through it again.');
+    say('The hub is back and holds the middle again.');
 }
 // Threads draw, the hub drops, the text sags, the neighbours catch it. Once per load, and not announced.
 async function opening() {
@@ -197,6 +197,7 @@ function release(view) {
 }
 function finish() {
     closePreview();
+    closeRow();
     views.forEach(release);
     if (busy) {
         hurry = true;
@@ -273,6 +274,7 @@ function openPreview(link) {
     if (current === link)
         return;
     closePreview();
+    closeRow();
     current = link;
     body.classList.add('pointing');
     link.classList.add('on');
@@ -312,22 +314,81 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape')
     closePreview(); });
 addEventListener('resize', closePreview);
 addEventListener('pagehide', closePreview);
-// ---- Copy the address ---------------------------------------------------------------------------------------------
-const copy = one('[data-copy-address]');
-const copyLabel = copy.textContent;
-let copied;
-copy.addEventListener('click', async () => {
-    try {
-        await navigator.clipboard.writeText(copy.dataset.copyAddress);
-        copy.textContent = 'Copied';
-    }
-    catch {
-        getSelection()?.selectAllChildren(one('a[data-link="email"]', letter));
-        copy.textContent = 'Selected, now copy';
-    }
-    clearTimeout(copied);
-    copied = setTimeout(() => { copy.textContent = copyLabel; }, 1800);
-});
+// ---- The internet ---------------------------------------------------------------------------------------------------
+// One phrase that opens two profiles. It is a native popover, so pressing it, Escape and a press elsewhere work without
+// this script. Here: opening on pointing, the row's place under the phrase, the net's answer, and closing when the
+// keyboard moves past the second profile. In a browser without popovers both links stand in the sentence instead.
+const phrase = one('[data-link="internet"]', letter);
+const row = one('#profiles');
+const canOpen = typeof row.showPopover === 'function';
+/** Opened by pointing, so leaving closes it. A press keeps it open. */
+let byMouse = false;
+let rowClosing;
+const rowOpen = () => canOpen && row.matches(':popover-open');
+function closeRow() {
+    clearTimeout(rowClosing);
+    if (rowOpen())
+        row.hidePopover();
+}
+const closeRowSoon = () => { clearTimeout(rowClosing); if (byMouse)
+    rowClosing = setTimeout(closeRow, 140); };
+// Under the phrase, where the letter ends and no text is covered; above it when there is no room below.
+function placeRow() {
+    const at = phrase.getBoundingClientRect(), width = row.offsetWidth, height = row.offsetHeight;
+    const above = at.bottom + height > innerHeight - 8 && at.top - height > 8;
+    row.classList.toggle('above', above);
+    row.style.left = `${Math.max(8, Math.min(document.documentElement.clientWidth - width - 8, at.left + at.width / 2 - width / 2))}px`;
+    row.style.top = `${above ? at.top - height : at.bottom}px`;
+}
+if (canOpen) {
+    // Before the first paint of the open row, so it never shows in the wrong place.
+    row.addEventListener('beforetoggle', (event) => {
+        if (event.newState === 'open') {
+            closePreview();
+            requestAnimationFrame(() => { if (rowOpen())
+                placeRow(); });
+        }
+    });
+    row.addEventListener('toggle', (event) => {
+        const open = event.newState === 'open';
+        if (open)
+            placeRow();
+        else
+            byMouse = false;
+        phrase.classList.toggle('on', open);
+        body.classList.toggle('pointing', open || Boolean(current));
+        if (open || !current)
+            point(open ? 'internet' : undefined);
+    });
+    phrase.addEventListener('pointerenter', (event) => {
+        if (event.pointerType !== 'mouse' || !mouse.matches)
+            return;
+        clearTimeout(rowClosing);
+        if (!rowOpen()) {
+            byMouse = true;
+            row.showPopover();
+        }
+    });
+    phrase.addEventListener('pointerleave', closeRowSoon);
+    row.addEventListener('pointerenter', () => clearTimeout(rowClosing));
+    row.addEventListener('pointerleave', closeRowSoon);
+    // The first press after pointing keeps the row; without this it would close what pointing had just opened.
+    phrase.addEventListener('click', (event) => { if (byMouse && rowOpen()) {
+        event.preventDefault();
+        byMouse = false;
+    } });
+    for (const el of [phrase, row])
+        el.addEventListener('focusout', (event) => {
+            const to = event.relatedTarget;
+            if (to instanceof Node && !row.contains(to) && !phrase.contains(to))
+                closeRow();
+        });
+    const follow = () => { if (rowOpen())
+        placeRow(); };
+    addEventListener('scroll', follow, { passive: true });
+    addEventListener('resize', follow);
+    addEventListener('pagehide', closeRow);
+}
 // ---- Start --------------------------------------------------------------------------------------------------------
 async function start() {
     // A page opened in a background tab waits to be looked at.

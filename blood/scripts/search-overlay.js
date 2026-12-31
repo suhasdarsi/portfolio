@@ -1,4 +1,5 @@
 import { createSearchLoader, liveSearch, searchDocuments } from './lib/search.js';
+import { curl } from './lib/curl.js';
 const overlay = document.querySelector('[data-search-overlay]');
 if (overlay) {
     const input = overlay.querySelector('#site-q');
@@ -15,7 +16,7 @@ if (overlay) {
             const link = document.createElement('a');
             link.className = 'result';
             link.href = entry.href;
-            for (const [cls, text] of [['rk', entry.kind], ['rt', entry.title], ['rm', entry.meta]]) {
+            for (const [cls, text] of [['rk', entry.kind], ['rt', curl(entry.title)], ['rm', entry.meta]]) {
                 const span = document.createElement('span');
                 span.className = cls;
                 span.textContent = text;

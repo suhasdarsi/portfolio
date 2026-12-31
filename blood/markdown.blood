@@ -487,11 +487,18 @@ fn wikilink(mut st: State, inner: str, embed: bool, vault: Vault) -> str fails {
     let found = resolve_link(vault.index, target) catch { e => fail SiteError { message: "${st.file}: ${e.message}" } }
     if found is .Some(link) {
         let shown = if embed { link.title } else if label.is_empty() { target.clone() } else { label }
-        return "<a href=\"${esc(link.href)}\" class=\"wikilink\">${plain_markdown(shown)}</a>"
+        return "<a href=\"${esc(link.href)}\" class=\"wikilink\">${link_bead(link.href, vault)}${plain_markdown(shown)}</a>"
     }
     // A note that isn't written or published yet: show the words, not a dead link.
     let shown = if label.is_empty() { target.clone() } else { label }
     "<span class=\"wikilink unwritten\" title=\"This note isn’t published yet\">${plain_markdown(shown)}</span>"
+}
+
+/// The bead of a note's series, before a link to it.
+fn link_bead(href: str, vault: Vault) -> str {
+    let slots = series_slots(vault.notes)
+    for n in vault.notes { if note_href(n.id) == href { return "<i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i>" } }
+    "<i class=\"sdot\"></i>"
 }
 
 fn is_image(path: str) -> bool {
@@ -525,6 +532,8 @@ fn finish_html(html: str, vault: Vault) -> Finished fails { SiteError } {
     let heading_from: u64 = 0
     let heading_depth: u64 = 0
     let verbatim = ""
+    // Set inside a code block: its frame closes with it.
+    let framed = false
     // The kinds of the quotes open around this point: "" for an ordinary blockquote.
     let quotes: Vec<str> = []
     let before: u32 = ' '
@@ -543,17 +552,18 @@ fn finish_html(html: str, vault: Vault) -> Finished fails { SiteError } {
         let name = tag_name(tag)
         if !verbatim.is_empty() {
             out.push(tag)
-            if tag == "</$verbatim>" { verbatim = "" }
+            if tag == "</$verbatim>" {
+                verbatim = ""
+                if framed { out.push("</div>") }
+                framed = false
+            }
             continue
         }
         if tag == "<pre>" && std.text.matches_at(html, i, "<code") {
-            // A code block is always dark, in both themes, and can be scrolled with the keyboard.
-            let code = html[i..tag_end(html, i)].clone()
-            let close = find_at(html, "</code>", i) ?? html.len()
-            let body = html[std.num.min(i + code.len(), close)..close].clone()
-            let language = between(code, "class=\"language-", "\"") ?? "plaintext"
-            out.push("<pre class=\"astro-code\" style=\"background-color:#24292e;color:#e1e4e8; overflow-x: auto;\" tabindex=\"0\" data-language=\"$language\"><code>${after_end(body, "\n") ?? body}")
-            i = close
+            // Code scrolls inside a frame, which the keyboard can reach. The Copy button (scripts/copy-code.js) goes in the
+            // frame, over the block but outside what scrolls.
+            out.push("<div class=\"code\"><pre tabindex=\"0\">")
+            framed = true
             verbatim = "pre"
             continue
         }
@@ -602,6 +612,9 @@ fn finish_html(html: str, vault: Vault) -> Finished fails { SiteError } {
         else if (name == "td" || name == "th") && tag.contains(" align=\"") { out.push(tag.replace(" align=\"", " style=\"text-align: ")) }
         else if tag == "<li>" && is_task(html, i) { out.push("<li class=\"task-list-item\">") }
         else if tag == "<ul>" && is_task(html, html.skip_bytes(i, { b => b == '\n' }) + 4) { out.push("<ul class=\"contains-task-list\">") }
+        // A table can be wider than the text, so it scrolls inside a frame, which the keyboard can reach.
+        else if tag == "<table>" { out.push("<div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table>") }
+        else if tag == "</table>" { out.push("</table></div>") }
         else if tag == "<hr />" { out.push("<hr>") }
         else if tag == "<br />" { out.push("<br>") }
         else if name == "a" && tag.starts_with("<a href=\"") && !tag.contains("wikilink") { out.push(note_link(tag, vault)?) }
@@ -630,7 +643,7 @@ fn note_link(tag: str, vault: Vault) -> str fails { SiteError } {
     let url = unescape(between(tag, "href=\"", "\"") ?? "")
     if url.is_empty() || is_external(url) { return tag.clone() }
     let .Some(link) = resolve_link(vault.index, url)? else { return tag.clone() }
-    "<a href=\"${esc(link.href)}\" class=\"wikilink\">"
+    "<a href=\"${esc(link.href)}\" class=\"wikilink\">${link_bead(link.href, vault)}"
 }
 
 /// Just past the end of the tag or comment at `at`.

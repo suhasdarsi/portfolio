@@ -185,3 +185,23 @@ pub fn find_at(s: str, needle: str, at: u64) -> Option<u64> {
 
 /// Everything after `prefix`, or `.None` when `s` doesn't start with it.
 pub fn after(s: str, prefix: str) -> Option<str> { (try s.strip_prefix(prefix)).ok() }
+
+/// Curly apostrophes for a title on show. Notes are named with a straight one, as it is typed.
+pub fn curl(text: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    for i in 1..text.len() {
+        // A byte over 127 is part of an accented letter.
+        let before = text.byte(i - 1)
+        if text.byte(i) != '\'' || !(std.text.is_ascii_alnum(before) || before > 127) { continue }
+        out.push(text[from..i])
+        out.push("’")
+        from = i + 1
+    }
+    out.push(text[from..])
+    out
+}
+
+test "apostrophes curl after a letter" {
+    assert curl("Doesn't it's 'so'") == "Doesn’t it’s 'so’"
+}

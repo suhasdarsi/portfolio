@@ -61,18 +61,24 @@ pub struct Vault {
     drawings: Map<str, str>
 }
 
-/// Which of the three series colours (--series-1 to 3 in site.css) each note takes, by note id. The biggest series comes
-/// first, so the main thread keeps the site's blue; ties go by name. Notes in a fourth series, or in none, aren't listed.
-pub fn series_slots(notes: Vec<Note>) -> Map<str, u64> {
+/// The names of the series, biggest first; ties go by name.
+pub fn series_names(notes: Vec<Note>) -> Vec<str> {
     let series: Vec<(str, u64)> = []
     for n in notes {
         if n.series.is_empty() { continue }
         if series.find_index({ s => s.0 == n.series }) is .Some(i) { series[i].1 += 1 } else { series.push((n.series.clone(), 1)) }
     }
     series.sort_by { a, b => if a.1 != b.1 { b.1.cmp(a.1) } else { a.0.lower().cmp(b.0.lower()) } }
+    [s.0.clone() for s in series]
+}
+
+/// Which of the three series beads (`.sdot` in site.css) each note takes, by note id. Notes in a fourth series, or in none,
+/// aren't listed.
+pub fn series_slots(notes: Vec<Note>) -> Map<str, u64> {
+    let names = series_names(notes)
     let slots: Map<str, u64> = Map.new()
     for n in notes {
-        if series.find_index({ s => s.0 == n.series }) is .Some(i) { if i < 3 { slots.insert(n.id.clone(), i + 1) } }
+        if names.find_index({ s => s == n.series }) is .Some(i) { if i < 3 { slots.insert(n.id.clone(), i + 1) } }
     }
     slots
 }

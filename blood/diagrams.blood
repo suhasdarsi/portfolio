@@ -309,14 +309,14 @@ fn render_hub(flow: Flow, fan: Vec<u64>, title: str, description: str) -> str {
         let d = "M${num(cx + r)} ${num(cy)} C ${num(node_x - 48.0)} ${num(cy)}, ${num(node_x - 48.0)} ${num(y)}, ${num(node_x)} ${num(y)}"
         links.push("<path class=\"hf-link\" d=\"$d\"/>")
         dots.push("<circle class=\"hf-dot\" r=\"3\"><animateMotion dur=\"${num(dur)}s\" begin=\"${stagger(i, count, dur)}s\" repeatCount=\"indefinite\" path=\"$d\"/></circle>")
-        nodes.push("<g class=\"hf-co\" style=\"--i:$i\"><rect class=\"hf-node\" x=\"${num(node_x)}\" y=\"${num(y - 15.0)}\" width=\"${num(node_w)}\" height=\"30\" rx=\"8\"/><text x=\"${num(node_x + 12.0)}\" y=\"${num(y + 5.0)}\">${esc(targets[i])}</text></g>")
+        nodes.push("<g><rect class=\"hf-node\" x=\"${num(node_x)}\" y=\"${num(y - 15.0)}\" width=\"${num(node_w)}\" height=\"30\" rx=\"8\"/><text x=\"${num(node_x + 12.0)}\" y=\"${num(y + 5.0)}\">${esc(targets[i])}</text></g>")
     }
     let lines = ""
     for line in wrap_words(hub, 18) { lines.push("<tspan x=\"${num(cx)}\" dy=\"${if lines.is_empty() { "0" } else { "18" }}\">${esc(line)}</tspan>") }
     let text = "<text class=\"hf-hub-t\" x=\"${num(cx)}\" y=\"${num(cy + r + 24.0)}\" text-anchor=\"middle\">$lines</text>"
     let circle = "cx=\"${num(cx)}\" cy=\"${num(cy)}\" r=\"${num(r)}\""
     let names = svg_names(if title.is_empty() { hub } else { title }, description)
-    "<svg class=\"hubfig\" viewBox=\"0 0 ${num(width)} ${num(height)}\" width=\"${num(width)}\" height=\"${num(height)}\" role=\"img\">$names<g aria-hidden=\"true\">$links<circle class=\"hf-pulse\" $circle/><circle class=\"hf-hub\" $circle/>$dots$text$nodes</g></svg>"
+    "<svg class=\"hubfig\" viewBox=\"0 0 ${num(width)} ${num(height)}\" width=\"${num(width)}\" height=\"${num(height)}\" role=\"img\">$names<g aria-hidden=\"true\">$links<circle class=\"hf-hub\" $circle/>$dots$text$nodes</g></svg>"
 }
 
 /// Breaks a label into lines of at most `most` characters, at spaces.

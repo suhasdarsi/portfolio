@@ -25,7 +25,8 @@ pub struct PageFile {
 }
 
 /// The notes index, a catalogue: one line per note, newest first, grouped by month. On a wide screen the graph of every
-/// note sits beside the list, and pointing at a line lights its note there.
+/// note sits beside the list, and pointing at a line lights its note there. Each month is a thread and each note a bead on
+/// it: the bead's shape and colour are its series, as in the key and the graph.
 fn notes_page(site: Site) -> PageFile {
     let slots = series_slots(site.vault.notes)
     let months: Vec<(str, u64, str)> = []
@@ -34,13 +35,16 @@ fn notes_page(site: Site) -> PageFile {
         if months.is_empty() || months[months.len() - 1].0 != month { months.push((month, 0, "")) }
         let last = months.len() - 1
         months[last].1 += 1
-        months[last].2.push("<li data-note-id=\"${n.id}\"><a class=\"cat-row\" href=\"${note_href(n.id)}\" data-graph-link><time datetime=\"${iso(n.published)}\">${format_date(n.published, false)}</time><span class=\"cat-t\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i><span>${esc(n.title)}</span></span><span class=\"cat-d\">${esc(n.description)}</span></a></li>")
+        months[last].2.push("<li data-note-id=\"${n.id}\"><a class=\"cat-row\" href=\"${note_href(n.id)}\" data-graph-link><time datetime=\"${iso(n.published)}\">${format_date(n.published, false)}</time><span class=\"cat-t\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i><span>${esc(curl(n.title))}</span></span><span class=\"cat-d\">${esc(n.description)}</span></a></li>")
     }
-    let list = concat(["<section class=\"cat-month\"><h2 class=\"eyebrow cat-mh\">${m.0}<span class=\"k\" aria-hidden=\"true\">${m.1}</span></h2><ul>${m.2}</ul></section>" for m in months])
+    let list = concat(["<section class=\"cat-month\"><h2 class=\"cat-mh\">${m.0}<span class=\"k\" aria-hidden=\"true\">${m.1}</span></h2><ul>${m.2}</ul></section>" for m in months])
+    let names = series_names(site.vault.notes)
+    let key = concat(["<li><i class=\"sdot\" data-series=\"${i + 1}\"></i>${esc(names[i])}</li>" for i in 0..std.num.min(3u64, names.len())])
     let content = plain("notes", """
         <section class="page-head">
           <h1 class="title">Notes</h1>
           <p class="lede">Field notes on AI security and how networks fail. ${site.vault.notes.len()} so far, each linked to others. New ones go out on <a class="tlink" href="/rss.xml">RSS</a>.</p>
+          <ul class="key" aria-label="Series">$key<li><i class="sdot"></i>No series</li></ul>
         </section>
         <div class="cat">
           <div class="cat-list">$list</div>
@@ -56,16 +60,21 @@ fn filter_chip(label: str, name: str, value: str, count: u64, on: bool) -> str {
     "<button type=\"button\" class=\"chip${when(on, " on")}\" $name=\"${esc(value)}\" aria-pressed=\"$on\">${esc(label)} <span class=\"k\" aria-hidden=\"true\">$count</span></button>"
 }
 
-/// The note's contents list, at the top of the rail beside the text. Its script marks the section being read.
-fn reading_guide(note: Note) -> str {
+/// The note's contents list: a bead for each section, strung on a thread. Its script marks the section being read. It is in
+/// the rail beside the text; where there is no rail, a closed "On this page" row before the text holds the same list
+/// (`folded`), and the styles show one of the two.
+fn reading_guide(note: Note, folded: bool) -> str {
     let items = ""
     for h in note.headings {
         // The footnotes' own heading is for screen readers only.
         if h.depth != 2 || h.slug == "footnote-label" { continue }
         items.push("<li><a href=\"#${encode_component(h.slug)}\" data-section=\"${esc(h.slug)}\"><span class=\"tick\" aria-hidden=\"true\"></span><span class=\"label\">${esc(h.text)}</span></a></li>")
     }
-    if items.is_empty() { return view("reading-guide", "") }
-    view("reading-guide", "<nav class=\"guide\" aria-label=\"In this note\"><span class=\"eyebrow\">On this page</span><ol>$items</ol></nav>")
+    if items.is_empty() { return plain("reading-guide", "") }
+    if folded {
+        return plain("reading-guide", "<details class=\"contents\"><summary>On this page<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></summary><nav class=\"guide\" aria-label=\"On this page\"><ol>$items</ol></nav></details>")
+    }
+    plain("reading-guide", "<nav class=\"guide\" aria-label=\"In this note\"><span class=\"eyebrow\">On this page</span><ol>$items</ol></nav>")
 }
 
 fn copy_link(url: str) -> str {
@@ -92,7 +101,7 @@ fn note_page(site: Site, at: u64) -> PageFile {
     let note = site.vault.notes[at].clone()
     let path = note_href(note.id)
     let url = absolute_url(path)
-    let title = esc(note.title)
+    let title = esc(curl(note.title))
     let coded = encode_component(url)
     let is_me = note.author == NAME
     let linked: Vec<Note> = []
@@ -113,16 +122,17 @@ fn note_page(site: Site, at: u64) -> PageFile {
     if count > 1 {
         if at + 1 < count {
             let older = site.vault.notes[at + 1].clone()
-            pager.push("<a class=\"linkcard\" href=\"${note_href(older.id)}\"><span class=\"k\">← Older</span><span class=\"t\">${esc(older.title)}</span></a>")
+            pager.push("<a class=\"linkcard\" href=\"${note_href(older.id)}\"><span class=\"k\"><svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M13.5 8H3M7 4L3 8l4 4\"/></svg>Older</span><span class=\"t\">${esc(curl(older.title))}</span></a>")
         }
         if at > 0 {
             let newer = site.vault.notes[at - 1].clone()
-            pager.push("<a class=\"linkcard\" href=\"${note_href(newer.id)}\" style=\"text-align: right;\"><span class=\"k\">Newer →</span><span class=\"t\">${esc(newer.title)}</span></a>")
+            pager.push("<a class=\"linkcard newer\" href=\"${note_href(newer.id)}\"><span class=\"k\">Newer<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M2.5 8H13M9 4l4 4-4 4\"/></svg></span><span class=\"t\">${esc(curl(newer.title))}</span></a>")
         }
     }
-    let me = "<a href=\"/about\" class=\"byline\"><span aria-hidden=\"true\" class=\"avatar\">SD</span><span style=\"display: grid;\"><span style=\"font-weight: 500;\">$NAME</span><span class=\"muted\" style=\"font-size: 15px;\">Co-founder of $COMPANY. Writes about how AI systems fail.</span></span></a>"
-    let guest = "<p class=\"byline\"><span style=\"font-weight: 500;\">${esc(note.author)}</span></p>"
-    let connected = "<nav class=\"connected\" aria-label=\"Linked notes\"><span class=\"eyebrow\">Linked notes</span>${concat(["<a href=\"${note_href(n.id)}\">${esc(n.title)}</a>" for n in linked])}</nav>"
+    let me = "<a href=\"/about\" class=\"byline\"><span aria-hidden=\"true\" class=\"avatar\">SD</span><span class=\"who\"><span>$NAME</span><span class=\"muted\">Co-founder of $COMPANY. Writes about how AI systems fail.</span></span></a>"
+    let guest = "<p class=\"byline\">${esc(note.author)}</p>"
+    let slots = series_slots(site.vault.notes)
+    let connected = "<nav class=\"connected\" aria-label=\"Linked notes\"><span class=\"eyebrow\">Linked notes</span>${concat(["<a href=\"${note_href(n.id)}\"><i class=\"sdot\"${series_attr("data-series", slots, n.id)}></i>${esc(curl(n.title))}</a>" for n in linked])}</nav>"
     let sheet = ""
     for p in printables() {
         if p.note != note.id { continue }
@@ -130,7 +140,7 @@ fn note_page(site: Site, at: u64) -> PageFile {
             <p class="takeaway-hint">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>
               <span>Comes with a <b>printable ${p.kind.lower()}</b> you can fill in or take to the meeting.</span>
-              <a href="#takeaway">Jump to it ↓</a>
+              <a href="#takeaway">Jump to it</a>
             </p>
         """
     }
@@ -138,7 +148,7 @@ fn note_page(site: Site, at: u64) -> PageFile {
         <div class="reading">
           <div>
             <article class="article" data-reader>
-              <header style="display: grid; gap: 16px;">
+              <header>
                 <div class="note-nav">
                   <a class="back-link" href="/notes"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12 3 8l4-4M3 8h10"/></svg><span>Notes</span></a>
                   <span>${note.reading_time()}</span>
@@ -148,6 +158,7 @@ fn note_page(site: Site, at: u64) -> PageFile {
               </header>
               ${note_banner(note)}
               $sheet
+              ${reading_guide(note, true)}
               <div class="prose">${raw(note.html)}</div>
               <footer class="note-foot">
                 <p class="g-meta">
@@ -168,13 +179,13 @@ fn note_page(site: Site, at: u64) -> PageFile {
             </article>
           </div>
           <aside class="rail">
-            ${reading_guide(note)}
+            ${reading_guide(note, false)}
             ${note_map(site.vault, .Some(note.clone()))}
             ${when(!linked.is_empty(), connected)}
           </aside>
         </div>
     """)
-    let overlays = "${view("reading-progress", "<div class=\"reading-progress-container\" aria-hidden=\"true\"><div class=\"reading-progress-bar\" id=\"reading-progress\"></div></div>")}${view("copy-code", "<div class=\"copy-toast\" id=\"copy-toast\" role=\"status\" aria-live=\"polite\"></div>")}${note_previews(linked)}"
+    let overlays = "${plain("copy-code", "")}${plain("play-figures", "")}${note_previews(linked)}"
     // Search results cut a title at about 65 characters, so a long one goes without the site's name.
     let full = "${note.title} — $NAME"
     let image = absolute_url("/og/${note.id}.png")
@@ -191,11 +202,12 @@ fn note_page(site: Site, at: u64) -> PageFile {
 }
 
 fn role_rows(current: bool) -> str {
-    concat(["<a class=\"mrow\" href=\"${r.url}\"$NEW_TAB><span>${r.name}</span><span class=\"l\">${r.role} ↗</span></a>" for r in roles() if r.current == current])
+    concat(["<a class=\"mrow\" href=\"${r.url}\"$NEW_TAB><span>${r.name}</span><span class=\"l\">${r.role}$OUT_ICON</span></a>" for r in roles() if r.current == current])
 }
 
 fn about_page(site: Site) -> PageFile {
     let content = plain("about", """
+        <div class="letter-sheet">
         <section class="page-head">
           <h1 class="title">About</h1>
           <p class="lede">$NAME is a co-founder of $COMPANY who writes about how AI systems fail and how to deploy them safely.</p>
@@ -212,14 +224,15 @@ fn about_page(site: Site) -> PageFile {
             <span id="elsewhere-new-tab" class="vh">Opens in a new tab</span>
           </div>
         </section>
-        <section class="sec">
-          <div class="sec-label"><h2>Currently</h2></div>
+        <section class="strung">
+          <h2>Currently</h2>
           <div class="rows">${role_rows(true)}</div>
         </section>
-        <section class="sec" style="padding-bottom: 64px;">
-          <div class="sec-label"><h2>Previously</h2></div>
+        <section class="strung past">
+          <h2>Previously</h2>
           <div class="rows">${role_rows(false)}</div>
         </section>
+        </div>
     """)
     let head = Head {
         path: "/about", kind: "AboutPage",
@@ -347,7 +360,7 @@ const PHYSICAL: [(str, str); 11] = [
 ]
 
 fn uses_section(label: str, items: Vec<(str, str)>) -> str {
-    let links = concat(["<a class=\"uitem\" href=\"${i.1}\"$NEW_TAB><span>${i.0}</span><span class=\"h\">${hostname(i.1)} ↗</span></a>" for i in items])
+    let links = concat(["<a class=\"uitem\" href=\"${i.1}\"$NEW_TAB><span>${i.0}</span><span class=\"h\">${hostname(i.1)}$OUT_ICON</span></a>" for i in items])
     "<section class=\"sec\"><div class=\"sec-label\"><h2>$label</h2><p>${items.len()} items</p></div><div class=\"ugrid\">$links</div></section>"
 }
 
@@ -359,7 +372,7 @@ fn uses_page(site: Site) -> PageFile {
         </section>
         ${uses_section("Digital", [i.clone() for i in DIGITAL])}
         ${uses_section("Physical", [i.clone() for i in PHYSICAL])}
-        <p class="muted" style="padding-block: 8px 64px; font-size: 15px;">Have a recommendation? <a class="tlink" href="$X_URL"$NEW_TAB>Say hi on X</a>.</p>
+        <p class="muted">Have a recommendation? <a class="tlink" href="$X_URL"$NEW_TAB>Say hi on X</a>.</p>
     """)
     let head = Head { path: "/uses", title: "Uses — Tools and Gear $NAME Relies On", description: "Things I use: the digital tools and physical gear that earn their keep in my daily work, with notes on why each one stays." }
     PageFile { path: "/uses", markup: site_page(site, head, "uses", content, "") }
@@ -367,7 +380,9 @@ fn uses_page(site: Site) -> PageFile {
 
 fn missing_page(site: Site) -> PageFile {
     let content = plain("404", """
+        <div class="letter-sheet">
         <section class="page-head">
+          <svg class="adrift" viewBox="0 0 676 170" aria-hidden="true"><path class="t" d="M4 12L150 60M150 60L300 74M150 60L190 128"/><path class="t" d="M672 12L548 56M548 56L430 78"/><path class="t" d="M300 74Q316 120 306 150M430 78Q420 118 428 142"/><circle class="peg" cx="4" cy="12" r="4"/><circle class="peg" cx="672" cy="12" r="4"/><circle cx="150" cy="60" r="11" fill="var(--c3)"/><rect x="180" y="118" width="20" height="20" rx="2" fill="var(--c2)"/><circle cx="300" cy="74" r="8" fill="var(--bg)" stroke="var(--c4)" stroke-width="5.5"/><path d="M548 43l13 13-13 13-13-13z" fill="var(--c3)"/><path d="M430 66l12 20h-24z" fill="var(--c2)"/><circle class="h" cx="366" cy="144" r="24"/><path class="k" d="M353 137Q366 137 366 144T379 151M353 151Q366 151 366 144T379 137"/></svg>
           <span class="eyebrow">404</span>
           <h1 class="title">This page wandered off.</h1>
           <p class="lede">The link may be old, or the note may have moved. Try one of these, or search the notes below.</p>
@@ -375,16 +390,17 @@ fn missing_page(site: Site) -> PageFile {
             <a class="btn dark" href="/">Go home</a>
             <a class="btn" href="/notes">Browse notes</a>
           </div>
-          <div style="display: grid; gap: 8px; padding-top: 16px;">
+          <div style="display: grid; gap: 8px; padding-top: 12px;">
             <div class="field-wrap">
               ${search_icon()}
               <label for="error-search-input" class="vh">Search all notes</label>
               <input id="error-search-input" class="field" type="search" placeholder="Try “network risk”" autocomplete="off">
             </div>
             <div class="rows" id="error-search-results"></div>
-            <p class="muted" id="error-search-status" role="status" style="font-size: 15px;"></p>
+            <p class="muted" id="error-search-status" role="status"></p>
           </div>
         </section>
+        </div>
     """)
     let head = Head { path: "/404", title: "Page not found — $NAME", description: "The page you were looking for could not be found. Browse the notes or search to find what you need." }
     PageFile { path: "/404", markup: site_page(site, head, "", content, "") }
@@ -409,19 +425,19 @@ fn swatchbook_page(site: Site) -> PageFile {
           <h1 class="title">Swatchbook</h1>
           <p class="lede">A directory of public design systems from product teams, platforms and governments. Find one to learn from, then open it on its own site.</p>
         </section>
-        <section style="display: grid; gap: 16px; padding-bottom: 24px;">
+        <section class="tools">
           <form class="field-wrap" role="search" id="system-search-form">
             ${search_icon()}
             <label for="system-search" class="vh">Find a design system</label>
             <input id="system-search" class="field" type="search" placeholder="Search by name or owner" autocomplete="off" aria-controls="system-list">
           </form>
-          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+          <div class="tools-row">
             <div class="chips" role="group" aria-label="Category">$chips</div>
-            <span class="faint" style="font-size: 15px;" id="system-count" role="status" aria-live="polite">${all.len()} systems</span>
+            <span class="muted" id="system-count" role="status" aria-live="polite">${all.len()} systems</span>
           </div>
         </section>
-        <ul id="system-list" class="sgrid" style="padding-bottom: 64px;">$items</ul>
-        <p id="system-empty" class="muted" style="padding-bottom: 64px;" hidden>No systems match.</p>
+        <ul id="system-list" class="sgrid">$items</ul>
+        <p id="system-empty" class="muted" hidden>No systems match.</p>
     """)
     let head = Head { path: "/swatchbook", title: "Swatchbook — Design Systems — $NAME", description: "Swatchbook: a searchable collection of company and public-service design systems, with links to their official documentation." }
     PageFile { path: "/swatchbook", markup: site_page(site, head, "apps", content, "") }
@@ -439,7 +455,7 @@ fn pocket_card_page(site: Site) -> PageFile {
           <h1 class="title">Pocket Card</h1>
           <p class="lede">Your business card, in Apple Wallet. Fill it in, download it, share it with a scan.</p>
         </section>
-        <div class="app-grid" style="padding-bottom: 64px;">
+        <div class="app-grid">
           <form id="contact-form" class="form" novalidate>
             <fieldset class="group">
               <legend>You</legend>
@@ -484,15 +500,15 @@ fn pocket_card_page(site: Site) -> PageFile {
               <img id="contact-qr" class="qr" width="720" height="720" alt="QR code for your contact" hidden>
               <div id="qr-placeholder" class="qr-empty">Add your name to create your QR.</div>
             </div>
-            <p class="faint" style="font-size: 15px; text-align: center;">Live preview. Apple Wallet sets the final layout.</p>
+            <p class="muted">Live preview. Apple Wallet sets the final layout.</p>
             <button id="save-wallet" type="button" class="btn dark" disabled><span class="btn-label">Download for Apple Wallet</span></button>
             <div class="two actions">
               <button id="save-qr" type="button" class="btn" disabled>Save QR</button>
               <button id="save-contact" type="button" class="btn" disabled>Download contact</button>
             </div>
             <p id="contact-status" role="status" aria-live="polite"></p>
-            <p class="muted" style="font-size: 15px; line-height: 1.5;">Nothing is saved. Your details go to a signing service only to create the Wallet file, and the card works offline once added. Anyone who scans your QR can read its details. On Android, scan the QR or import the contact file instead.</p>
-            <noscript><p class="muted" style="font-size: 15px;">Enable JavaScript to create your card.</p></noscript>
+            <p class="muted">Nothing is saved. Your details go to a signing service only to create the Wallet file, and the card works offline once added. Anyone who scans your QR can read its details. On Android, scan the QR or import the contact file instead.</p>
+            <noscript><p class="muted">Enable JavaScript to create your card.</p></noscript>
           </aside>
         </div>
     """)
@@ -554,13 +570,14 @@ fn grove_page(site: Site) -> PageFile {
 }
 
 fn printables_page(site: Site) -> PageFile {
-    let sheets = concat(["<article class=\"printable\"><a class=\"sheet-thumb\" href=\"${p.href()}\" aria-hidden=\"true\" tabindex=\"-1\">${mini_sheet(p.rows)}</a><a class=\"pn card-title\" href=\"${p.href()}\">${esc(p.title)}</a><p class=\"pd card-desc\">${esc(p.description)}</p><a class=\"pl\" href=\"${note_href(p.note)}\">Read the note it goes with →</a></article>" for p in printables()])
+    let one = when(printables().len() == 1, " one")
+    let sheets = concat(["<article class=\"printable\"><a class=\"sheet-thumb\" href=\"${p.href()}\" aria-hidden=\"true\" tabindex=\"-1\">${mini_sheet(p.rows)}</a><a class=\"pn card-title\" href=\"${p.href()}\">${esc(p.title)}</a><p class=\"pd card-desc\">${esc(p.description)}</p><a class=\"pl\" href=\"${note_href(p.note)}\">Read the note it goes with</a></article>" for p in printables()])
     let content = plain("printables", """
         <section class="page-head">
           <h1 class="title">Printables</h1>
           <p class="lede">One-page sheets that go with the notes. Fill them in on screen and they save in your browser, or print them for the meeting.</p>
         </section>
-        <section class="printables-list"><div class="printables">$sheets</div></section>
+        <section class="printables-list"><div class="printables$one">$sheets</div></section>
     """)
     let head = Head { path: "/printables", title: "Printables by $NAME — One-Page Sheets to Print or Fill In", description: "One-page sheets that go with the notes: scorecards and checklists you can fill in on screen or print for the meeting." }
     PageFile { path: "/printables", markup: site_page(site, head, "printables", content, "") }

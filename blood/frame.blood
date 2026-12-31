@@ -14,9 +14,6 @@ pub struct Head {
     author: str = NAME
     /// More schema.org entities, as JSON, beside the WebPage one every indexed page gets.
     entities: Vec<str> = []
-    /// The page's background in light and dark, for the browser's own bars.
-    bar_light: str = "#faf9f6"
-    bar_dark: str = "#131417"
 }
 
 pub fn site_head(head: Head, theme_init: str) -> str {
@@ -56,8 +53,8 @@ pub fn site_head(head: Head, theme_init: str) -> str {
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:site" content="$X_HANDLE">
         <meta name="twitter:creator" content="$X_HANDLE">
-        <meta name="theme-color" content="${head.bar_light}" media="(prefers-color-scheme: light)">
-        <meta name="theme-color" content="${head.bar_dark}" media="(prefers-color-scheme: dark)">
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#1d1426" media="(prefers-color-scheme: dark)">
         <link rel="sitemap" href="/sitemap-index.xml">
         <link rel="alternate" type="application/rss+xml" title="$NAME — Notes" href="/rss.xml">
         <meta http-equiv="Content-Security-Policy" content="$policy">
@@ -71,6 +68,8 @@ pub fn site_head(head: Head, theme_init: str) -> str {
 const SEARCH_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"M20 20l-3.5-3.5\"></path></svg>"
 /// The arrow in the contact button.
 const ARROW_ICON: str = "<svg class=\"ic\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M3 8h10M9 4l4 4-4 4\"/></svg>"
+/// The small arrow after a link that leaves the site. Podkova has no arrows, so they are drawn.
+pub const OUT_ICON: str = "<svg class=\"out\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 12L12 4M6 4h6v6\"/></svg>"
 /// The attributes of a link that leaves the site.
 pub const NEW_TAB: str = " target=\"_blank\" rel=\"noopener noreferrer\""
 pub const OPENS_NEW_TAB: str = "<span class=\"vh\"> (opens in a new tab)</span>"
@@ -94,14 +93,23 @@ pub fn theme_words() -> str {
     plain("theme-button", "<button type=\"button\" class=\"theme theme-btn\" data-theme-toggle><span class=\"i-moon\">Dark mode</span><span class=\"i-sun\">Light mode</span></button>")
 }
 
+/// The site's mark: the hub of the home page's net, an ink circle with a knot. `place` is "hub" in the footer, or "".
+fn hub_mark(place: str) -> str { "<svg class=\"brand-mark${when(!place.is_empty(), " $place")}\" viewBox=\"0 0 36 36\" width=\"30\" height=\"30\" aria-hidden=\"true\"><circle cx=\"18\" cy=\"18\" r=\"17\"/><path d=\"M8.5 13Q18 13 18 18T27.5 23M8.5 23Q18 23 18 18T27.5 13\"/></svg>" }
+
+/// The bead of a page, by its key in the navigation. Notes, Apps and About have the same one as on the home page. The
+/// other two have none there, so theirs are ink.
+fn page_bead(key: str) -> str {
+    if key == "notes" { "square" } else if key == "apps" { "ring" } else if key == "about" { "diamond" } else if key == "printables" { "sheet" } else { "plus" }
+}
+
+/// A thread pulled tight between two pegs. The bead of the page you are on hangs on it, under the page's name.
 /// `current` is the key of the section in the navigation, or "".
 fn site_header(current: str) -> str {
-    let nav = concat(["<a class=\"navlink${when(n.0 == current, " on")}\" href=\"${n.2}\"${current_page(n.0 == current)}>${n.1}</a>" for n in NAV])
-    let mark = concat(["<ellipse cx=\"18\" cy=\"18\" rx=\"7\" ry=\"16.5\" transform=\"rotate(${i * 30} 18 18)\"/>" for i in 0..6])
+    let nav = concat(["<a class=\"navlink${when(n.0 == current, " on")}\" href=\"${n.2}\"${current_page(n.0 == current)}>${when(n.0 == current, "<i class=\"mk ${page_bead(n.0)}\"></i>")}${n.1}</a>" for n in NAV])
     plain("site-header", """
         <header class="topbar">
           <a class="brand" href="/">
-            <svg class="brand-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">$mark</svg>
+            ${hub_mark("")}
             $NAME
           </a>
           <div class="top-group">
@@ -115,12 +123,15 @@ fn site_header(current: str) -> str {
     """)
 }
 
+/// A slack thread with the hub resting in it.
 fn site_footer(year: i64) -> str {
-    let links = "<a href=\"/notes\">Notes</a>"
+    let links = "<a href=\"/\">Home</a><a href=\"/notes\">Notes</a>"
     for s in site_pages() { links.push("<a href=\"${s.href}\">${s.title}</a>") }
     for s in apps() { links.push("<a href=\"${s.href}\">${s.title}</a>") }
     plain("site-footer", """
         <footer class="foot">
+          <svg class="sag" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 76 100 0" vector-effect="non-scaling-stroke"/></svg>
+          ${hub_mark("hub")}
           <span>© $year $NAME</span>
           <nav aria-label="Footer">$links<a href="/rss.xml">RSS</a></nav>
         </footer>
@@ -157,24 +168,22 @@ fn search_overlay(vault: Vault) -> str {
     let shown = ""
     for i in 0..std.num.min(8u64, entries.len()) {
         let r = entries[i].clone()
-        shown.push("<a class=\"result\" href=\"${r.href}\"><span class=\"rk\">${r.kind}</span><span class=\"rt\">${esc(r.title)}</span><span class=\"rm\">${esc(r.meta)}</span></a>")
+        shown.push("<a class=\"result\" href=\"${r.href}\"><span class=\"rk\">${r.kind}</span><span class=\"rt\">${esc(curl(r.title))}</span><span class=\"rm\">${esc(r.meta)}</span></a>")
     }
     let index = script_json(list_json([entry_json(e, false) for e in entries]))
-    view("search-overlay", """
+    plain("search-overlay", """
         <div class="overlay" id="search-overlay" hidden data-search-overlay>
           <div class="dialog" role="dialog" aria-modal="true" aria-label="Search">
-            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px;">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--faint);"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+            <div class="search-top">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
               <label for="site-q" class="vh">Search notes and apps</label>
-              <input id="site-q" type="search" placeholder="Search notes and apps" autocomplete="off" style="flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; outline: none;">
+              <input id="site-q" type="search" placeholder="Search notes and apps" autocomplete="off">
               <button type="button" class="icon-btn" data-search-close aria-label="Close search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
             </div>
             <div data-search-results>$shown</div>
-            <p data-search-empty hidden style="padding: 24px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px;"></p>
+            <p class="search-empty" data-search-empty hidden></p>
             <p class="vh" role="status" data-search-status></p>
-            <div style="display: flex; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 15px; color: var(--faint);">
-              <span style="margin-left: auto;"><span class="kbd">Esc</span> close</span>
-            </div>
+            <div class="search-foot"><span><span class="kbd">Esc</span> close</span></div>
           </div>
           ${raw("<script type=\"application/json\" data-search-index>$index</script>")}
         </div>
@@ -218,7 +227,7 @@ pub fn site_page(site: Site, head: Head, current: str, content: str, overlays: s
 /// The button that copies the email address.
 pub fn copy_email(icon: bool) -> str {
     let picture = "<svg class=\"ic copy-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" style=\"width: 14px; height: 14px;\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"></rect><path d=\"M5 15V5a1 1 0 0 1 1-1h9\"></path></svg>"
-    view("copy-email", """
+    plain("copy-email", """
         <button type="button" class="copy" data-copy-email="$EMAIL" aria-label="Copy email address $EMAIL">
           <span>$EMAIL</span>
           <span class="copied" role="status" hidden>copied</span>
@@ -230,14 +239,14 @@ pub fn copy_email(icon: bool) -> str {
 /// The site's main contact button. It opens an email for now; when there is a booking page again, change the address and
 /// label here and in src/components/ContactButton.astro.
 pub fn contact_button() -> str {
-    view("contact-button", """
+    plain("contact-button", """
         <a class="btn dark" href="mailto:$EMAIL">Email me $ARROW_ICON</a>
     """)
 }
 
 /// The site's one ask: get in touch about a project. It closes every note.
 pub fn contact_cta() -> str {
-    view("contact-cta", """
+    plain("contact-cta", """
         <aside class="cta" aria-labelledby="cta-title">
           <div class="cta-text">
             <h2 id="cta-title" class="sec-h">Working through an AI security problem?</h2>
