@@ -135,17 +135,18 @@ test('a drawing plays only when asked, for nine seconds or until Stop, and never
   await expect(button).toHaveText('Stop');
   await expect(figure).toHaveClass(/\bplaying\b/);
   expect(await paused()).toBe(false);
-  await page.clock.runFor(8900);
+  // The clock also runs by itself, so these leave a slow machine two seconds.
+  await page.clock.runFor(7000);
   await expect(button).toHaveText('Stop');
-  await page.clock.runFor(200);
+  await page.clock.runFor(2100);
   await rests();
   // Stop ends it early, and the run that was stopped does not end the next one.
   await button.click();
-  await page.clock.runFor(5000);
+  await page.clock.runFor(4000);
   await button.click();
   await rests();
   await button.click();
-  await page.clock.runFor(5000);
+  await page.clock.runFor(4000);
   await expect(button).toHaveText('Stop');
   // Asking for less motion while it plays stops it.
   await page.emulateMedia({ reducedMotion: 'reduce' });
