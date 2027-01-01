@@ -159,6 +159,13 @@ const drawn: Record<string, () => string> = {
       + ys.map((y) => `<rect class="gate" x="177" y="${y - 7}" width="14" height="14" transform="rotate(45 184 ${y})"/>`).join('')
       + ys.map((y) => node([84, y], 7)).join('') + node(rest, 12, 'hub');
   },
+  // A sealed box that should stay empty. On the way in, three exceptions (the gates) each keep a copy.
+  'is-your-anthropic-zero-data-retention-really-zero': () => {
+    const xs = [84, 130, 176];
+    return '<rect class="zone" x="214" y="54" width="74" height="74" rx="8"/>' + line([36, 91], [214, 91]) + xs.map((x) => line([x, 91], [x, 160])).join('')
+      + xs.map((x) => `<rect class="gate" x="${x - 7}" y="84" width="14" height="14" transform="rotate(45 ${x} 91)"/>`).join('')
+      + node([36, 91], 7) + xs.map((x) => node([x, 160], 8, 'hub')).join('');
+  },
 };
 
 export function noteCover(id: string): string {

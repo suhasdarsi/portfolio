@@ -238,6 +238,20 @@ export const openings: Record<string, Opening> = {
       };
     })(),
   },
+  'is-your-anthropic-zero-data-retention-really-zero': {
+    caption: 'Zero retention has exceptions, and each one can keep a copy.',
+    alt: 'A prompt on its way into a sealed, empty box marked zero retention. Three exceptions on the way can each keep a copy: Opus 5.6 or Fable, 30 days by default; batch jobs, 29 days; flagged chats, up to 2 years.',
+    ...(() => {
+      const kept: [string, string][] = [['Opus 5.6 or Fable', '30 days by default'], ['Batch jobs', '29 days'], ['Flagged chats', 'up to 2 years']];
+      const X = [170, 330, 490], Y = [84, 154, 224];
+      return {
+        wide: line(34, 120, 570, 120) + box(570, 75, 90, 90) + each(X, (x) => line(x, 120, x, 232)) + each(X, (x) => gate(x, 120, 13) + dot(x, 232, 13, 'hub'))
+          + dot(34, 120, 14) + text(20, 84, 'Your prompt') + text(660, 54, 'Zero retention', 'e') + each(kept, ([w, t], i) => text(X[i], 276, w, 'c') + text(X[i], 300, t, 'c m')),
+        tall: line(38, 22, 38, 268) + box(8, 268, 60, 54) + each(Y, (y) => line(38, y, 104, y)) + each(Y, (y) => gate(38, y, 9) + dot(104, y, 10, 'hub'))
+          + dot(38, 22, 10) + text(62, 28, 'Your prompt') + text(84, 301, 'Zero retention') + each(kept, ([w, t], i) => text(128, Y[i] - 5, w) + text(128, Y[i] + 17, t, 'm')),
+      };
+    })(),
+  },
   // Two drafts, so that publishing them does not stop the build.
   'the-sandbox-held-the-badge-still-left': {
     caption: 'The sandbox did its job. It still handed over the badge.',

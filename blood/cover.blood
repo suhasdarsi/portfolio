@@ -252,6 +252,16 @@ fn own_machine() -> str {
     ])
 }
 
+/// A sealed box that should stay empty. On the way in, three exceptions (the gates) each keep a copy.
+fn sealed_box() -> str {
+    let xs: Vec<f64> = [84.0, 130.0, 176.0]
+    concat([
+        "<rect class=\"zone\" x=\"214\" y=\"54\" width=\"74\" height=\"74\" rx=\"8\"/>", seg(pt(36.0, 91.0), pt(214.0, 91.0), ""),
+        concat([seg(pt(x, 91.0), pt(x, 160.0), "") for x in xs]), concat([gate(x, 91.0) for x in xs]),
+        dot(pt(36.0, 91.0), 7, ""), concat([dot(pt(x, 160.0), 8, "hub") for x in xs]),
+    ])
+}
+
 /// The note's drawing, or `.None` for a note nobody has drawn one for.
 fn drawn_cover(id: str) -> Option<str> {
     let c = pt(160.0, 110.0)
@@ -275,6 +285,7 @@ fn drawn_cover(id: str) -> Option<str> {
     if id == "the-hubs-went-down-in-the-same-week" { return .Some(same_week()) }
     if id == "your-ai-agent-has-a-badge-who-takes-it-back" { return .Some(badge_chain()) }
     if id == "give-the-agent-its-own-computer-not-your-keys" { return .Some(own_machine()) }
+    if id == "is-your-anthropic-zero-data-retention-really-zero" { return .Some(sealed_box()) }
     .None
 }
 
