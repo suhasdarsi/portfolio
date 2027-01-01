@@ -6,7 +6,8 @@ topics: ["AI Security"]
 stage: seedling
 short: "Titles are content"
 series: "Networks and hubs"
-draft: true
+draft: false
+pubDate: 2027-01-01
 ---
 
 You ask an AI something private. It answers, and names the chat for you. That name looks like a label on a folder. It can also be your question, word for word.
