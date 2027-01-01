@@ -7,7 +7,8 @@ topics: ["AI Security"]
 stage: "seedling"
 short: "Zero retention?"
 series: "Networks and hubs"
-draft: true
+draft: false
+pubDate: 2027-01-01
 ---
 
 **Not necessarily.** It depends on which model you use, which features you call and which agreement you have. Below are the exact lines from Anthropic's pages, highlighted, so you can check each one yourself.
