@@ -262,6 +262,18 @@ fn sealed_box() -> str {
     ])
 }
 
+/// A chat (the zone): its messages stay inside, and its title, the top bead, goes out to someone else.
+fn title_leaves() -> str {
+    let ys: Vec<f64> = [104.0, 130.0, 156.0]
+    let title = pt(72.0, 66.0)
+    let far = pt(274.0, 66.0)
+    concat([
+        "<rect class=\"zone\" x=\"44\" y=\"38\" width=\"136\" height=\"144\" rx=\"8\"/>", seg(title, pt(72.0, 156.0), ""),
+        concat([seg(pt(72.0, y), pt(152.0, y), "") for y in ys]), seg(title, far, "bad"),
+        concat([dot(pt(72.0, y), 5, "") for y in ys]), dot(title, 10, "hub"), dot(far, 11, "bad"),
+    ])
+}
+
 /// The note's drawing, or `.None` for a note nobody has drawn one for.
 fn drawn_cover(id: str) -> Option<str> {
     let c = pt(160.0, 110.0)
@@ -286,6 +298,7 @@ fn drawn_cover(id: str) -> Option<str> {
     if id == "your-ai-agent-has-a-badge-who-takes-it-back" { return .Some(badge_chain()) }
     if id == "give-the-agent-its-own-computer-not-your-keys" { return .Some(own_machine()) }
     if id == "is-your-anthropic-zero-data-retention-really-zero" { return .Some(sealed_box()) }
+    if id == "your-chat-title-is-part-of-the-chat" { return .Some(title_leaves()) }
     .None
 }
 

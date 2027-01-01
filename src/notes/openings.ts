@@ -252,6 +252,19 @@ export const openings: Record<string, Opening> = {
       };
     })(),
   },
+  'your-chat-title-is-part-of-the-chat': {
+    caption: 'The title can quote the prompt, and the title was sent.',
+    alt: 'A chat, drawn as a box. Its messages stay inside and were not shared. Its title, which can quote the prompt, runs on a red thread out of the box to Sift.',
+    ...(() => {
+      const messages = (x: number, top: number, ys: number[], end: number, r: number) => line(x, top, x, ys[ys.length - 1]) + each(ys, (y) => line(x, y, end, y)) + each(ys, (y) => dot(x, y, r));
+      return {
+        wide: box(20, 40, 340, 290) + messages(64, 110, [190, 236, 282], 190, 9) + line(64, 110, 590, 110, 'bad') + dot(64, 110, 16, 'hub') + dot(590, 110, 20, 'bad')
+          + text(92, 84, 'The chat title', 'h') + text(92, 142, 'can quote the prompt', 'm') + text(212, 230, 'The messages') + text(212, 254, 'not shared', 'm') + text(590, 162, 'Sift', 'c w'),
+        tall: box(8, 8, 206, 314) + messages(34, 66, [172, 220, 268], 74, 7) + line(34, 66, 254, 66, 'bad') + dot(34, 66, 12, 'hub') + dot(254, 66, 14, 'bad')
+          + text(54, 44, 'The chat title', 'h') + text(54, 98, ['can quote', 'the prompt'], 'm') + text(88, 214, 'The messages') + text(88, 236, 'not shared', 'm') + text(254, 108, 'Sift', 'c w'),
+      };
+    })(),
+  },
   // Two drafts, so that publishing them does not stop the build.
   'the-sandbox-held-the-badge-still-left': {
     caption: 'The sandbox did its job. It still handed over the badge.',

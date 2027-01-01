@@ -1,0 +1,14 @@
+<svg class="ill" viewBox="0 0 360 330" width="360" height="330" role="img">
+<title>Two ways out of one prompt</title>
+<desc>A prompt goes two ways. The chat text was not shared with Sift. The chat title, which can quote the prompt, became the page title, and Sift's script sent that to Sift.</desc>
+<g aria-hidden="true">
+<line class="ill-path" x1="180" y1="44" x2="80" y2="92"/><line x1="180" y1="44" x2="270" y2="92" style="stroke:var(--alert);stroke-width:1.6"/><line x1="270" y1="136" x2="270" y2="172" style="stroke:var(--alert);stroke-width:1.6"/><line x1="270" y1="216" x2="270" y2="252" style="stroke:var(--alert);stroke-width:1.6"/>
+<rect class="ill-node" x="100" y="0" width="160" height="44" rx="8"/><text class="c h" x="180" y="27">Your prompt</text>
+<rect class="ill-node" x="0" y="92" width="160" height="44" rx="8"/><text class="c" x="80" y="119">Chat text</text>
+<text class="c m" x="80" y="162">Not shared</text>
+<rect class="ill-node" x="190" y="92" width="160" height="44" rx="8"/><text class="c" x="270" y="119">Chat title</text>
+<rect class="ill-node" x="190" y="172" width="160" height="44" rx="8"/><text class="c" x="270" y="199">Page title</text>
+<rect class="ill-node" x="190" y="252" width="160" height="44" rx="8" style="stroke:var(--alert)"/><text class="c w" x="270" y="279">Sift</text>
+<text class="m" x="0" y="324">The title can quote the prompt.</text>
+</g>
+</svg>

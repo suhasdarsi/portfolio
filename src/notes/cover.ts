@@ -166,6 +166,12 @@ const drawn: Record<string, () => string> = {
       + xs.map((x) => `<rect class="gate" x="${x - 7}" y="84" width="14" height="14" transform="rotate(45 ${x} 91)"/>`).join('')
       + node([36, 91], 7) + xs.map((x) => node([x, 160], 8, 'hub')).join('');
   },
+  // A chat (the zone): its messages stay inside, and its title, the top bead, goes out to someone else.
+  'your-chat-title-is-part-of-the-chat': () => {
+    const ys = [104, 130, 156], title: Point = [72, 66], far: Point = [274, 66];
+    return '<rect class="zone" x="44" y="38" width="136" height="144" rx="8"/>' + line(title, [72, 156]) + ys.map((y) => line([72, y], [152, y])).join('')
+      + line(title, far, 'bad') + ys.map((y) => node([72, y], 5)).join('') + node(title, 10, 'hub') + node(far, 11, 'bad');
+  },
 };
 
 export function noteCover(id: string): string {
